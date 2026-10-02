@@ -146,11 +146,11 @@
 
         <div class="topbar-right">
           <div class="meta-pill">
-            <span>📅</span>
+            <svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" style="opacity:0.55; flex-shrink:0;"><rect x="2" y="2" width="12" height="12" rx="2"/><line x1="5" y1="1" x2="5" y2="4"/><line x1="11" y1="1" x2="11" y2="4"/><line x1="2" y1="7" x2="14" y2="7"/></svg>
             <span class="num-mono" id="topbar-date-display">2026-10-02</span>
           </div>
           <div class="meta-pill">
-            <span>📍</span>
+            <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" style="opacity:0.55; flex-shrink:0;"><path d="M8 1C5.24 1 3 3.24 3 6c0 3.75 5 9 5 9s5-5.25 5-9c0-2.76-2.24-5-5-5z"/><circle cx="8" cy="6" r="1.5" fill="currentColor" stroke="none"/></svg>
             <span>Bengaluru, IN</span>
           </div>
           <div class="meta-pill">
@@ -229,54 +229,71 @@
             <div class="cc-trajectory-strip">
               <div class="cc-section-label" style="display: flex; justify-content: space-between;">
                 <span>EMISSION TRAJECTORY &amp; FORWARD CONFORMAL BAND</span>
-                <span class="brand-subtag">Temporal split · Horizon: 7 Days</span>
+                <div style="display:flex; gap:1rem; align-items:center;">
+                  <span style="display:flex;align-items:center;gap:0.3rem;"><span style="width:16px;height:2px;background:#111;display:inline-block;"></span><span>Observed</span></span>
+                  <span style="display:flex;align-items:center;gap:0.3rem;"><span style="width:16px;height:2px;background:#2563EB;display:inline-block;opacity:0.8;"></span><span>Forecast</span></span>
+                  <span style="display:flex;align-items:center;gap:0.3rem;"><span style="width:12px;height:8px;background:#BFDBFE;display:inline-block;border-radius:1px;"></span><span>90% CQR Band</span></span>
+                  <span class="brand-subtag">Horizon: 7 Days</span>
+                </div>
               </div>
 
-              <div style="height: 150px; width: 100%; position: relative;">
-                <svg viewBox="0 0 700 130" width="100%" height="130" preserveAspectRatio="none" style="overflow: visible;">
+              <div style="position: relative; height: 160px;">
+                <svg viewBox="0 0 760 140" width="100%" height="140" preserveAspectRatio="none" style="overflow: visible; display:block;">
                   <defs>
                     <linearGradient id="trajBand" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stop-color="#2563EB" stop-opacity="0.14"/>
-                      <stop offset="100%" stop-color="#2563EB" stop-opacity="0.02"/>
+                      <stop offset="0%" stop-color="#2563EB" stop-opacity="0.15"/>
+                      <stop offset="100%" stop-color="#2563EB" stop-opacity="0.01"/>
                     </linearGradient>
                   </defs>
+
+                  <!-- Y-axis labels (non-scaling) -->
+                  <text x="0" y="27" font-family="JetBrains Mono,monospace" font-size="8" fill="#8C9199" text-anchor="start">7 kg</text>
+                  <text x="0" y="62" font-family="JetBrains Mono,monospace" font-size="8" fill="#8C9199" text-anchor="start">5 kg</text>
+                  <text x="0" y="97" font-family="JetBrains Mono,monospace" font-size="8" fill="#8C9199" text-anchor="start">3 kg</text>
+
                   <!-- Horizontal Grid Lines -->
-                  <line x1="20" y1="30" x2="680" y2="30" stroke="#E4E5E7" stroke-width="1" />
-                  <line x1="20" y1="65" x2="680" y2="65" stroke="#E4E5E7" stroke-width="1" />
-                  <line x1="20" y1="100" x2="680" y2="100" stroke="#E4E5E7" stroke-width="1" />
+                  <line x1="30" y1="25" x2="740" y2="25" stroke="#EEEFF1" stroke-width="1" />
+                  <line x1="30" y1="60" x2="740" y2="60" stroke="#EEEFF1" stroke-width="1" />
+                  <line x1="30" y1="95" x2="740" y2="95" stroke="#EEEFF1" stroke-width="1" />
+                  <line x1="30" y1="120" x2="740" y2="120" stroke="#E4E5E7" stroke-width="1" />
 
                   <!-- Today Divider Line -->
-                  <line x1="380" y1="10" x2="380" y2="120" stroke="#62666D" stroke-width="1" stroke-dasharray="3,3" />
+                  <line x1="400" y1="8" x2="400" y2="120" stroke="#8C9199" stroke-width="1" stroke-dasharray="3,3" />
+                  <text x="403" y="16" font-family="JetBrains Mono,monospace" font-size="7.5" fill="#62666D">TODAY</text>
 
                   <!-- Future Prediction Conformal Ribbon -->
-                  <polygon points="380,82 430,72 490,60 550,65 610,50 680,55 680,25 610,20 550,35 490,30 430,42 380,52" fill="url(#trajBand)" />
+                  <polygon points="400,74 450,64 510,52 570,57 630,42 700,47 740,42 740,14 700,17 630,12 570,27 510,22 450,34 400,44" fill="url(#trajBand)" />
 
-                  <!-- Historical Observation Line (Solid #111111) -->
-                  <polyline points="20,78 80,62 140,75 200,50 260,68 320,48 380,56" fill="none" stroke="#111111" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
-                  
-                  <!-- Forecast Prediction Line (Dashed #2563EB) -->
-                  <polyline points="380,56 430,48 490,38 550,42 610,28 680,32" fill="none" stroke="#2563EB" stroke-width="2" stroke-dasharray="5,4" stroke-linecap="round" stroke-linejoin="round" />
+                  <!-- Forecast Band Border Lines (subtle) -->
+                  <polyline points="400,74 450,64 510,52 570,57 630,42 700,47 740,42" fill="none" stroke="#2563EB" stroke-width="0.8" stroke-opacity="0.35" stroke-dasharray="3,3" />
+                  <polyline points="400,44 450,34 510,22 570,27 630,12 700,17 740,14" fill="none" stroke="#2563EB" stroke-width="0.8" stroke-opacity="0.35" stroke-dasharray="3,3" />
+
+                  <!-- Historical Observation Line -->
+                  <polyline points="30,84 100,68 170,79 240,55 310,72 360,52 400,58" fill="none" stroke="#111111" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+
+                  <!-- Forecast Prediction Line (Dashed Blue) -->
+                  <polyline points="400,58 450,50 510,40 570,44 630,30 700,34 740,30" fill="none" stroke="#2563EB" stroke-width="2" stroke-dasharray="5,4" stroke-linecap="round" stroke-linejoin="round" />
 
                   <!-- Historical Dots -->
-                  <circle cx="20" cy="78" r="3" fill="#111111" />
-                  <circle cx="80" cy="62" r="3" fill="#111111" />
-                  <circle cx="140" cy="75" r="3" fill="#111111" />
-                  <circle cx="200" cy="50" r="3" fill="#111111" />
-                  <circle cx="260" cy="68" r="3" fill="#111111" />
-                  <circle cx="320" cy="48" r="3" fill="#111111" />
+                  <circle cx="30" cy="84" r="2.5" fill="#111111" />
+                  <circle cx="100" cy="68" r="2.5" fill="#111111" />
+                  <circle cx="170" cy="79" r="2.5" fill="#111111" />
+                  <circle cx="240" cy="55" r="2.5" fill="#111111" />
+                  <circle cx="310" cy="72" r="2.5" fill="#111111" />
+                  <circle cx="360" cy="52" r="2.5" fill="#111111" />
 
-                  <!-- Today Dot -->
-                  <circle cx="380" cy="56" r="5" fill="#111111" stroke="#FFFFFF" stroke-width="2" />
+                  <!-- Today Dot (prominent) -->
+                  <circle cx="400" cy="58" r="5.5" fill="#111111" stroke="#FFFFFF" stroke-width="2" />
                 </svg>
 
-                <div style="display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 0.68rem; color: var(--text-tertiary); margin-top: 0.35rem;">
+                <div style="display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 0.67rem; color: var(--text-tertiary); margin-top: 0.15rem; padding: 0 1px;">
                   <span>Sep 26</span>
                   <span>Sep 28</span>
                   <span>Sep 30</span>
-                  <span style="font-weight: 700; color: var(--text-primary);">Oct 02 (Today 5.42 kg)</span>
-                  <span>Oct 04 (Fcst)</span>
+                  <span style="font-weight: 700; color: var(--text-primary);">Oct 02</span>
+                  <span>Oct 04</span>
                   <span>Oct 06</span>
-                  <span>Oct 09 (Horizon)</span>
+                  <span>Oct 09</span>
                 </div>
               </div>
             </div>
@@ -290,46 +307,66 @@
                   <span class="num-mono" style="font-size: 0.68rem; color: var(--text-tertiary);">Scope 1, 2, 3</span>
                 </div>
 
-                <div style="display: flex; flex-direction: column;">
-                  <div class="cc-bar-row">
-                    <span style="font-weight: 600;">Transport</span>
-                    <div style="display: flex; align-items: center; gap: 0.5rem;">
-                      <span class="num-mono tabular-nums" style="font-weight: 700;">2.91 kg</span>
-                      <span style="font-size: 0.72rem; color: var(--text-secondary); width: 34px;">(54%)</span>
-                      <button type="button" class="evidence-btn" data-evidence="cat-transport" title="Inspect transport factors">ⓘ</button>
+                <div style="display: flex; flex-direction: column; gap: 0.1rem;">
+                  <!-- Transport: 54% -->
+                  <div class="cc-bar-row-v2">
+                    <div class="cc-bar-label-row">
+                      <span class="cc-bar-name">Transport</span>
+                      <div style="display:flex;align-items:center;gap:0.4rem;">
+                        <span class="num-mono tabular-nums cc-bar-kg">2.91 kg</span>
+                        <span class="cc-bar-pct">54%</span>
+                        <button type="button" class="evidence-btn" data-evidence="cat-transport" title="Inspect transport factors">ⓘ</button>
+                      </div>
                     </div>
+                    <div class="cc-bar-track"><div class="cc-bar-fill" style="width:54%; background:#111111;"></div></div>
                   </div>
-                  <div class="cc-bar-row">
-                    <span style="font-weight: 600;">Baseload Electricity</span>
-                    <div style="display: flex; align-items: center; gap: 0.5rem;">
-                      <span class="num-mono tabular-nums" style="font-weight: 700;">1.14 kg</span>
-                      <span style="font-size: 0.72rem; color: var(--text-secondary); width: 34px;">(21%)</span>
-                      <button type="button" class="evidence-btn" data-evidence="cat-energy" title="Inspect energy factors">ⓘ</button>
+                  <!-- Electricity: 21% -->
+                  <div class="cc-bar-row-v2">
+                    <div class="cc-bar-label-row">
+                      <span class="cc-bar-name">Baseload Electricity</span>
+                      <div style="display:flex;align-items:center;gap:0.4rem;">
+                        <span class="num-mono tabular-nums cc-bar-kg">1.14 kg</span>
+                        <span class="cc-bar-pct">21%</span>
+                        <button type="button" class="evidence-btn" data-evidence="cat-energy" title="Inspect energy factors">ⓘ</button>
+                      </div>
                     </div>
+                    <div class="cc-bar-track"><div class="cc-bar-fill" style="width:21%; background:#3B5BDB;"></div></div>
                   </div>
-                  <div class="cc-bar-row">
-                    <span style="font-weight: 600;">Diet &amp; Food Consumption</span>
-                    <div style="display: flex; align-items: center; gap: 0.5rem;">
-                      <span class="num-mono tabular-nums" style="font-weight: 700;">0.83 kg</span>
-                      <span style="font-size: 0.72rem; color: var(--text-secondary); width: 34px;">(15%)</span>
-                      <button type="button" class="evidence-btn" data-evidence="cat-food" title="Inspect food factors">ⓘ</button>
+                  <!-- Food: 15% -->
+                  <div class="cc-bar-row-v2">
+                    <div class="cc-bar-label-row">
+                      <span class="cc-bar-name">Diet &amp; Food</span>
+                      <div style="display:flex;align-items:center;gap:0.4rem;">
+                        <span class="num-mono tabular-nums cc-bar-kg">0.83 kg</span>
+                        <span class="cc-bar-pct">15%</span>
+                        <button type="button" class="evidence-btn" data-evidence="cat-food" title="Inspect food factors">ⓘ</button>
+                      </div>
                     </div>
+                    <div class="cc-bar-track"><div class="cc-bar-fill" style="width:15%; background:#6C757D;"></div></div>
                   </div>
-                  <div class="cc-bar-row">
-                    <span style="font-weight: 600;">Municipal Solid Waste</span>
-                    <div style="display: flex; align-items: center; gap: 0.5rem;">
-                      <span class="num-mono tabular-nums" style="font-weight: 700;">0.32 kg</span>
-                      <span style="font-size: 0.72rem; color: var(--text-secondary); width: 34px;">(6%)</span>
-                      <button type="button" class="evidence-btn" data-evidence="cat-waste" title="Inspect waste factors">ⓘ</button>
+                  <!-- Waste: 6% -->
+                  <div class="cc-bar-row-v2">
+                    <div class="cc-bar-label-row">
+                      <span class="cc-bar-name">Solid Waste</span>
+                      <div style="display:flex;align-items:center;gap:0.4rem;">
+                        <span class="num-mono tabular-nums cc-bar-kg">0.32 kg</span>
+                        <span class="cc-bar-pct">6%</span>
+                        <button type="button" class="evidence-btn" data-evidence="cat-waste" title="Inspect waste factors">ⓘ</button>
+                      </div>
                     </div>
+                    <div class="cc-bar-track"><div class="cc-bar-fill" style="width:6%; background:#94A3B8;"></div></div>
                   </div>
-                  <div class="cc-bar-row">
-                    <span style="font-weight: 600;">Consumables &amp; Other</span>
-                    <div style="display: flex; align-items: center; gap: 0.5rem;">
-                      <span class="num-mono tabular-nums" style="font-weight: 700;">0.22 kg</span>
-                      <span style="font-size: 0.72rem; color: var(--text-secondary); width: 34px;">(4%)</span>
-                      <button type="button" class="evidence-btn" data-evidence="cat-other" title="Inspect other factors">ⓘ</button>
+                  <!-- Other: 4% -->
+                  <div class="cc-bar-row-v2">
+                    <div class="cc-bar-label-row">
+                      <span class="cc-bar-name">Consumables &amp; Other</span>
+                      <div style="display:flex;align-items:center;gap:0.4rem;">
+                        <span class="num-mono tabular-nums cc-bar-kg">0.22 kg</span>
+                        <span class="cc-bar-pct">4%</span>
+                        <button type="button" class="evidence-btn" data-evidence="cat-other" title="Inspect other factors">ⓘ</button>
+                      </div>
                     </div>
+                    <div class="cc-bar-track"><div class="cc-bar-fill" style="width:4%; background:#CBD5E1;"></div></div>
                   </div>
                 </div>
               </div>
@@ -690,28 +727,46 @@
 
             <!-- Feature Contribution (TreeSHAP) -->
             <div style="margin-top: 2rem;">
-              <div class="card-title-os">Feature Contribution (TreeSHAP Residual Breakdown)</div>
-              <div class="feature-contrib-list">
-                <div class="feature-contrib-item">
-                  <span class="feature-name">Traffic Congestion Idling (1.35x index)</span>
-                  <div class="feature-bar-wrap">
-                    <div class="feature-bar-fill pos" style="width: 68%;"></div>
-                  </div>
-                  <span class="feature-val num-mono" style="color: var(--color-red);">+0.34 kg</span>
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem;">
+                <div class="card-title-os">Feature Contribution (TreeSHAP Residual Breakdown)</div>
+                <div style="display:flex; gap:1rem; font-size:0.7rem; color:var(--text-tertiary);">
+                  <span style="display:flex;align-items:center;gap:0.25rem;"><span style="width:10px;height:10px;background:#B42318;border-radius:1px;display:inline-block;"></span>Increases emissions</span>
+                  <span style="display:flex;align-items:center;gap:0.25rem;"><span style="width:10px;height:10px;background:#0F766E;border-radius:1px;display:inline-block;"></span>Reduces emissions</span>
                 </div>
-                <div class="feature-contrib-item">
-                  <span class="feature-name">Ambient Temp HVAC CDD (32°C surge)</span>
-                  <div class="feature-bar-wrap">
-                    <div class="feature-bar-fill pos" style="width: 44%;"></div>
+              </div>
+              <div class="shap-waterfall">
+                <!-- Row: Traffic Congestion, positive, wide -->
+                <div class="shap-row">
+                  <div class="shap-label">Traffic Congestion Idling <span class="shap-sublabel">(1.35x index)</span></div>
+                  <div class="shap-bar-area">
+                    <div class="shap-bar-zero"></div>
+                    <div class="shap-bar-pos" style="width:67%;"></div>
                   </div>
-                  <span class="feature-val num-mono" style="color: var(--color-red);">+0.22 kg</span>
+                  <div class="shap-val pos">+0.34 kg</div>
                 </div>
-                <div class="feature-contrib-item">
-                  <span class="feature-name">Baseload Household Occupant Sharing (2 pax)</span>
-                  <div class="feature-bar-wrap">
-                    <div class="feature-bar-fill neg" style="width: 12%;"></div>
+                <!-- Row: Ambient Temp, positive -->
+                <div class="shap-row">
+                  <div class="shap-label">Ambient Temp HVAC <span class="shap-sublabel">(32°C CDD surge)</span></div>
+                  <div class="shap-bar-area">
+                    <div class="shap-bar-zero"></div>
+                    <div class="shap-bar-pos" style="width:43%;"></div>
                   </div>
-                  <span class="feature-val num-mono" style="color: var(--color-teal);">−0.05 kg</span>
+                  <div class="shap-val pos">+0.22 kg</div>
+                </div>
+                <!-- Row: Occupant Sharing, negative -->
+                <div class="shap-row">
+                  <div class="shap-label">Household Occupant Sharing <span class="shap-sublabel">(2 pax basis)</span></div>
+                  <div class="shap-bar-area">
+                    <div class="shap-bar-zero"></div>
+                    <div class="shap-bar-neg" style="width:10%;"></div>
+                  </div>
+                  <div class="shap-val neg">−0.05 kg</div>
+                </div>
+                <!-- Residual sum row -->
+                <div class="shap-sum-row">
+                  <div class="shap-label" style="color:var(--color-blue); font-weight:700;">Total ML Residual</div>
+                  <div class="shap-bar-area"></div>
+                  <div class="shap-val" style="color:var(--color-blue); font-weight:800;">+0.51 kg</div>
                 </div>
               </div>
             </div>
@@ -876,12 +931,27 @@
               <span class="card-title-os">Rigorous Scenario Assumptions</span>
               <span class="badge-status badge-verified">Contract Invariants</span>
             </div>
-            <ul style="list-style: none; font-size: 0.82rem; color: var(--text-secondary); display: flex; flex-direction: column; gap: 0.45rem;">
-              <li>✓ <strong>Distance Invariant:</strong> Route length is held constant at 18.0 km across all simulated modes.</li>
-              <li>✓ <strong>Temporal Anchor:</strong> Simulation targets the same day (2026-10-02) and departure window.</li>
-              <li>✓ <strong>Occupancy Standard:</strong> 1 passenger occupancy basis under ISO 14064-1 allocation principles.</li>
-              <li>✓ <strong>Factor Registry Version:</strong> Governed factor table v2026.1 applied identically without retroactive bias.</li>
-              <li>✓ <strong>Boundary Independence:</strong> All other non-transport daily activities remain completely unchanged.</li>
+            <ul style="list-style: none; font-size: 0.82rem; color: var(--text-secondary); display: flex; flex-direction: column; gap: 0.5rem;">
+              <li style="display:flex;gap:0.6rem;align-items:flex-start;">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" style="flex-shrink:0;margin-top:1px;"><circle cx="8" cy="8" r="7" stroke="#0F766E" stroke-width="1.5"/><polyline points="4.5,8 7,10.5 11.5,5.5" stroke="#0F766E" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span><strong>Distance Invariant:</strong> Route length is held constant at 18.0 km across all simulated modes.</span>
+              </li>
+              <li style="display:flex;gap:0.6rem;align-items:flex-start;">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" style="flex-shrink:0;margin-top:1px;"><circle cx="8" cy="8" r="7" stroke="#0F766E" stroke-width="1.5"/><polyline points="4.5,8 7,10.5 11.5,5.5" stroke="#0F766E" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span><strong>Temporal Anchor:</strong> Simulation targets the same day (2026-10-02) and departure window.</span>
+              </li>
+              <li style="display:flex;gap:0.6rem;align-items:flex-start;">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" style="flex-shrink:0;margin-top:1px;"><circle cx="8" cy="8" r="7" stroke="#0F766E" stroke-width="1.5"/><polyline points="4.5,8 7,10.5 11.5,5.5" stroke="#0F766E" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span><strong>Occupancy Standard:</strong> 1 passenger occupancy basis under ISO 14064-1 allocation principles.</span>
+              </li>
+              <li style="display:flex;gap:0.6rem;align-items:flex-start;">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" style="flex-shrink:0;margin-top:1px;"><circle cx="8" cy="8" r="7" stroke="#0F766E" stroke-width="1.5"/><polyline points="4.5,8 7,10.5 11.5,5.5" stroke="#0F766E" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span><strong>Factor Registry Version:</strong> Governed factor table v2026.1 applied identically without retroactive bias.</span>
+              </li>
+              <li style="display:flex;gap:0.6rem;align-items:flex-start;">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" style="flex-shrink:0;margin-top:1px;"><circle cx="8" cy="8" r="7" stroke="#0F766E" stroke-width="1.5"/><polyline points="4.5,8 7,10.5 11.5,5.5" stroke="#0F766E" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span><strong>Boundary Independence:</strong> All other non-transport daily activities remain completely unchanged.</span>
+              </li>
             </ul>
           </div>
         </section>
@@ -1176,21 +1246,21 @@
                 <span class="badge-status badge-verified">Leakage Free</span>
               </div>
               <ul style="list-style: none; font-size: 0.82rem; display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.5rem;">
-                <li style="display: flex; justify-content: space-between;">
+                <li style="display: flex; justify-content: space-between; align-items: center;">
                   <span>Temporal Split (Forward-Chaining):</span>
-                  <span class="badge-status badge-verified">✓ PASS</span>
+                  <span class="badge-status badge-verified" style="display:inline-flex;align-items:center;gap:0.3rem;"><svg width="9" height="9" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="#0F766E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>PASS</span>
                 </li>
-                <li style="display: flex; justify-content: space-between;">
+                <li style="display: flex; justify-content: space-between; align-items: center;">
                   <span>Participant Disjoint Split (Zero Leakage):</span>
-                  <span class="badge-status badge-verified">✓ PASS</span>
+                  <span class="badge-status badge-verified" style="display:inline-flex;align-items:center;gap:0.3rem;"><svg width="9" height="9" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="#0F766E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>PASS</span>
                 </li>
-                <li style="display: flex; justify-content: space-between;">
+                <li style="display: flex; justify-content: space-between; align-items: center;">
                   <span>Cross-Region Discom Generalization:</span>
-                  <span class="badge-status badge-verified">✓ PASS</span>
+                  <span class="badge-status badge-verified" style="display:inline-flex;align-items:center;gap:0.3rem;"><svg width="9" height="9" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="#0F766E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>PASS</span>
                 </li>
-                <li style="display: flex; justify-content: space-between;">
+                <li style="display: flex; justify-content: space-between; align-items: center;">
                   <span>AST Circuit Breaker Adversarial Probe:</span>
-                  <span class="badge-status badge-verified">✓ PASS (0 / 5,000)</span>
+                  <span class="badge-status badge-verified" style="display:inline-flex;align-items:center;gap:0.3rem;"><svg width="9" height="9" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="#0F766E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>PASS (0 / 5,000)</span>
                 </li>
               </ul>
             </div>

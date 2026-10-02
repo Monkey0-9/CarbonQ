@@ -548,6 +548,55 @@ body {
   padding: 1.25rem 1.75rem;
 }
 
+/* Category bar chart rows (v2 — with proportional fill tracks) */
+.cc-bar-row-v2 {
+  padding: 0.4rem 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.cc-bar-row-v2:last-child {
+  border-bottom: none;
+}
+
+.cc-bar-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.2rem;
+  font-size: 0.8rem;
+}
+
+.cc-bar-name {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.cc-bar-kg {
+  font-weight: 700;
+  font-size: 0.82rem;
+}
+
+.cc-bar-pct {
+  font-size: 0.72rem;
+  color: var(--text-tertiary);
+  width: 28px;
+  text-align: right;
+}
+
+.cc-bar-track {
+  height: 4px;
+  background: var(--bg-muted);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.cc-bar-fill {
+  height: 100%;
+  border-radius: 2px;
+  transition: width 0.3s ease;
+}
+
+/* Legacy bar row (keep for any older references) */
 .cc-bar-row {
   display: flex;
   align-items: center;
@@ -573,6 +622,102 @@ body {
 .cc-stream-item:last-child {
   border-bottom: none;
 }
+
+/* =========================================================================
+   SHAP Waterfall Chart (Insights View)
+   ========================================================================= */
+
+.shap-waterfall {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.shap-row {
+  display: grid;
+  grid-template-columns: 220px 1fr 80px;
+  align-items: center;
+  padding: 0.55rem 0.85rem;
+  gap: 0.75rem;
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: 0.8rem;
+  background: var(--bg-surface);
+}
+
+.shap-row:hover {
+  background: var(--bg-surface-hover);
+}
+
+.shap-sum-row {
+  display: grid;
+  grid-template-columns: 220px 1fr 80px;
+  align-items: center;
+  padding: 0.55rem 0.85rem;
+  gap: 0.75rem;
+  font-size: 0.8rem;
+  background: var(--color-blue-bg);
+  border-top: 1px solid var(--color-blue-border);
+}
+
+.shap-label {
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.shap-sublabel {
+  font-weight: 400;
+  color: var(--text-tertiary);
+  font-size: 0.72rem;
+}
+
+.shap-bar-area {
+  position: relative;
+  height: 12px;
+  display: flex;
+  align-items: center;
+}
+
+.shap-bar-zero {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--border-color);
+}
+
+.shap-bar-pos {
+  height: 8px;
+  background: #B42318;
+  border-radius: 0 2px 2px 0;
+  margin-left: 1px;
+  min-width: 3px;
+}
+
+.shap-bar-neg {
+  height: 8px;
+  background: #0F766E;
+  border-radius: 0 2px 2px 0;
+  margin-left: 1px;
+  min-width: 3px;
+  opacity: 0.85;
+}
+
+.shap-val {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 0.82rem;
+  text-align: right;
+}
+
+.shap-val.pos { color: var(--color-red); }
+.shap-val.neg { color: var(--color-teal); }
 
 /* ==========================================================================
    VIEW 2: SCIENTIFIC TRACE & ACTIVITY LOGGING
