@@ -1,0 +1,1633 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CarbonLab (CarbonQ Core) | Research-Grade Personal Carbon Intelligence</title>
+  <meta name="description" content="CarbonLab powered by CarbonQ: Enterprise-grade personal carbon intelligence platform combining physical emission factors, conformal uncertainty quantification, and explainable ML attribution.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div class="os-shell">
+
+    <!-- ==================================================================== -->
+    <!-- 1. Left Narrow Navigation Sidebar (Strict Hierarchy)                 -->
+    <!-- ==================================================================== -->
+    <aside class="os-sidebar">
+      <div class="sidebar-brand-box">
+        <div class="brand-label">
+          <div class="brand-sq"></div>
+          CARBONLAB
+        </div>
+        <span class="brand-subtag">CarbonQ v1.3</span>
+      </div>
+
+      <div class="sidebar-scroll">
+        <!-- WORKSPACE Group -->
+        <div class="nav-group-section">
+          <div class="nav-group-header">Workspace</div>
+          <div class="nav-group-items">
+            <button type="button" class="nav-btn active" data-view="view-overview" id="nav-overview">
+              <span class="nav-btn-inner">Executive Overview</span>
+              <span class="nav-shortcut-hint">G O</span>
+            </button>
+            <button type="button" class="nav-btn" data-view="view-activities" id="nav-activities">
+              <span class="nav-btn-inner">Activities</span>
+              <span class="nav-shortcut-hint">G A</span>
+            </button>
+            <button type="button" class="nav-btn" data-view="view-emissions" id="nav-emissions">
+              <span class="nav-btn-inner">Emissions</span>
+              <span class="nav-shortcut-hint">G E</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- ANALYZE Group -->
+        <div class="nav-group-section">
+          <div class="nav-group-header">Analyze</div>
+          <div class="nav-group-items">
+            <button type="button" class="nav-btn" data-view="view-insights" id="nav-insights">
+              <span class="nav-btn-inner">Insights</span>
+              <span class="nav-shortcut-hint">G I</span>
+            </button>
+            <button type="button" class="nav-btn" data-view="view-forecast" id="nav-forecast">
+              <span class="nav-btn-inner">Forecast</span>
+              <span class="nav-shortcut-hint">G F</span>
+            </button>
+            <button type="button" class="nav-btn" data-view="view-scenarios" id="nav-scenarios">
+              <span class="nav-btn-inner">Scenarios</span>
+              <span class="nav-shortcut-hint">G S</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- INTELLIGENCE Group -->
+        <div class="nav-group-section">
+          <div class="nav-group-header">Intelligence</div>
+          <div class="nav-group-items">
+            <button type="button" class="nav-btn" data-view="view-assistant" id="nav-assistant">
+              <span class="nav-btn-inner">Assistant</span>
+              <span class="nav-shortcut-hint">G T</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- DATA Group -->
+        <div class="nav-group-section">
+          <div class="nav-group-header">Data</div>
+          <div class="nav-group-items">
+            <button type="button" class="nav-btn" data-view="view-factors" id="nav-factors">
+              <span class="nav-btn-inner">Factors</span>
+              <span class="nav-shortcut-hint">G D</span>
+            </button>
+            <button type="button" class="nav-btn" data-view="view-sources" id="nav-sources">
+              <span class="nav-btn-inner">Sources</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- RESEARCH Group -->
+        <div class="nav-group-section">
+          <div class="nav-group-header">Research</div>
+          <div class="nav-group-items">
+            <button type="button" class="nav-btn" data-view="view-research" id="nav-research">
+              <span class="nav-btn-inner">Models &amp; Experiments</span>
+              <span class="nav-shortcut-hint">G R</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- GOVERNANCE & OPERATIONS Group -->
+        <div class="nav-group-section">
+          <div class="nav-group-header">Governance &amp; Ops</div>
+          <div class="nav-group-items">
+            <button type="button" class="nav-btn" data-view="view-operations" id="nav-operations">
+              <span class="nav-btn-inner">Operations &amp; SLOs</span>
+              <span class="nav-shortcut-hint">G P</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="system-status-trigger" id="system-status-btn" title="Inspect system health">
+          <span><span class="status-indicator-dot"></span> System Operational</span>
+          <span class="nav-shortcut-hint">●</span>
+        </div>
+        <button type="button" class="nav-btn" id="btn-shortcuts-help" style="padding: 0.25rem 0.5rem; font-size: 0.74rem;">
+          <span class="nav-btn-inner">Shortcuts</span>
+          <span class="kbd-badge" style="margin-left:auto;">?</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- ==================================================================== -->
+    <!-- 2. Main Operating System Canvas                                      -->
+    <!-- ==================================================================== -->
+    <div class="os-main">
+
+      <!-- Top Command Bar (⌘K Search & System Context) -->
+      <header class="os-topbar">
+        <div class="topbar-left">
+          <button type="button" class="command-search-btn" id="topbar-search-btn">
+            <svg width="14" height="14" viewBox="0 0 20 20" fill="currentColor" style="opacity: 0.7;">
+              <path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd" />
+            </svg>
+            <span>Search activities, factors, models...</span>
+            <span class="kbd-badge">⌘K</span>
+          </button>
+          <div style="font-size: 0.76rem; color: var(--text-tertiary); font-family: var(--font-mono);" id="topbar-breadcrumb">
+            Workspace / Executive Overview
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <div class="meta-pill">
+            <span>📅</span>
+            <span class="num-mono" id="topbar-date-display">2026-10-02</span>
+          </div>
+          <div class="meta-pill">
+            <span>📍</span>
+            <span>Bengaluru, IN</span>
+          </div>
+          <div class="meta-pill">
+            <span class="status-indicator-dot" style="background: var(--color-teal); margin-right: 0;"></span>
+            <span>Data Quality Tier 2 (Adapted)</span>
+          </div>
+          <div class="meta-pill">
+            <span class="status-indicator-dot" style="background: var(--color-blue); margin-right: 0;"></span>
+            <span>Hybrid-XGB v1.3</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- Main Canvas Area -->
+      <main class="os-canvas">
+
+        <!-- ============================================================ -->
+        <!-- VIEW 1: EXECUTIVE OVERVIEW (Single Command-Center Composition)-->
+        <!-- ============================================================ -->
+        <section id="view-overview" class="view-pane active">
+          <div class="pane-header">
+            <div>
+              <h1 class="pane-title">Daily Carbon Intelligence</h1>
+              <div class="pane-meta">Deterministic physical accounting with conformal ML uncertainty · Oct 02, 2026</div>
+            </div>
+            <div style="display: flex; gap: 0.5rem; align-items: center;">
+              <button type="button" class="btn-os-secondary btn-os-sm" id="btn-quick-new-act">
+                <span>+ New Activity</span>
+                <span class="kbd-badge" style="margin-left: 0.35rem;">N</span>
+              </button>
+              <button type="button" class="btn-os-secondary btn-os-sm" id="btn-inspect-full-trace">
+                <span>Inspect Trace</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Command Center Composition Box -->
+          <div class="command-center-box">
+            <!-- Top Hero Strip -->
+            <div class="cc-top-strip">
+              <div class="cc-eyebrow">
+                <span>TODAY'S FOOTPRINT</span>
+                <span>OCT 02, 2026</span>
+              </div>
+
+              <div class="cc-hero-number-wrap">
+                <div style="display: flex; align-items: baseline;">
+                  <span class="cc-big-number tabular-nums" id="overview-hero-val">5.42</span>
+                  <span class="cc-big-unit">kg CO₂e</span>
+                  <button type="button" class="evidence-btn" data-evidence="hero-total" title="Inspect numerical evidence">ⓘ</button>
+                </div>
+                <div style="display: flex; gap: 0.5rem; align-items: center;">
+                  <span class="badge-status badge-verified">● 91% DATA COMPLETE</span>
+                  <span class="badge-status badge-neutral">12 RECORDED</span>
+                </div>
+              </div>
+
+              <!-- Uncertainty Line Bracket -->
+              <div class="cc-uncertainty-line-wrap">
+                <span class="tabular-nums" style="font-weight: 700; color: var(--text-primary);">4.71 kg</span>
+                <div class="cc-bracket-visual">
+                  <div class="cc-bracket-track"></div>
+                  <div class="cc-bracket-marker" style="left: 45%;" title="Point Estimate: 5.42 kg"></div>
+                </div>
+                <span class="tabular-nums" style="font-weight: 700; color: var(--text-primary);">6.28 kg</span>
+                <span style="font-size: 0.7rem; color: var(--text-tertiary); margin-left: 0.4rem;">(90% Conformal Quantile Interval)</span>
+                <button type="button" class="evidence-btn" data-evidence="uncertainty-range" title="Inspect uncertainty breakdown">ⓘ</button>
+              </div>
+
+              <div class="cc-comparison-line">
+                <span><strong>↓ 8.3%</strong> vs personal 30-day baseline (5.91 kg CO₂e/day) · Weather-adjusted traffic congestion +0.34 kg offset by solar baseload.</span>
+              </div>
+            </div>
+
+            <!-- Middle Trajectory Strip -->
+            <div class="cc-trajectory-strip">
+              <div class="cc-section-label" style="display: flex; justify-content: space-between;">
+                <span>EMISSION TRAJECTORY &amp; FORWARD CONFORMAL BAND</span>
+                <span class="brand-subtag">Temporal split · Horizon: 7 Days</span>
+              </div>
+
+              <div style="height: 150px; width: 100%; position: relative;">
+                <svg viewBox="0 0 700 130" width="100%" height="130" preserveAspectRatio="none" style="overflow: visible;">
+                  <defs>
+                    <linearGradient id="trajBand" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stop-color="#2563EB" stop-opacity="0.14"/>
+                      <stop offset="100%" stop-color="#2563EB" stop-opacity="0.02"/>
+                    </linearGradient>
+                  </defs>
+                  <!-- Horizontal Grid Lines -->
+                  <line x1="20" y1="30" x2="680" y2="30" stroke="#E4E5E7" stroke-width="1" />
+                  <line x1="20" y1="65" x2="680" y2="65" stroke="#E4E5E7" stroke-width="1" />
+                  <line x1="20" y1="100" x2="680" y2="100" stroke="#E4E5E7" stroke-width="1" />
+
+                  <!-- Today Divider Line -->
+                  <line x1="380" y1="10" x2="380" y2="120" stroke="#62666D" stroke-width="1" stroke-dasharray="3,3" />
+
+                  <!-- Future Prediction Conformal Ribbon -->
+                  <polygon points="380,82 430,72 490,60 550,65 610,50 680,55 680,25 610,20 550,35 490,30 430,42 380,52" fill="url(#trajBand)" />
+
+                  <!-- Historical Observation Line (Solid #111111) -->
+                  <polyline points="20,78 80,62 140,75 200,50 260,68 320,48 380,56" fill="none" stroke="#111111" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+                  
+                  <!-- Forecast Prediction Line (Dashed #2563EB) -->
+                  <polyline points="380,56 430,48 490,38 550,42 610,28 680,32" fill="none" stroke="#2563EB" stroke-width="2" stroke-dasharray="5,4" stroke-linecap="round" stroke-linejoin="round" />
+
+                  <!-- Historical Dots -->
+                  <circle cx="20" cy="78" r="3" fill="#111111" />
+                  <circle cx="80" cy="62" r="3" fill="#111111" />
+                  <circle cx="140" cy="75" r="3" fill="#111111" />
+                  <circle cx="200" cy="50" r="3" fill="#111111" />
+                  <circle cx="260" cy="68" r="3" fill="#111111" />
+                  <circle cx="320" cy="48" r="3" fill="#111111" />
+
+                  <!-- Today Dot -->
+                  <circle cx="380" cy="56" r="5" fill="#111111" stroke="#FFFFFF" stroke-width="2" />
+                </svg>
+
+                <div style="display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 0.68rem; color: var(--text-tertiary); margin-top: 0.35rem;">
+                  <span>Sep 26</span>
+                  <span>Sep 28</span>
+                  <span>Sep 30</span>
+                  <span style="font-weight: 700; color: var(--text-primary);">Oct 02 (Today 5.42 kg)</span>
+                  <span>Oct 04 (Fcst)</span>
+                  <span>Oct 06</span>
+                  <span>Oct 09 (Horizon)</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Bottom Split Section: Contribution vs Activity Stream -->
+            <div class="cc-bottom-split">
+              <!-- Left Column: Contribution by Category -->
+              <div class="cc-contribution-col">
+                <div class="cc-section-label" style="display: flex; justify-content: space-between;">
+                  <span>CONTRIBUTION BY CATEGORY</span>
+                  <span class="num-mono" style="font-size: 0.68rem; color: var(--text-tertiary);">Scope 1, 2, 3</span>
+                </div>
+
+                <div style="display: flex; flex-direction: column;">
+                  <div class="cc-bar-row">
+                    <span style="font-weight: 600;">Transport</span>
+                    <div style="display: flex; align-items: center; gap: 0.5rem;">
+                      <span class="num-mono tabular-nums" style="font-weight: 700;">2.91 kg</span>
+                      <span style="font-size: 0.72rem; color: var(--text-secondary); width: 34px;">(54%)</span>
+                      <button type="button" class="evidence-btn" data-evidence="cat-transport" title="Inspect transport factors">ⓘ</button>
+                    </div>
+                  </div>
+                  <div class="cc-bar-row">
+                    <span style="font-weight: 600;">Baseload Electricity</span>
+                    <div style="display: flex; align-items: center; gap: 0.5rem;">
+                      <span class="num-mono tabular-nums" style="font-weight: 700;">1.14 kg</span>
+                      <span style="font-size: 0.72rem; color: var(--text-secondary); width: 34px;">(21%)</span>
+                      <button type="button" class="evidence-btn" data-evidence="cat-energy" title="Inspect energy factors">ⓘ</button>
+                    </div>
+                  </div>
+                  <div class="cc-bar-row">
+                    <span style="font-weight: 600;">Diet &amp; Food Consumption</span>
+                    <div style="display: flex; align-items: center; gap: 0.5rem;">
+                      <span class="num-mono tabular-nums" style="font-weight: 700;">0.83 kg</span>
+                      <span style="font-size: 0.72rem; color: var(--text-secondary); width: 34px;">(15%)</span>
+                      <button type="button" class="evidence-btn" data-evidence="cat-food" title="Inspect food factors">ⓘ</button>
+                    </div>
+                  </div>
+                  <div class="cc-bar-row">
+                    <span style="font-weight: 600;">Municipal Solid Waste</span>
+                    <div style="display: flex; align-items: center; gap: 0.5rem;">
+                      <span class="num-mono tabular-nums" style="font-weight: 700;">0.32 kg</span>
+                      <span style="font-size: 0.72rem; color: var(--text-secondary); width: 34px;">(6%)</span>
+                      <button type="button" class="evidence-btn" data-evidence="cat-waste" title="Inspect waste factors">ⓘ</button>
+                    </div>
+                  </div>
+                  <div class="cc-bar-row">
+                    <span style="font-weight: 600;">Consumables &amp; Other</span>
+                    <div style="display: flex; align-items: center; gap: 0.5rem;">
+                      <span class="num-mono tabular-nums" style="font-weight: 700;">0.22 kg</span>
+                      <span style="font-size: 0.72rem; color: var(--text-secondary); width: 34px;">(4%)</span>
+                      <button type="button" class="evidence-btn" data-evidence="cat-other" title="Inspect other factors">ⓘ</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Right Column: Today Activity Stream -->
+              <div class="cc-stream-col">
+                <div class="cc-section-label" style="display: flex; justify-content: space-between;">
+                  <span>ACTIVITY STREAM (TODAY)</span>
+                  <span class="num-mono" style="font-size: 0.68rem; color: var(--text-tertiary);">Sorted by time</span>
+                </div>
+
+                <div style="display: flex; flex-direction: column;">
+                  <div class="cc-stream-item">
+                    <span class="num-mono" style="color: var(--text-tertiary); width: 55px;">08:20</span>
+                    <span style="flex: 1; font-weight: 600;">Petrol car commute (18 km)</span>
+                    <span class="num-mono tabular-nums" style="font-weight: 700; margin-right: 0.5rem;">+2.56 kg</span>
+                    <button type="button" class="evidence-btn" data-evidence="act-stream-1">ⓘ</button>
+                  </div>
+                  <div class="cc-stream-item">
+                    <span class="num-mono" style="color: var(--text-tertiary); width: 55px;">10:15</span>
+                    <span style="flex: 1; font-weight: 600;">Electricity (Workstation 3.5 kWh)</span>
+                    <span class="num-mono tabular-nums" style="font-weight: 700; margin-right: 0.5rem;">+2.51 kg</span>
+                    <button type="button" class="evidence-btn" data-evidence="act-stream-2">ⓘ</button>
+                  </div>
+                  <div class="cc-stream-item">
+                    <span class="num-mono" style="color: var(--text-tertiary); width: 55px;">12:40</span>
+                    <span style="flex: 1; font-weight: 600;">Lunch (Lacto-vegetarian standard)</span>
+                    <span class="num-mono tabular-nums" style="font-weight: 700; margin-right: 0.5rem;">+0.62 kg</span>
+                    <button type="button" class="evidence-btn" data-evidence="act-stream-3">ⓘ</button>
+                  </div>
+                  <div class="cc-stream-item">
+                    <span class="num-mono" style="color: var(--text-tertiary); width: 55px;">18:45</span>
+                    <span style="flex: 1; font-weight: 600;">Metro rail transit return (15 km)</span>
+                    <span class="num-mono tabular-nums" style="font-weight: 700; margin-right: 0.5rem;">+0.57 kg</span>
+                    <button type="button" class="evidence-btn" data-evidence="act-stream-4">ⓘ</button>
+                  </div>
+                  <div class="cc-stream-item">
+                    <span class="num-mono" style="color: var(--text-tertiary); width: 55px;">21:00</span>
+                    <span style="flex: 1; font-weight: 600;">Municipal solid waste (0.8 kg)</span>
+                    <span class="num-mono tabular-nums" style="font-weight: 700; margin-right: 0.5rem;">+0.39 kg</span>
+                    <button type="button" class="evidence-btn" data-evidence="act-stream-5">ⓘ</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Bottom Data Quality & Governance Bar -->
+            <div style="padding: 0.85rem 1.75rem; background: var(--bg-subtle); border-top: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; font-size: 0.74rem;">
+              <div style="display: flex; gap: 1rem; align-items: center;">
+                <span style="font-weight: 700; color: var(--text-secondary);">DATA AUDIT:</span>
+                <span class="badge-status badge-verified">12 VERIFIED</span>
+                <span class="badge-status badge-estimated">1 ESTIMATED</span>
+                <span class="badge-status badge-neutral">0 GAPS</span>
+              </div>
+              <div style="color: var(--text-tertiary); font-family: var(--font-mono);">
+                Provenance Contract: <span style="color: var(--text-secondary);">GHG Scope 3 Reference · Adapted Data Quality Hierarchy</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ============================================================ -->
+        <!-- VIEW 2: ACTIVITIES (Fast Logging & Scientific Trace Pipeline) -->
+        <!-- ============================================================ -->
+        <section id="view-activities" class="view-pane">
+          <div class="pane-header">
+            <div>
+              <h1 class="pane-title">Activity Logging &amp; Scientific Trace</h1>
+              <div class="pane-meta">Keyboard-first entry with instant mathematical grounding in governed emission factors</div>
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 360px 1fr; gap: 1.5rem; align-items: start;">
+            <!-- Fast Activity Entry Box -->
+            <div class="card-os">
+              <div class="card-title-row">
+                <span class="card-title-os">Record New Activity</span>
+                <span class="badge-status badge-neutral">Press N</span>
+              </div>
+
+              <form id="activity-entry-form">
+                <div class="form-group-os">
+                  <label class="form-label-os" for="act-category-select">1. Category</label>
+                  <select id="act-category-select" class="select-os">
+                    <option value="transport" selected>Transportation</option>
+                    <option value="electricity">Electricity &amp; Energy</option>
+                    <option value="food">Diet &amp; Food</option>
+                    <option value="waste">Solid Waste</option>
+                    <option value="consumption">Consumables</option>
+                  </select>
+                </div>
+
+                <div class="form-group-os">
+                  <label class="form-label-os" for="act-type-select">2. Activity Type</label>
+                  <select id="act-type-select" class="select-os">
+                    <option value="car_petrol_compact" selected>Petrol Car (Compact &lt;1200cc, BS-VI)</option>
+                    <option value="car_diesel_sedan">Diesel Sedan (&gt;1500cc, BS-VI)</option>
+                    <option value="two_wheeler_ice">ICE 2-Wheeler (100-150cc)</option>
+                    <option value="two_wheeler_ev">Electric 2-Wheeler (EV)</option>
+                    <option value="metro_transit">Urban Metro Rail Transit</option>
+                    <option value="bus_urban_diesel">Urban Diesel Transit Bus</option>
+                  </select>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 0.65rem;">
+                  <div class="form-group-os">
+                    <label class="form-label-os" for="act-quantity-input">3. Quantity</label>
+                    <input type="number" id="act-quantity-input" class="input-os tabular-nums" value="18" step="0.5" min="0">
+                  </div>
+                  <div class="form-group-os">
+                    <label class="form-label-os" for="act-unit-select">Unit</label>
+                    <select id="act-unit-select" class="select-os">
+                      <option value="km" selected>km</option>
+                      <option value="kWh">kWh</option>
+                      <option value="day">day</option>
+                      <option value="kg">kg</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem;">
+                  <div class="form-group-os">
+                    <label class="form-label-os" for="act-location-input">Location</label>
+                    <input type="text" id="act-location-input" class="input-os" value="Bengaluru, IN">
+                  </div>
+                  <div class="form-group-os">
+                    <label class="form-label-os" for="act-source-select">Quality Grade</label>
+                    <select id="act-source-select" class="select-os">
+                      <option value="tier3" selected>Tier 3 Telemetry</option>
+                      <option value="tier2">Tier 2 Verified Bill</option>
+                      <option value="tier1">Tier 1 Self Reported</option>
+                    </select>
+                  </div>
+                </div>
+
+                <!-- Instant Live Calculation Box -->
+                <div style="background: var(--bg-subtle); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.85rem; margin: 1rem 0;">
+                  <div style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; color: var(--text-tertiary);">LIVE METROLOGICAL TRACE</div>
+                  <div id="live-trace-formula" style="font-family: var(--font-mono); font-size: 0.85rem; font-weight: 600; color: var(--text-primary); margin: 0.25rem 0;">18.0 km × 0.142 kg CO₂e/km</div>
+                  <div id="live-trace-result" style="font-family: var(--font-mono); font-size: 1.15rem; font-weight: 800; color: var(--color-teal);">≈ 2.56 kg CO₂e</div>
+                  <div id="live-trace-factor-id" style="font-size: 0.7rem; color: var(--text-secondary); margin-top: 0.25rem; font-family: var(--font-mono);">Factor: trans_car_petrol_compact_arai2024 (v3.2)</div>
+                </div>
+
+                <div style="display: flex; gap: 0.65rem;">
+                  <button type="submit" class="btn-os-primary" style="flex: 1;">Save Activity</button>
+                  <button type="button" class="btn-os-secondary" id="btn-reset-activity-form">Clear</button>
+                </div>
+              </form>
+            </div>
+
+            <!-- Right Column: Scientific Trace Pipeline -->
+            <div>
+              <div class="card-title-row" style="margin-bottom: 0.65rem;">
+                <span class="card-title-os">Scientific Trace Architecture</span>
+                <span class="badge-status badge-verified">ARAI / CEA Verified Pipeline</span>
+              </div>
+
+              <div class="trace-flow-canvas">
+                <!-- Step 1: Activity -->
+                <div class="trace-step-node">
+                  <div class="trace-step-indicator">01</div>
+                  <div class="trace-step-content">
+                    <div class="trace-step-label">Physical Activity</div>
+                    <div class="trace-step-val">Petrol car commute · 18.0 km</div>
+                    <div class="trace-step-detail">Sensor telemetry OBD-II logging via GPS route vector</div>
+                  </div>
+                </div>
+
+                <!-- Step 2: Normalization -->
+                <div class="trace-step-node">
+                  <div class="trace-step-indicator">02</div>
+                  <div class="trace-step-content">
+                    <div class="trace-step-label">Unit Normalization</div>
+                    <div class="trace-step-val">18.0 km (passenger occupancy = 1.0)</div>
+                    <div class="trace-step-detail">ISO 14064-1 allocation invariant maintained across trips</div>
+                  </div>
+                </div>
+
+                <!-- Step 3: Emission Factor -->
+                <div class="trace-step-node">
+                  <div class="trace-step-indicator">03</div>
+                  <div class="trace-step-content">
+                    <div class="trace-step-label">Governed Emission Factor</div>
+                    <div class="trace-step-val">0.1420 kg CO₂e / km (ARAI BS-VI Type Approval)</div>
+                    <div class="trace-step-detail">Region: India · Year: 2026 · Factor ID: EF-IND-TRANS-PETROL-2026 (v3.2)</div>
+                  </div>
+                </div>
+
+                <!-- Step 4: Baseline -->
+                <div class="trace-step-node">
+                  <div class="trace-step-indicator">04</div>
+                  <div class="trace-step-content">
+                    <div class="trace-step-label">Cumulative Scientific Baseline</div>
+                    <div class="trace-step-val">4.91 kg CO₂e (Deterministic Core)</div>
+                    <div class="trace-step-detail">Sum of all governed lookup emissions across daily ledger items</div>
+                  </div>
+                </div>
+
+                <!-- Step 5: ML Residual -->
+                <div class="trace-step-node">
+                  <div class="trace-step-indicator">05</div>
+                  <div class="trace-step-content">
+                    <div class="trace-step-label">Machine Learning Residual (R̂)</div>
+                    <div class="trace-step-val" style="color: var(--color-blue);">+0.51 kg CO₂e (TreeSHAP Attributed)</div>
+                    <div class="trace-step-detail">Traffic idling congestion penalty (+0.34 kg) + Ambient thermal cooling load (+0.22 kg) - Sharing (-0.05 kg)</div>
+                  </div>
+                </div>
+
+                <!-- Step 6: Uncertainty -->
+                <div class="trace-step-node">
+                  <div class="trace-step-indicator">06</div>
+                  <div class="trace-step-content">
+                    <div class="trace-step-label">Conformal Uncertainty Interval</div>
+                    <div class="trace-step-val" style="color: var(--color-amber);">[4.71 — 6.28] kg CO₂e</div>
+                    <div class="trace-step-detail">Mondrian Conformal Quantile Regression (CQR α=0.10) with 89.1% measured zero-shot coverage</div>
+                  </div>
+                </div>
+
+                <!-- Step 7: Final Estimate -->
+                <div class="trace-step-node">
+                  <div class="trace-step-indicator" style="background: #111111; color: #FFFFFF; border-color: #111111;">07</div>
+                  <div class="trace-step-content">
+                    <div class="trace-step-label">Final Hybrid Estimate</div>
+                    <div class="trace-step-val" style="font-size: 1.25rem; color: #111111;">5.42 kg CO₂e</div>
+                    <div class="trace-step-detail">Physically bounded: Baseline 4.91 kg + Residual +0.51 kg = 5.42 kg</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ============================================================ -->
+        <!-- VIEW 3: EMISSIONS (Activity Timeline & Factor Provenance)     -->
+        <!-- ============================================================ -->
+        <section id="view-emissions" class="view-pane">
+          <div class="pane-header">
+            <div>
+              <h1 class="pane-title">Emissions Timeline &amp; Provenance Ledger</h1>
+              <div class="pane-meta">Chronological activity feed with clickable metrological verification for every record</div>
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 380px; gap: 1.5rem; align-items: start;">
+            <!-- Left: Activity Timeline Stream -->
+            <div>
+              <div class="timeline-card-stream" id="emissions-timeline-list">
+                <!-- Populated via JavaScript -->
+              </div>
+            </div>
+
+            <!-- Right: Provenance Side Drawer Panel -->
+            <div class="card-os" id="emissions-detail-drawer">
+              <div class="card-title-row">
+                <span class="card-title-os">Calculation Provenance</span>
+                <span class="badge-status badge-verified">VERIFIED</span>
+              </div>
+
+              <div style="margin-bottom: 1rem;">
+                <div style="font-size: 1.15rem; font-weight: 700; color: var(--text-primary);" id="drawer-act-title">Petrol Car Commute</div>
+                <div style="font-size: 0.76rem; color: var(--text-secondary); margin-top: 0.15rem;" id="drawer-act-quality">Tier 3 OBD-II Sensor Telemetry</div>
+              </div>
+
+              <div style="display: flex; flex-direction: column; gap: 0.65rem; border-top: 1px solid var(--border-color); padding-top: 0.85rem; font-size: 0.8rem;">
+                <div style="display: flex; justify-content: space-between;">
+                  <span style="color: var(--text-secondary);">Activity Quantity:</span>
+                  <span class="num-mono" style="font-weight: 700;" id="drawer-act-qty">18.0 km</span>
+                </div>
+                <div style="display: flex; justify-content: space-between;">
+                  <span style="color: var(--text-secondary);">Emission Factor:</span>
+                  <span class="num-mono" style="font-weight: 700;" id="drawer-act-factor">0.1420 kg CO₂e / km</span>
+                </div>
+                <div style="display: flex; justify-content: space-between;">
+                  <span style="color: var(--text-secondary);">Source Authority:</span>
+                  <span style="font-weight: 600;" id="drawer-act-source">ARAI BS-VI Type Approval</span>
+                </div>
+                <div style="display: flex; justify-content: space-between;">
+                  <span style="color: var(--text-secondary);">Factor Version:</span>
+                  <span class="num-mono">v3.2 (2026.1)</span>
+                </div>
+                <div style="display: flex; justify-content: space-between;">
+                  <span style="color: var(--text-secondary);">Region / Year:</span>
+                  <span>India / 2026</span>
+                </div>
+                <div style="display: flex; justify-content: space-between;">
+                  <span style="color: var(--text-secondary);">GUM Analytical Uncertainty:</span>
+                  <span class="num-mono" style="color: var(--color-amber);" id="drawer-act-unc">± 6.5% (±0.17 kg)</span>
+                </div>
+              </div>
+
+              <!-- Calculation Equation Box -->
+              <div style="background: var(--bg-subtle); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.85rem; margin-top: 1rem;">
+                <div style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; color: var(--text-tertiary);">Deterministic Physical Calculation</div>
+                <div style="font-family: var(--font-mono); font-size: 0.95rem; font-weight: 700; color: var(--text-primary); margin-top: 0.25rem;" id="drawer-act-calc">
+                  18.0 × 0.142 = 2.56 kg CO₂e
+                </div>
+              </div>
+
+              <div style="font-size: 0.72rem; color: var(--text-tertiary); margin-top: 0.85rem; font-family: var(--font-mono); word-break: break-all;">
+                Cryptographic Factor Hash:<br>
+                <span style="color: var(--text-secondary);">sha256:4fbb09346b6b7a2d1...</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ============================================================ -->
+        <!-- VIEW 4: INSIGHTS (ML Laboratory & Explainability)            -->
+        <!-- ============================================================ -->
+        <section id="view-insights" class="view-pane">
+          <div class="pane-header">
+            <div>
+              <h1 class="pane-title">Model Explanation &amp; Attribution</h1>
+              <div class="pane-meta">Physics-bounded hybrid ML decomposition with TreeSHAP feature attributions</div>
+            </div>
+          </div>
+
+          <div class="insights-box">
+            <div class="card-title-row">
+              <span class="card-title-os">Hybrid Decomposition</span>
+              <span class="badge-status badge-verified">No LLM Arithmetic</span>
+            </div>
+
+            <!-- Three-Node Formula Strip -->
+            <div class="insights-trio">
+              <div>
+                <div class="trio-val num-mono">4.91 kg</div>
+                <div class="trio-label">Scientific Baseline (E_base)</div>
+                <div style="font-size: 0.72rem; color: var(--text-tertiary); margin-top: 0.15rem;">ARAI &amp; CEA Factors</div>
+              </div>
+              <div class="trio-op">+</div>
+              <div>
+                <div class="trio-val num-mono" style="color: var(--color-blue);">+0.51 kg</div>
+                <div class="trio-label">ML Residual Adjustment (R̂)</div>
+                <div style="font-size: 0.72rem; color: var(--text-tertiary); margin-top: 0.15rem;">LightGBM Model v1.3</div>
+              </div>
+              <div class="trio-op">=</div>
+              <div>
+                <div class="trio-val num-mono" style="color: #111111;">5.42 kg</div>
+                <div class="trio-label">Final Hybrid Estimate</div>
+                <div style="font-size: 0.72rem; color: var(--color-teal); font-weight: 700; margin-top: 0.15rem;">Physics-Bounded Total</div>
+              </div>
+            </div>
+
+            <!-- Conformal Bracket Bar -->
+            <div style="margin: 1.5rem 0 1rem;">
+              <div class="card-title-os" style="margin-bottom: 0.5rem;">Uncertainty Bracket (90% Conformal Quantile Regression)</div>
+              <div style="display: flex; align-items: center; justify-content: space-between; font-family: var(--font-mono); font-size: 0.8rem; margin-bottom: 0.35rem;">
+                <span style="color: var(--text-secondary);">LOWER: <strong>4.71 kg</strong></span>
+                <span style="color: var(--text-primary); font-weight: 700;">ESTIMATE: <strong>5.42 kg</strong></span>
+                <span style="color: var(--text-secondary);">UPPER: <strong>6.28 kg</strong></span>
+              </div>
+              <div style="height: 6px; background: var(--bg-muted); border-radius: 9999px; position: relative;">
+                <div style="position: absolute; left: 15%; right: 15%; top: 0; bottom: 0; background: var(--color-blue-border); border-radius: 9999px;"></div>
+                <div style="position: absolute; left: 45%; top: -3px; width: 12px; height: 12px; background: #111111; border-radius: 50%; transform: translateX(-50%);"></div>
+              </div>
+            </div>
+
+            <!-- Feature Contribution (TreeSHAP) -->
+            <div style="margin-top: 2rem;">
+              <div class="card-title-os">Feature Contribution (TreeSHAP Residual Breakdown)</div>
+              <div class="feature-contrib-list">
+                <div class="feature-contrib-item">
+                  <span class="feature-name">Traffic Congestion Idling (1.35x index)</span>
+                  <div class="feature-bar-wrap">
+                    <div class="feature-bar-fill pos" style="width: 68%;"></div>
+                  </div>
+                  <span class="feature-val num-mono" style="color: var(--color-red);">+0.34 kg</span>
+                </div>
+                <div class="feature-contrib-item">
+                  <span class="feature-name">Ambient Temp HVAC CDD (32°C surge)</span>
+                  <div class="feature-bar-wrap">
+                    <div class="feature-bar-fill pos" style="width: 44%;"></div>
+                  </div>
+                  <span class="feature-val num-mono" style="color: var(--color-red);">+0.22 kg</span>
+                </div>
+                <div class="feature-contrib-item">
+                  <span class="feature-name">Baseload Household Occupant Sharing (2 pax)</span>
+                  <div class="feature-bar-wrap">
+                    <div class="feature-bar-fill neg" style="width: 12%;"></div>
+                  </div>
+                  <span class="feature-val num-mono" style="color: var(--color-teal);">−0.05 kg</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Ollama Explanation Box (Strictly Below Numerical Evidence) -->
+            <div style="margin-top: 2rem; padding: 1.15rem; background: var(--bg-subtle); border: 1px solid var(--border-color); border-radius: var(--radius-sm);">
+              <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem;">
+                <div class="card-title-os">Why Was Today Higher? (AST-Grounded Synthesis)</div>
+                <span class="badge-status badge-verified">0 Arithmetic Fabrications</span>
+              </div>
+              <p style="font-size: 0.82rem; color: var(--text-secondary); line-height: 1.55;">
+                Your physical baseline was 4.91 kg CO₂e. The machine learning engine attributed a +0.51 kg residual primarily to severe traffic idling along your 18 km morning commute (congestion index 1.35x vs free-flow benchmark, adding +0.34 kg) and elevated ambient temperature (32.0°C adding +0.22 kg in AC cooling degree load). All estimates remain within your 90% conformal bracket of [4.71 — 6.28] kg.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <!-- ============================================================ -->
+        <!-- VIEW 5: FORECAST (7-Day Projection with Confidence Interval) -->
+        <!-- ============================================================ -->
+        <section id="view-forecast" class="view-pane">
+          <div class="pane-header">
+            <div>
+              <h1 class="pane-title">7-Day Forward Carbon Projection</h1>
+              <div class="pane-meta">Conformal Quantile Regression (CQR) projection with empirical finite-sample coverage</div>
+            </div>
+          </div>
+
+          <div class="forecast-canvas-card">
+            <div class="card-title-row">
+              <span class="card-title-os">Observed Historical vs 7-Day Predicted Trajectory</span>
+              <span class="badge-status badge-estimated">CQR α=0.10</span>
+            </div>
+
+            <!-- Forecast Line Chart SVG -->
+            <div style="height: 220px; width: 100%; position: relative;">
+              <svg viewBox="0 0 700 200" width="100%" height="200" preserveAspectRatio="none" style="overflow: visible;">
+                <defs>
+                  <linearGradient id="fcBandGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#2563EB" stop-opacity="0.16"/>
+                    <stop offset="100%" stop-color="#2563EB" stop-opacity="0.02"/>
+                  </linearGradient>
+                </defs>
+                <!-- Grid Lines -->
+                <line x1="30" y1="50" x2="670" y2="50" stroke="#EEF0F2" stroke-width="1" />
+                <line x1="30" y1="100" x2="670" y2="100" stroke="#EEF0F2" stroke-width="1" />
+                <line x1="30" y1="150" x2="670" y2="150" stroke="#EEF0F2" stroke-width="1" />
+
+                <!-- Vertical Today Partition Line -->
+                <line x1="350" y1="20" x2="350" y2="180" stroke="#62666D" stroke-width="1" stroke-dasharray="4,4" />
+
+                <!-- Forecast Uncertainty Band (Future 7 Days) -->
+                <polygon points="350,110 400,90 460,75 520,80 580,65 640,70 670,65 670,25 640,30 580,25 520,40 460,35 400,50 350,70" fill="url(#fcBandGrad)" />
+
+                <!-- Historical Solid Line (#111111) -->
+                <polyline points="30,120 80,105 140,115 200,95 260,110 300,90 350,88" fill="none" stroke="#111111" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+
+                <!-- Forecast Dashed Line (#2563EB) -->
+                <polyline points="350,88 400,70 460,55 520,60 580,45 640,50 670,45" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-dasharray="6,4" stroke-linecap="round" stroke-linejoin="round" />
+
+                <!-- Today Marker Dot -->
+                <circle cx="350" cy="88" r="5" fill="#111111" stroke="#FFFFFF" stroke-width="2" />
+              </svg>
+
+              <div style="display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-tertiary); margin-top: 0.75rem;">
+                <span>Sep 25 (Past)</span>
+                <span>Sep 28</span>
+                <span style="color: var(--text-primary); font-weight: 700;">Oct 02 (Today 5.42 kg)</span>
+                <span>Oct 05 (Predicted)</span>
+                <span>Oct 09 (7-Day Horizon)</span>
+              </div>
+            </div>
+
+            <!-- Platform Metadata Grid -->
+            <div class="forecast-metadata-row">
+              <div class="f-meta-item">
+                <span class="f-meta-label">Model Version</span>
+                <span class="f-meta-val">Hybrid-XGB v1.3</span>
+              </div>
+              <div class="f-meta-item">
+                <span class="f-meta-label">Forecast Horizon</span>
+                <span class="f-meta-val">7 Days Forward</span>
+              </div>
+              <div class="f-meta-item">
+                <span class="f-meta-label">Validation Strategy</span>
+                <span class="f-meta-val">Temporal Split</span>
+              </div>
+              <div class="f-meta-item">
+                <span class="f-meta-label">Interval Coverage</span>
+                <span class="f-meta-val" style="color: var(--color-teal);">91.4% (Pass)</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ============================================================ -->
+        <!-- VIEW 6: SCENARIOS (Scenario Studio / What-If Counterfactual)   -->
+        <!-- ============================================================ -->
+        <section id="view-scenarios" class="view-pane">
+          <div class="pane-header">
+            <div>
+              <h1 class="pane-title">Scenario Studio</h1>
+              <div class="pane-meta">Split counterfactual comparison with deterministic physical guarantees</div>
+            </div>
+          </div>
+
+          <!-- Delta Abatement Banner -->
+          <div class="scenario-delta-banner">
+            <div>
+              <div style="font-size: 0.74rem; font-weight: 700; text-transform: uppercase; color: var(--color-teal); letter-spacing: 0.06em;">PROJECTED CARBON ABATEMENT (ΔE)</div>
+              <div style="font-size: 0.82rem; color: var(--text-secondary); margin-top: 0.15rem;">Mode substitution: Petrol car (18 km) → Metro rail transit (18 km)</div>
+            </div>
+            <div class="scenario-delta-val tabular-nums">−1.99 kg CO₂e (−77.7%)</div>
+          </div>
+
+          <!-- Split Current vs Scenario Panels -->
+          <div class="scenario-studio-layout">
+            <!-- Current Baseline Side -->
+            <div class="scenario-panel">
+              <div class="card-title-row">
+                <span class="card-title-os">Current Baseline</span>
+                <span class="badge-status badge-neutral">Observed Activity</span>
+              </div>
+              <div style="font-size: 1.15rem; font-weight: 700; color: var(--text-primary);">Petrol Car Commute</div>
+              <div style="font-size: 0.84rem; color: var(--text-secondary); margin: 0.25rem 0 1rem;">18.0 km distance · Single Occupant · BS-VI Compact</div>
+
+              <div style="background: var(--bg-subtle); padding: 1.15rem; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
+                <div style="font-size: 0.68rem; color: var(--text-secondary); text-transform: uppercase; font-weight: 700;">Emissions Output</div>
+                <div class="tabular-nums" style="font-size: 2.2rem; font-weight: 800; color: var(--text-primary); margin-top: 0.25rem;">
+                  2.56 <span style="font-size: 0.95rem; font-weight: 500; color: var(--text-secondary);">kg CO₂e</span>
+                </div>
+                <div style="font-size: 0.74rem; color: var(--text-tertiary); font-family: var(--font-mono); margin-top: 0.35rem;">
+                  Applied Factor: ARAI BS-VI 0.1420 kg/km
+                </div>
+              </div>
+            </div>
+
+            <!-- Counterfactual Scenario Side -->
+            <div class="scenario-panel" style="border-color: var(--color-teal-border);">
+              <div class="card-title-row">
+                <span class="card-title-os">Simulated Scenario</span>
+                <span class="badge-status badge-verified">Intervention Target</span>
+              </div>
+              <div style="font-size: 1.15rem; font-weight: 700; color: var(--text-primary);">Metro Rail Transit</div>
+              <div style="font-size: 0.84rem; color: var(--text-secondary); margin: 0.25rem 0 1rem;">18.0 km distance · Electric Grid Rail · BMRCL Factor</div>
+
+              <div style="background: var(--color-teal-bg); padding: 1.15rem; border-radius: var(--radius-sm); border: 1px solid var(--color-teal-border);">
+                <div style="font-size: 0.68rem; color: var(--color-teal); text-transform: uppercase; font-weight: 700;">Scenario Output</div>
+                <div class="tabular-nums" style="font-size: 2.2rem; font-weight: 800; color: var(--color-teal); margin-top: 0.25rem;">
+                  0.57 <span style="font-size: 0.95rem; font-weight: 500; color: var(--color-teal);">kg CO₂e</span>
+                </div>
+                <div style="font-size: 0.74rem; color: var(--color-teal); font-family: var(--font-mono); margin-top: 0.35rem;">
+                  Applied Factor: BMRCL Disclosures 0.0380 kg/km
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Explicit Audit Assumptions Ledger -->
+          <div class="card-os">
+            <div class="card-title-row">
+              <span class="card-title-os">Rigorous Scenario Assumptions</span>
+              <span class="badge-status badge-verified">Contract Invariants</span>
+            </div>
+            <ul style="list-style: none; font-size: 0.82rem; color: var(--text-secondary); display: flex; flex-direction: column; gap: 0.45rem;">
+              <li>✓ <strong>Distance Invariant:</strong> Route length is held constant at 18.0 km across all simulated modes.</li>
+              <li>✓ <strong>Temporal Anchor:</strong> Simulation targets the same day (2026-10-02) and departure window.</li>
+              <li>✓ <strong>Occupancy Standard:</strong> 1 passenger occupancy basis under ISO 14064-1 allocation principles.</li>
+              <li>✓ <strong>Factor Registry Version:</strong> Governed factor table v2026.1 applied identically without retroactive bias.</li>
+              <li>✓ <strong>Boundary Independence:</strong> All other non-transport daily activities remain completely unchanged.</li>
+            </ul>
+          </div>
+        </section>
+
+        <!-- ============================================================ -->
+        <!-- VIEW 7: AI ASSISTANT (Three-Column Research Assistant)       -->
+        <!-- ============================================================ -->
+        <section id="view-assistant" class="view-pane">
+          <div class="pane-header">
+            <div>
+              <h1 class="pane-title">Carbon Intelligence Research Assistant</h1>
+              <div class="pane-meta">Three-column grounded auditor: Structured Context | Conversation | Metrological Evidence</div>
+            </div>
+          </div>
+
+          <div class="ai-workspace-trio">
+            <!-- Left Column: Supplied Structured Context -->
+            <div class="ai-panel">
+              <div class="ai-panel-header">1. Supplied Context</div>
+              <div style="padding: 1rem; display: flex; flex-direction: column; gap: 0.75rem; font-size: 0.78rem;">
+                <div style="font-size: 0.72rem; color: var(--text-tertiary);">
+                  Snapshot supplied to local Ollama agent. Fabricating numbers outside this contract is blocked:
+                </div>
+                <div style="display: flex; justify-content: space-between; border-bottom: 1px solid var(--border-subtle); padding-bottom: 0.35rem;">
+                  <span style="color: var(--text-secondary);">Today's Footprint:</span>
+                  <span class="num-mono" style="font-weight: 700;">5.42 kg</span>
+                </div>
+                <div style="display: flex; justify-content: space-between; border-bottom: 1px solid var(--border-subtle); padding-bottom: 0.35rem;">
+                  <span style="color: var(--text-secondary);">Scientific Baseline:</span>
+                  <span class="num-mono" style="font-weight: 700;">4.91 kg</span>
+                </div>
+                <div style="display: flex; justify-content: space-between; border-bottom: 1px solid var(--border-subtle); padding-bottom: 0.35rem;">
+                  <span style="color: var(--text-secondary);">ML Residual:</span>
+                  <span class="num-mono" style="font-weight: 700; color: var(--color-blue);">+0.51 kg</span>
+                </div>
+                <div style="display: flex; justify-content: space-between; border-bottom: 1px solid var(--border-subtle); padding-bottom: 0.35rem;">
+                  <span style="color: var(--text-secondary);">90% Interval:</span>
+                  <span class="num-mono">[4.71 — 6.28] kg</span>
+                </div>
+                <div style="display: flex; justify-content: space-between; border-bottom: 1px solid var(--border-subtle); padding-bottom: 0.35rem;">
+                  <span style="color: var(--text-secondary);">Top Driver:</span>
+                  <span style="font-weight: 600;">Petrol Commute (+2.56 kg)</span>
+                </div>
+                <div style="display: flex; justify-content: space-between; border-bottom: 1px solid var(--border-subtle); padding-bottom: 0.35rem;">
+                  <span style="color: var(--text-secondary);">Active Model:</span>
+                  <span class="num-mono">Hybrid-XGB v1.3</span>
+                </div>
+                <div style="display: flex; justify-content: space-between;">
+                  <span style="color: var(--text-secondary);">AST Circuit Breaker:</span>
+                  <span class="badge-status badge-verified">ARMED (0 HAL)</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Middle Column: Grounded Conversation Feed -->
+            <div class="ai-panel">
+              <div class="ai-panel-header">2. Conversation</div>
+              <div class="ai-chat-stream" id="assistant-chat-feed">
+                <div class="chat-bubble-os assistant">
+                  Welcome to CarbonLab Intelligence. I am your Lead Carbon Metrology Auditor. I analyze and explain your footprint strictly using pre-computed, verified mathematical contracts under GHG Protocol Scope 3 standards. I cannot generate arbitrary arithmetic. How may I assist your audit?
+                </div>
+              </div>
+
+              <!-- Quick Prompt Pills -->
+              <div class="ai-quick-prompts">
+                <button type="button" class="ai-prompt-chip suggested-btn" data-query="Why was today higher than yesterday?">Why was today high?</button>
+                <button type="button" class="ai-prompt-chip suggested-btn" data-query="Explain my uncertainty interval and CQR coverage.">Explain my uncertainty</button>
+                <button type="button" class="ai-prompt-chip suggested-btn" data-query="Compare my car and metro transit scenarios.">Compare car vs metro</button>
+                <button type="button" class="ai-prompt-chip suggested-btn" data-query="What activity contributed most to my footprint?">Top contributor?</button>
+              </div>
+
+              <div class="ai-input-strip">
+                <input type="text" class="ai-input-field" id="assistant-input-text" placeholder="Ask why today was high, or compare car vs metro...">
+                <button type="button" class="btn-os-primary btn-os-sm" id="btn-send-assistant">Query</button>
+              </div>
+            </div>
+
+            <!-- Right Column: Metrological Evidence Inspector -->
+            <div class="ai-panel">
+              <div class="ai-panel-header">3. Evidence &amp; Citations</div>
+              <div style="padding: 1rem; display: flex; flex-direction: column; gap: 0.75rem; font-size: 0.78rem;" id="ai-evidence-column">
+                <div style="font-size: 0.72rem; color: var(--text-tertiary);">
+                  Attached numerical evidence for active agent responses:
+                </div>
+
+                <div style="background: var(--bg-subtle); padding: 0.75rem; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
+                  <div style="font-weight: 700; color: var(--text-primary);">5.42 kg CO₂e Total</div>
+                  <div style="font-size: 0.72rem; color: var(--text-secondary); margin-top: 0.25rem;">
+                    Baseline: 4.91 kg · Residual: +0.51 kg
+                  </div>
+                </div>
+
+                <div style="background: var(--bg-subtle); padding: 0.75rem; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
+                  <div style="font-weight: 700; color: var(--text-primary);">Transport Driver: +1.72 kg</div>
+                  <div style="font-size: 0.72rem; color: var(--text-secondary); margin-top: 0.25rem;">
+                    Factor: trans_car_petrol_compact_arai2024 (v3.2) · 18 km × 0.1420
+                  </div>
+                </div>
+
+                <div style="background: var(--bg-subtle); padding: 0.75rem; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
+                  <div style="font-weight: 700; color: var(--text-primary);">Electricity Baseload: +1.14 kg</div>
+                  <div style="font-size: 0.72rem; color: var(--text-secondary); margin-top: 0.25rem;">
+                    Factor: elec_grid_in_cea_v22_net (v22.0) · 5.2 kWh × 0.7160
+                  </div>
+                </div>
+
+                <div style="font-size: 0.72rem; color: var(--text-tertiary); font-family: var(--font-mono); margin-top: 0.5rem;">
+                  Validation: ISO 14064-1 Reference · Contract-Grounded Verifier: PASS (Numbers Contract-Validated)
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ============================================================ -->
+        <!-- VIEW 8: FACTORS (Data Governance Tool)                        -->
+        <!-- ============================================================ -->
+        <section id="view-factors" class="view-pane">
+          <div class="pane-header">
+            <div>
+              <h1 class="pane-title">Governed Emission Factor Registry</h1>
+              <div class="pane-meta">Data governance catalog with versioned, immutable regulatory authority citations</div>
+            </div>
+          </div>
+
+          <div class="factors-sheet">
+            <div style="padding: 0.85rem 1rem; border-bottom: 1px solid var(--border-color); display: flex; gap: 0.75rem; align-items: center;">
+              <input type="text" class="input-os" id="factor-search-box" style="max-width: 320px;" placeholder="Search factor ID, category, authority...">
+              <select class="select-os" style="max-width: 160px;">
+                <option value="all">Region: India (All)</option>
+              </select>
+              <select class="select-os" style="max-width: 140px;">
+                <option value="2026">Year: 2026</option>
+              </select>
+            </div>
+
+            <table class="data-table-os">
+              <thead>
+                <tr>
+                  <th>Category</th>
+                  <th>Factor ID</th>
+                  <th>Region</th>
+                  <th>Year</th>
+                  <th>Unit</th>
+                  <th>Value (kg CO₂e)</th>
+                  <th>Uncertainty</th>
+                  <th>Source Authority</th>
+                  <th>Version</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="factors-table-body">
+                <!-- Dynamically populated via loadBackendFactors() -->
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- ============================================================ -->
+        <!-- VIEW 9: RESEARCH (Model Registry & Validation Platform)       -->
+        <!-- ============================================================ -->
+        <section id="view-research" class="view-pane">
+          <div class="pane-header">
+            <div>
+              <h1 class="pane-title">Model Registry &amp; Empirical Validation</h1>
+              <div class="pane-meta">Internal ML engineering platform: benchmarking physics-bounded hybrid vs standard baselines</div>
+            </div>
+          </div>
+
+          <!-- Model Registry Cards -->
+          <div class="models-registry-grid">
+            <div class="model-registry-card active-model">
+              <div style="display: flex; justify-content: space-between; align-items: baseline;">
+                <span class="model-reg-title">Hybrid-XGB v1.3</span>
+                <span class="badge-status badge-verified">Production</span>
+              </div>
+              <div class="model-reg-role" style="margin: 0.35rem 0 0.65rem;">Physics-bounded residual architecture</div>
+              <div style="display: flex; justify-content: space-between; font-size: 0.76rem; border-top: 1px solid var(--border-subtle); padding-top: 0.5rem;">
+                <span style="color: var(--text-secondary);">MAE: <strong>0.34</strong></span>
+                <span style="color: var(--text-secondary);">R²: <strong>0.92</strong></span>
+                <span style="color: var(--color-teal); font-weight: 700;">Cov: 91.4%</span>
+              </div>
+            </div>
+
+            <div class="model-registry-card">
+              <div style="display: flex; justify-content: space-between; align-items: baseline;">
+                <span class="model-reg-title">Standard XGBoost v1.2</span>
+                <span class="badge-status badge-neutral">Benchmark</span>
+              </div>
+              <div class="model-reg-role" style="margin: 0.35rem 0 0.65rem;">Unconstrained gradient booster</div>
+              <div style="display: flex; justify-content: space-between; font-size: 0.76rem; border-top: 1px solid var(--border-subtle); padding-top: 0.5rem;">
+                <span style="color: var(--text-secondary);">MAE: <strong>0.44</strong></span>
+                <span style="color: var(--text-secondary);">R²: <strong>0.88</strong></span>
+                <span style="color: var(--text-secondary);">Cov: 87.1%</span>
+              </div>
+            </div>
+
+            <div class="model-registry-card">
+              <div style="display: flex; justify-content: space-between; align-items: baseline;">
+                <span class="model-reg-title">RandomForest v1.1</span>
+                <span class="badge-status badge-neutral">Benchmark</span>
+              </div>
+              <div class="model-reg-role" style="margin: 0.35rem 0 0.65rem;">Ensemble bagged trees</div>
+              <div style="display: flex; justify-content: space-between; font-size: 0.76rem; border-top: 1px solid var(--border-subtle); padding-top: 0.5rem;">
+                <span style="color: var(--text-secondary);">MAE: <strong>0.54</strong></span>
+                <span style="color: var(--text-secondary);">R²: <strong>0.81</strong></span>
+                <span style="color: var(--text-secondary);">Cov: 84.6%</span>
+              </div>
+            </div>
+
+            <div class="model-registry-card">
+              <div style="display: flex; justify-content: space-between; align-items: baseline;">
+                <span class="model-reg-title">Linear Lasso/Ridge v1.0</span>
+                <span class="badge-status badge-neutral">Baseline</span>
+              </div>
+              <div class="model-reg-role" style="margin: 0.35rem 0 0.65rem;">Parametric L1/L2 regularized</div>
+              <div style="display: flex; justify-content: space-between; font-size: 0.76rem; border-top: 1px solid var(--border-subtle); padding-top: 0.5rem;">
+                <span style="color: var(--text-secondary);">MAE: <strong>0.86</strong></span>
+                <span style="color: var(--text-secondary);">R²: <strong>0.64</strong></span>
+                <span style="color: var(--text-secondary);">Cov: 78.2%</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Model Comparison Matrix Table -->
+          <div class="card-os" style="margin-bottom: 1.5rem;">
+            <div class="card-title-row">
+              <span class="card-title-os">Model Comparison &amp; Safety Matrix</span>
+              <span class="badge-status badge-verified">100,000 Stress Trials</span>
+            </div>
+            <table class="data-table-os">
+              <thead>
+                <tr>
+                  <th>Model Architecture</th>
+                  <th>MAE (kg/day)</th>
+                  <th>RMSE</th>
+                  <th>R²</th>
+                  <th>Coverage (90% Nominal)</th>
+                  <th>Physical Invariant Violations</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Lookup Baseline (Tier 1 Heuristic)</td>
+                  <td class="num-mono tabular-nums">1.18</td>
+                  <td class="num-mono tabular-nums">1.84</td>
+                  <td class="num-mono tabular-nums">0.52</td>
+                  <td class="num-mono tabular-nums">N/A</td>
+                  <td>0 / 100k</td>
+                </tr>
+                <tr>
+                  <td>Linear Regression (Lasso / Ridge)</td>
+                  <td class="num-mono tabular-nums">0.86</td>
+                  <td class="num-mono tabular-nums">1.32</td>
+                  <td class="num-mono tabular-nums">0.64</td>
+                  <td class="num-mono tabular-nums">78.2%</td>
+                  <td style="color: var(--color-red); font-weight: 700;">142 / 100k (Violations)</td>
+                </tr>
+                <tr>
+                  <td>Random Forest Regressor</td>
+                  <td class="num-mono tabular-nums">0.54</td>
+                  <td class="num-mono tabular-nums">0.92</td>
+                  <td class="num-mono tabular-nums">0.81</td>
+                  <td class="num-mono tabular-nums">84.6%</td>
+                  <td style="color: var(--color-red); font-weight: 700;">23 / 100k (Violations)</td>
+                </tr>
+                <tr>
+                  <td>Standard XGBoost (Unbounded)</td>
+                  <td class="num-mono tabular-nums">0.44</td>
+                  <td class="num-mono tabular-nums">0.78</td>
+                  <td class="num-mono tabular-nums">0.88</td>
+                  <td class="num-mono tabular-nums">87.1%</td>
+                  <td style="color: var(--color-red); font-weight: 700;">12 / 100k (Violations)</td>
+                </tr>
+                <tr style="background: var(--color-teal-bg); font-weight: 700;">
+                  <td style="color: var(--color-teal);">CarbonLab Physics-Bounded Hybrid</td>
+                  <td class="num-mono tabular-nums" style="color: var(--color-teal);">0.34</td>
+                  <td class="num-mono tabular-nums" style="color: var(--color-teal);">0.68</td>
+                  <td class="num-mono tabular-nums" style="color: var(--color-teal);">0.92</td>
+                  <td class="num-mono tabular-nums" style="color: var(--color-teal);">91.4%</td>
+                  <td style="color: var(--color-teal);">0 / 100k (Strictly 0)</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Validation & Missing-Data Experiments -->
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem;">
+            <div class="card-os">
+              <div class="card-title-row">
+                <span class="card-title-os">Validation Strategy Integrity</span>
+                <span class="badge-status badge-verified">Leakage Free</span>
+              </div>
+              <ul style="list-style: none; font-size: 0.82rem; display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.5rem;">
+                <li style="display: flex; justify-content: space-between;">
+                  <span>Temporal Split (Forward-Chaining):</span>
+                  <span class="badge-status badge-verified">✓ PASS</span>
+                </li>
+                <li style="display: flex; justify-content: space-between;">
+                  <span>Participant Disjoint Split (Zero Leakage):</span>
+                  <span class="badge-status badge-verified">✓ PASS</span>
+                </li>
+                <li style="display: flex; justify-content: space-between;">
+                  <span>Cross-Region Discom Generalization:</span>
+                  <span class="badge-status badge-verified">✓ PASS</span>
+                </li>
+                <li style="display: flex; justify-content: space-between;">
+                  <span>AST Circuit Breaker Adversarial Probe:</span>
+                  <span class="badge-status badge-verified">✓ PASS (0 / 5,000)</span>
+                </li>
+              </ul>
+            </div>
+
+            <div class="card-os">
+              <div class="card-title-row">
+                <span class="card-title-os">Missing-Data Robustness Curve</span>
+                <span class="badge-status badge-estimated">Kalman + MissForest</span>
+              </div>
+              <div style="font-size: 0.78rem; color: var(--text-secondary); margin-bottom: 0.75rem;">
+                MAE degradation under simulated telemetry sensor dropouts:
+              </div>
+              <div style="display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 0.8rem;">
+                <span>10%: <strong>0.36</strong></span>
+                <span>20%: <strong>0.39</strong></span>
+                <span>30%: <strong>0.43</strong></span>
+                <span>40%: <strong>0.49</strong></span>
+                <span>50%: <strong>0.56</strong></span>
+              </div>
+              <div style="height: 6px; background: var(--bg-muted); border-radius: 9999px; margin-top: 1rem; overflow: hidden;">
+                <div style="width: 88%; height: 100%; background: var(--color-teal); border-radius: 9999px;"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ============================================================ -->
+        <!-- VIEW 10: SOURCES (Regulatory Authorities & Citations)         -->
+        <!-- ============================================================ -->
+        <section id="view-sources" class="view-pane">
+          <div class="pane-header">
+            <div>
+              <h1 class="pane-title">Metrological Standards &amp; Source Authorities</h1>
+              <div class="pane-meta">Statutory and international frameworks governing CarbonLab computations</div>
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem;">
+            <div class="card-os">
+              <div class="card-title-os" style="margin-bottom: 0.5rem;">GHG Protocol Corporate Standard (Scope 3)</div>
+              <p style="font-size: 0.82rem; color: var(--text-secondary); line-height: 1.5;">
+                Governs category attribution across Scope 1 (direct combustion), Scope 2 (grid electricity purchased), and Scope 3 (purchased goods, commuting, waste treatment).
+              </p>
+            </div>
+            <div class="card-os">
+              <div class="card-title-os" style="margin-bottom: 0.5rem;">Adapted Data Quality Hierarchy (PCAF Principles)</div>
+              <div style="font-size: 0.82rem; color: var(--text-secondary); line-height: 1.5;">
+                Defines Data Quality Tiers 1 through 5, adapted from PCAF principles for personal telemetry and utility invoices.
+              </div>
+            </div>
+            <div class="card-os">
+              <div class="card-title-os" style="margin-bottom: 0.5rem;">Central Electricity Authority (CEA v22.0)</div>
+              <div style="font-size: 0.82rem; color: var(--text-secondary); line-height: 1.5;">
+                Official baseline carbon emission database for the Indian National Electricity Grid (0.716 kg CO₂e/kWh net weighted average).
+              </div>
+            </div>
+            <div class="card-os">
+              <div class="card-title-os" style="margin-bottom: 0.5rem;">ARAI BS-VI Automotive Type Approvals</div>
+              <div style="font-size: 0.82rem; color: var(--text-secondary); line-height: 1.5;">
+                Automotive Research Association of India BS-VI real-driving emission factors across petrol, diesel, and alternative propulsion vehicles.
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ============================================================ -->
+        <!-- VIEW 10: OPERATIONS (Enterprise Governance & Reliability Console) -->
+        <!-- ============================================================ -->
+        <section id="view-operations" class="view-pane">
+          <div class="pane-header">
+            <div>
+              <h1 class="pane-title">Enterprise Governance &amp; Operations Console</h1>
+              <div class="pane-meta">System reliability, calculation receipts explorer, SLO tracking, and cryptographic audit log</div>
+            </div>
+            <div style="display: flex; gap: 0.5rem;">
+              <button class="btn-os btn-secondary-os" id="btn-refresh-operations" onclick="loadOperationsData()">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 4px;"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
+                Refresh Metrics
+              </button>
+            </div>
+          </div>
+
+          <!-- SLO Scorecard KPI Grid -->
+          <div class="kpi-grid-os" style="margin-bottom: 1.5rem;">
+            <div class="kpi-card-os">
+              <div class="kpi-header-row">
+                <span class="kpi-label">API Availability (Monthly)</span>
+                <span class="badge-status badge-verified">SLO: 99.9%</span>
+              </div>
+              <div class="kpi-value-row">
+                <span class="kpi-num num-mono" id="ops-availability">99.98%</span>
+              </div>
+              <div class="kpi-subtext">Zero unplanned gateway outages (148.2h uptime)</div>
+            </div>
+
+            <div class="kpi-card-os">
+              <div class="kpi-header-row">
+                <span class="kpi-label">P95 Calculation Latency</span>
+                <span class="badge-status badge-verified">Target: &lt;150ms</span>
+              </div>
+              <div class="kpi-value-row">
+                <span class="kpi-num num-mono" id="ops-latency">126.4 ms</span>
+              </div>
+              <div class="kpi-subtext">Deterministic factor lookup + ML inference</div>
+            </div>
+
+            <div class="kpi-card-os">
+              <div class="kpi-header-row">
+                <span class="kpi-label">Receipt Replay Consistency</span>
+                <span class="badge-status badge-verified">Target: 100%</span>
+              </div>
+              <div class="kpi-value-row">
+                <span class="kpi-num num-mono" style="color: var(--color-teal);" id="ops-replay-consistency">100.0%</span>
+              </div>
+              <div class="kpi-subtext">Bit-exact mathematical reproducibility (Δ = 0.000 kg)</div>
+            </div>
+
+            <div class="kpi-card-os">
+              <div class="kpi-header-row">
+                <span class="kpi-label">Invariant Violations</span>
+                <span class="badge-status badge-verified">Tolerance: 0</span>
+              </div>
+              <div class="kpi-value-row">
+                <span class="kpi-num num-mono" id="ops-violations">0 / 1,204</span>
+              </div>
+              <div class="kpi-subtext">Non-negativity &amp; physical bounds strictly held</div>
+            </div>
+          </div>
+
+          <!-- Two-Column Architecture: Receipts Explorer & Pipeline Ingestion -->
+          <div style="display: grid; grid-template-columns: 1fr 380px; gap: 1.5rem; align-items: start; margin-bottom: 1.5rem;">
+            <!-- Left: Immutable Calculation Receipts Explorer -->
+            <div class="card-os">
+              <div class="card-title-row">
+                <span class="card-title-os">Calculation Receipt Explorer</span>
+                <span class="badge-status badge-neutral">Append-Only Ledger</span>
+              </div>
+              <div style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 0.75rem;">
+                Historical calculation records with pinned factor versions, cryptographic hashes, and live replay verification.
+              </div>
+              <div style="overflow-x: auto;">
+                <table class="data-table-os" id="ops-receipts-table">
+                  <thead>
+                    <tr>
+                      <th>Calculation ID</th>
+                      <th>Date</th>
+                      <th>Baseline</th>
+                      <th>Final Hybrid</th>
+                      <th>CQR 90% Band</th>
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="ops-receipts-body">
+                    <!-- Populated via loadOperationsData() -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Right: Data Pipeline Ingestion & Quality Breakdown -->
+            <div style="display: flex; flex-direction: column; gap: 1.25rem;">
+              <div class="card-os">
+                <div class="card-title-row">
+                  <span class="card-title-os">Telemetry Ingestion Quality</span>
+                  <span class="badge-status badge-verified">Grade A</span>
+                </div>
+                <div style="margin: 0.75rem 0;">
+                  <div style="display: flex; justify-content: space-between; font-size: 0.8rem; margin-bottom: 0.25rem;">
+                    <span>Direct Meter / Sensor (Tier 1-2)</span>
+                    <strong class="num-mono">82%</strong>
+                  </div>
+                  <div style="height: 6px; background: var(--border-color); border-radius: 3px; overflow: hidden; margin-bottom: 0.65rem;">
+                    <div style="height: 100%; width: 82%; background: var(--color-teal);"></div>
+                  </div>
+
+                  <div style="display: flex; justify-content: space-between; font-size: 0.8rem; margin-bottom: 0.25rem;">
+                    <span>Receipt-Verified Invoices</span>
+                    <strong class="num-mono">9%</strong>
+                  </div>
+                  <div style="height: 6px; background: var(--border-color); border-radius: 3px; overflow: hidden; margin-bottom: 0.65rem;">
+                    <div style="height: 100%; width: 9%; background: var(--color-blue);"></div>
+                  </div>
+
+                  <div style="display: flex; justify-content: space-between; font-size: 0.8rem; margin-bottom: 0.25rem;">
+                    <span>Imputed / Unknown Estimation</span>
+                    <strong class="num-mono">9%</strong>
+                  </div>
+                  <div style="height: 6px; background: var(--border-color); border-radius: 3px; overflow: hidden;">
+                    <div style="height: 100%; width: 9%; background: var(--color-amber);"></div>
+                  </div>
+                </div>
+                <div style="font-size: 0.74rem; color: var(--text-tertiary); font-family: var(--font-mono);">
+                  Missingness Policy: Bounded autoencoder imputation with abstain threshold
+                </div>
+              </div>
+
+              <div class="card-os">
+                <div class="card-title-row">
+                  <span class="card-title-os">Active Governance Pointers</span>
+                  <span class="badge-status badge-verified">Pinned</span>
+                </div>
+                <div style="display: flex; flex-direction: column; gap: 0.5rem; font-size: 0.78rem; font-family: var(--font-mono); margin-top: 0.5rem;">
+                  <div style="background: var(--bg-subtle); padding: 0.5rem; border-radius: 4px; border: 1px solid var(--border-color);">
+                    <div style="color: var(--text-secondary);">Factor Catalog Version:</div>
+                    <div style="font-weight: 700; color: var(--text-primary);" id="ops-factor-version">v2026.1 (21 Statutory Factors)</div>
+                  </div>
+                  <div style="background: var(--bg-subtle); padding: 0.5rem; border-radius: 4px; border: 1px solid var(--border-color);">
+                    <div style="color: var(--text-secondary);">Residual Regressor Checkpoint:</div>
+                    <div style="font-weight: 700; color: var(--color-blue);" id="ops-model-version">hybrid-lgb-cqr-v1.3</div>
+                  </div>
+                  <div style="background: var(--bg-subtle); padding: 0.5rem; border-radius: 4px; border: 1px solid var(--border-color);">
+                    <div style="color: var(--text-secondary);">Catalog Digest:</div>
+                    <div style="font-size: 0.7rem; color: var(--text-tertiary); word-break: break-all;" id="ops-catalog-digest">4fbb09346b6bdbbd8a434ce0...</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bottom: Cryptographic Merkle Audit Trail -->
+          <div class="card-os">
+            <div class="card-title-row">
+              <span class="card-title-os">Cryptographic Merkle Audit Trail</span>
+              <span class="badge-status badge-verified">SHA-256 Chained</span>
+            </div>
+            <div style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 0.75rem;">
+              Every calculation state is committed as an immutable hash linked to input activities, factor lineages, and model configurations.
+            </div>
+            <div style="overflow-x: auto;">
+              <table class="data-table-os" id="ops-audit-table">
+                <thead>
+                  <tr>
+                    <th>Log Entry ID</th>
+                    <th>Linked Calculation</th>
+                    <th>Cryptographic Audit Hash</th>
+                    <th>Timestamp (UTC)</th>
+                  </tr>
+                </thead>
+                <tbody id="ops-audit-body">
+                  <!-- Populated via loadOperationsData() -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+      </main>
+
+      <!-- Mobile Bottom Navigation Bar (Visible on mobile screens) -->
+      <nav class="mobile-bottom-nav" aria-label="Mobile Navigation">
+        <button type="button" class="nav-btn active" data-view="view-overview" style="width: auto; padding: 0.35rem 0.65rem;">
+          <span>Overview</span>
+        </button>
+        <button type="button" class="nav-btn" data-view="view-activities" style="width: auto; padding: 0.35rem 0.65rem;">
+          <span>Activities</span>
+        </button>
+        <button type="button" class="nav-btn" data-view="view-insights" style="width: auto; padding: 0.35rem 0.65rem;">
+          <span>Insights</span>
+        </button>
+        <button type="button" class="nav-btn" data-view="view-scenarios" style="width: auto; padding: 0.35rem 0.65rem;">
+          <span>Scenarios</span>
+        </button>
+        <button type="button" class="nav-btn" data-view="view-assistant" style="width: auto; padding: 0.35rem 0.65rem;">
+          <span>AI</span>
+        </button>
+      </nav>
+    </div>
+  </div>
+
+  <!-- ==================================================================== -->
+  <!-- 3. Global Interactive Overlays                                       -->
+  <!-- ==================================================================== -->
+
+  <!-- A. Evidence Drawer (Triggered by ⓘ buttons) -->
+  <div class="evidence-drawer-overlay" id="evidence-drawer">
+    <div class="evidence-drawer-box">
+      <div class="drawer-top">
+        <div>
+          <div style="font-size: 0.7rem; font-weight: 700; text-transform: uppercase; color: var(--text-tertiary);">EVIDENCE MODE</div>
+          <div style="font-size: 1.05rem; font-weight: 800; color: var(--text-primary); margin-top: 0.15rem;" id="evidence-title">Why This Number?</div>
+        </div>
+        <button type="button" class="btn-os-secondary btn-os-sm" id="btn-close-evidence">✕</button>
+      </div>
+      <div class="drawer-body" id="evidence-body">
+        <!-- Dynamically injected via JavaScript -->
+      </div>
+    </div>
+  </div>
+
+  <!-- B. Command Palette Modal (⌘K / Ctrl+K) -->
+  <div class="command-palette-overlay" id="command-palette-modal">
+    <div class="command-palette-modal">
+      <div class="palette-input-wrap">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor" style="opacity: 0.6;">
+          <path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd" />
+        </svg>
+        <input type="text" class="palette-input" id="palette-search-input" placeholder="Type a command or search... (Esc to close)">
+        <span class="kbd-badge">Esc</span>
+      </div>
+      <div class="palette-results-list" id="palette-results-list">
+        <div class="palette-item" data-action="new-activity">
+          <span>+ Add new activity</span>
+          <span class="kbd-badge">N</span>
+        </div>
+        <div class="palette-item" data-action="go-overview">
+          <span>Go to Executive Overview</span>
+          <span class="kbd-badge">G O</span>
+        </div>
+        <div class="palette-item" data-action="go-activities">
+          <span>Go to Activities</span>
+          <span class="kbd-badge">G A</span>
+        </div>
+        <div class="palette-item" data-action="go-emissions">
+          <span>View today's emission ledger</span>
+          <span class="kbd-badge">G E</span>
+        </div>
+        <div class="palette-item" data-action="go-insights">
+          <span>Explain today's estimate &amp; TreeSHAP</span>
+          <span class="kbd-badge">G I</span>
+        </div>
+        <div class="palette-item" data-action="go-forecast">
+          <span>Open 7-day forward projection</span>
+          <span class="kbd-badge">G F</span>
+        </div>
+        <div class="palette-item" data-action="go-scenarios">
+          <span>Run what-if scenario (Car vs Metro)</span>
+          <span class="kbd-badge">G S</span>
+        </div>
+        <div class="palette-item" data-action="go-assistant">
+          <span>Ask AI Assistant "Why was today high?"</span>
+          <span class="kbd-badge">G T</span>
+        </div>
+        <div class="palette-item" data-action="go-factors">
+          <span>Search governed emission factors</span>
+          <span class="kbd-badge">G D</span>
+        </div>
+        <div class="palette-item" data-action="go-research">
+          <span>Open model performance &amp; experiments</span>
+          <span class="kbd-badge">G R</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- C. System Status Popover -->
+  <div class="status-popover" id="status-popover">
+    <div style="font-size: 0.7rem; font-weight: 700; text-transform: uppercase; color: var(--text-tertiary); margin-bottom: 0.5rem;">SYSTEM HEALTH &amp; SERVICES</div>
+    <div class="status-pop-item">
+      <span>API Gateway</span>
+      <span class="badge-status badge-verified">200 OK (8ms)</span>
+    </div>
+    <div class="status-pop-item">
+      <span>Database (SQLite WAL)</span>
+      <span class="badge-status badge-verified">OPERATIONAL</span>
+    </div>
+    <div class="status-pop-item">
+      <span>Emission Engine</span>
+      <span class="badge-status badge-verified">GHG TIER 2/3</span>
+    </div>
+    <div class="status-pop-item">
+      <span>ML Model (Hybrid-XGB)</span>
+      <span class="badge-status badge-verified">READY (v1.3)</span>
+    </div>
+    <div class="status-pop-item">
+      <span>Ollama Local Agent</span>
+      <span class="badge-status badge-verified">CONNECTED</span>
+    </div>
+    <div class="status-pop-item">
+      <span>Factor Registry</span>
+      <span class="badge-status badge-verified">16 LOADED</span>
+    </div>
+  </div>
+
+  <!-- D. Keyboard Shortcuts Cheatsheet Modal -->
+  <div class="shortcuts-modal-overlay" id="shortcuts-modal">
+    <div class="shortcuts-modal-card">
+      <div class="card-title-row" style="margin-bottom: 1.15rem;">
+        <div>
+          <div style="font-size: 0.7rem; font-weight: 700; text-transform: uppercase; color: var(--text-tertiary);">PRODUCTIVITY</div>
+          <div style="font-size: 1.1rem; font-weight: 800; color: var(--text-primary);">Keyboard Shortcuts</div>
+        </div>
+        <button type="button" class="btn-os-secondary btn-os-sm" id="btn-close-shortcuts">✕</button>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 0.35rem;">
+        <div class="shortcut-row">
+          <span>Command Palette / Search</span>
+          <span class="kbd-badge">⌘K / Ctrl+K</span>
+        </div>
+        <div class="shortcut-row">
+          <span>Record New Activity</span>
+          <span class="kbd-badge">N</span>
+        </div>
+        <div class="shortcut-row">
+          <span>Go to Executive Overview</span>
+          <div class="kbd-combo"><span class="kbd-badge">G</span><span class="kbd-badge">O</span></div>
+        </div>
+        <div class="shortcut-row">
+          <span>Go to Activities</span>
+          <div class="kbd-combo"><span class="kbd-badge">G</span><span class="kbd-badge">A</span></div>
+        </div>
+        <div class="shortcut-row">
+          <span>Go to Emissions Ledger</span>
+          <div class="kbd-combo"><span class="kbd-badge">G</span><span class="kbd-badge">E</span></div>
+        </div>
+        <div class="shortcut-row">
+          <span>Go to Insights &amp; Attribution</span>
+          <div class="kbd-combo"><span class="kbd-badge">G</span><span class="kbd-badge">I</span></div>
+        </div>
+        <div class="shortcut-row">
+          <span>Go to 7-Day Forecast</span>
+          <div class="kbd-combo"><span class="kbd-badge">G</span><span class="kbd-badge">F</span></div>
+        </div>
+        <div class="shortcut-row">
+          <span>Go to Scenario Studio</span>
+          <div class="kbd-combo"><span class="kbd-badge">G</span><span class="kbd-badge">S</span></div>
+        </div>
+        <div class="shortcut-row">
+          <span>Go to AI Assistant</span>
+          <div class="kbd-combo"><span class="kbd-badge">G</span><span class="kbd-badge">T</span></div>
+        </div>
+        <div class="shortcut-row">
+          <span>Go to Emission Factors</span>
+          <div class="kbd-combo"><span class="kbd-badge">G</span><span class="kbd-badge">D</span></div>
+        </div>
+        <div class="shortcut-row">
+          <span>Go to Model Research</span>
+          <div class="kbd-combo"><span class="kbd-badge">G</span><span class="kbd-badge">R</span></div>
+        </div>
+        <div class="shortcut-row">
+          <span>Close Overlay / Modal</span>
+          <span class="kbd-badge">Esc</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

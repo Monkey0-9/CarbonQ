@@ -1,0 +1,62 @@
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: carbonq_postgres
+    environment:
+      POSTGRES_USER: carbonq_admin
+      POSTGRES_PASSWORD: carbonq_secure_password
+      POSTGRES_DB: carbonq_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U carbonq_admin -d carbonq_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    container_name: carbonq_backend
+    environment:
+      DATABASE_URL: postgresql+psycopg://carbonq_admin:carbonq_secure_password@postgres:5432/carbonq_db
+      OLLAMA_BASE_URL: http://ollama:11434
+      MOCK_OLLAMA: "true"
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./data:/app/data
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: carbonq_ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_models:/root/.ollama
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        # NEXT_PUBLIC_* values are inlined into the client bundle at BUILD time,
+        # so they must be passed as a build arg, not a runtime environment var.
+        NEXT_PUBLIC_API: http://localhost:8000
+    container_name: carbonq_frontend
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+
+volumes:
+  pgdata:
+  ollama_models:

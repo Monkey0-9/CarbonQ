@@ -1,0 +1,64 @@
+{
+  "database": "Indian Food Composition Tables (IFCT 2017, National Institute of Nutrition) & Poore-Nemecek Science 2018 LCA",
+  "version": "2017.2",
+  "publication_date": "2018-06-01",
+  "region": "IN-NAT",
+  "factors": {
+    "diet_lacto_vegetarian": {
+      "id": "food_diet_lacto_veg_ifct",
+      "category": "food",
+      "subcategory": "diet_lacto_vegetarian",
+      "scope": "Scope 3",
+      "co2e_factor": 1.850,
+      "primary_unit": "day",
+      "uncertainty_pct": 12.0,
+      "source_authority": "IFCT 2017 (NIN) / Poore & Nemecek (Science 2018)",
+      "version": "2017.2",
+      "description": "Standard Indian Urban Lacto-Vegetarian Diet (grains, pulses, dairy, vegetables)",
+      "valid_from": "2018-01-01",
+      "valid_to": null
+    },
+    "diet_vegan": {
+      "id": "food_diet_vegan_ifct",
+      "category": "food",
+      "subcategory": "diet_vegan",
+      "scope": "Scope 3",
+      "co2e_factor": 1.420,
+      "primary_unit": "day",
+      "uncertainty_pct": 12.0,
+      "source_authority": "IFCT 2017 (NIN) / Poore & Nemecek (Science 2018)",
+      "version": "2017.2",
+      "description": "Vegan Diet (excluding all dairy, eggs, meat products)",
+      "valid_from": "2018-01-01",
+      "valid_to": null
+    },
+    "diet_mixed_non_veg": {
+      "id": "food_diet_mixed_non_veg_ifct",
+      "category": "food",
+      "subcategory": "diet_mixed_non_veg",
+      "scope": "Scope 3",
+      "co2e_factor": 2.820,
+      "primary_unit": "day",
+      "uncertainty_pct": 12.0,
+      "source_authority": "IFCT 2017 (NIN) / Poore & Nemecek (Science 2018)",
+      "version": "2017.2",
+      "description": "Mixed Non-Vegetarian (Poultry / Fish 2-3x per week + dairy and grains)",
+      "valid_from": "2018-01-01",
+      "valid_to": null
+    },
+    "diet_high_meat": {
+      "id": "food_diet_high_meat_ifct",
+      "category": "food",
+      "subcategory": "diet_high_meat",
+      "scope": "Scope 3",
+      "co2e_factor": 4.350,
+      "primary_unit": "day",
+      "uncertainty_pct": 12.0,
+      "source_authority": "IFCT 2017 (NIN) / Poore & Nemecek (Science 2018)",
+      "version": "2017.2",
+      "description": "High-Impact Non-Vegetarian (Daily red meat, mutton, ruminant consumption)",
+      "valid_from": "2018-01-01",
+      "valid_to": null
+    }
+  }
+}

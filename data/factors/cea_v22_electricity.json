@@ -1,0 +1,64 @@
+{
+  "database": "Central Electricity Authority (CEA) CO2 Baseline Database for the Indian Power Sector",
+  "version": "22.0",
+  "publication_date": "2024-01-15",
+  "region": "IN-NAT",
+  "factors": {
+    "grid_electricity_net": {
+      "id": "elec_grid_in_cea_v22_net",
+      "category": "electricity",
+      "subcategory": "grid_power_net",
+      "scope": "Scope 2",
+      "co2e_factor": 0.716,
+      "primary_unit": "kWh",
+      "uncertainty_pct": 4.2,
+      "source_authority": "Central Electricity Authority (CEA) Government of India",
+      "version": "22.0",
+      "description": "Weighted average emission factor on net generation basis for Unified Indian National Grid",
+      "valid_from": "2024-01-01",
+      "valid_to": null
+    },
+    "grid_electricity_combined_margin": {
+      "id": "elec_grid_in_cea_v22_cm",
+      "category": "electricity",
+      "subcategory": "grid_power_combined_margin",
+      "scope": "Scope 2",
+      "co2e_factor": 0.742,
+      "primary_unit": "kWh",
+      "uncertainty_pct": 4.5,
+      "source_authority": "Central Electricity Authority (CEA) Government of India",
+      "version": "22.0",
+      "description": "Combined Margin emission factor for CDM / Scope 2 adjustments",
+      "valid_from": "2024-01-01",
+      "valid_to": null
+    },
+    "grid_td_loss_multiplier": {
+      "id": "elec_td_loss_multiplier_in",
+      "category": "electricity",
+      "subcategory": "td_loss",
+      "scope": "Scope 2",
+      "co2e_factor": 1.182,
+      "primary_unit": "ratio",
+      "uncertainty_pct": 2.0,
+      "source_authority": "CEA / State Discom National Transmission Average (+18.2% loss)",
+      "version": "22.0",
+      "description": "Transmission and Distribution loss multiplier for plant boundary accounting",
+      "valid_from": "2024-01-01",
+      "valid_to": null
+    },
+    "lpg_cooking_gas": {
+      "id": "lpg_cooking_ppac_ipcc",
+      "category": "electricity",
+      "subcategory": "cooking_gas_lpg",
+      "scope": "Scope 1",
+      "co2e_factor": 2.983,
+      "primary_unit": "kg",
+      "uncertainty_pct": 5.0,
+      "source_authority": "Petroleum Planning & Analysis Cell (PPAC) / IPCC Guidelines",
+      "version": "2024.1",
+      "description": "Direct LPG fuel combustion emission per kg of fuel. Standard 14.2kg cylinder = 42.36 kg CO2e total (~1.412 to 1.66 kg CO2e/day equivalent depending on household use)",
+      "valid_from": "2024-01-01",
+      "valid_to": null
+    }
+  }
+}

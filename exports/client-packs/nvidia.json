@@ -1,0 +1,30 @@
+{
+  "client": "nvidia",
+  "company": "NVIDIA Corporation",
+  "vertical": "Semiconductors + AI Computing",
+  "scope3_hotspot": "Campus commute, supply-chain foundry load, GPU facility energy",
+  "demo": "20km car_petrol_suv->metro saves 3.0kg (29.3%)",
+  "kpi": "Commute tCO2e/FTE, PUE-adjusted facility kWh",
+  "procurement": "GHG Protocol Scope 3 (Categories 2, 3, 7), ISO 14064-1:2018; CEA v22.0 + ARAI BS-VI factors, Mondrian conformal interval (nominal 90%, measured 89.1%), full provenance hash",
+  "metrics": {
+    "baseline_co2e": 9.102,
+    "ml_residual_applied": 1.1357,
+    "final_hybrid_co2e": 10.2377,
+    "conformal_interval_90": [
+      8.95,
+      11.7
+    ],
+    "conformal_note": "Indicative band (heuristic margin for this demo ledger), NOT a certified conformal interval. The API returns a Mondrian conformal interval with nominal 90% per-group coverage, measured at 89.1% on held-out personas (MODEL_CARD.md section 4).",
+    "abatement_per_1000_employees_tco2e_year": 750.0
+  },
+  "guardrail": "passed",
+  "api": [
+    "POST /api/v1/activities/batch",
+    "POST /api/v1/emissions/calculate",
+    "POST /api/v1/scenarios/what-if",
+    "POST /api/v1/assistant/chat",
+    "GET /api/v1/audit/provenance/{id}"
+  ],
+  "demo_cmd": "python generate_client_packs.py && python demo_today.py",
+  "live": "docker compose up --build -> :8000/docs + :3000"
+}

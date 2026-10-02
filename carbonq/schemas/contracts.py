@@ -1,0 +1,153 @@
+"""
+CarbonQ Canonical Pydantic v2 Structural Data Contracts
+Implements immutable computation contracts and API request/response schemas.
+Target Standard: ISO 14064-1, GHG Protocol Scope 3.
+"""
+
+from typing import List, Dict, Optional, Literal
+from datetime import date, datetime
+from uuid import UUID, uuid4
+from pydantic import BaseModel, Field, ConfigDict, field_validator
+
+
+# --- Metric & Category Sub-Schemas ---
+
+class CategorySummary(BaseModel):
+    co2e: float = Field(..., ge=0.0, description="Emissions in kg CO2e")
+    percentage: float = Field(..., ge=0.0, le=100.0, description="Percentage of daily total")
+
+
+class ComputationMetrics(BaseModel):
+    baseline_co2e: float = Field(..., ge=0.0, description="Deterministic baseline E_base in kg CO2e")
+    baseline_std_error: Optional[float] = Field(0.0, ge=0.0, description="Analytical propagated standard error")
+    ml_residual_applied: float = Field(..., description="Bounded ML residual applied in kg CO2e")
+    final_hybrid_co2e: float = Field(..., ge=0.0, description="Final hybrid emission estimate in kg CO2e")
+
+
+class ConformalUncertainty(BaseModel):
+    lower_bound: float = Field(..., ge=0.0, description="Lower prediction bound (90% coverage)")
+    upper_bound: float = Field(..., description="Upper prediction bound (90% coverage)")
+    confidence_level: float = Field(0.90, description="Target coverage confidence level")
+    interval_width: Optional[float] = Field(None, description="Width of prediction interval")
+
+    @field_validator("upper_bound")
+    @classmethod
+    def validate_bounds(cls, v, info):
+        lower = info.data.get("lower_bound", 0.0)
+        if v < lower:
+            raise ValueError(f"Upper bound ({v}) cannot be less than lower bound ({lower})")
+        return v
+
+
+class ShapDriver(BaseModel):
+    feature: str = Field(..., description="Contextual feature name")
+    attribution_kg: float = Field(..., description="Additive Shapley attribution in kg CO2e")
+    direction: Literal["positive", "negative"] = Field(..., description="Impact direction on emissions")
+
+
+class FactorProvenance(BaseModel):
+    category: str = Field(..., description="Activity category")
+    factor_id: str = Field(..., description="Certified factor unique identifier")
+    authority: str = Field(..., description="Issuing scientific/governmental authority")
+    version: str = Field(..., description="Version identifier")
+    scope: Optional[str] = Field("Scope 3", description="GHG Protocol scope classification")
+    co2e_factor: Optional[float] = Field(None, description="Factor value per unit")
+    citation: Optional[str] = Field(None, description="Formal audit citation string")
+
+
+# --- Primary Immutable Contract ---
+
+class ImmutableCarbonComputationContract(BaseModel):
+    """
+    Canonical immutable contract exchanged between calculation backend,
+    persistence layer, REST API, and local AI reasoning adapter.
+    """
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    computation_id: str = Field(default_factory=lambda: str(uuid4()))
+    user_id: str
+    calculation_date: str
+    region: str = Field("IN-NAT", description="Region code (e.g. IN-KA, IN-DL, IN-NAT)")
+    metrics: ComputationMetrics
+    category_breakdown: Dict[str, CategorySummary]
+    conformal_uncertainty: ConformalUncertainty
+    shap_drivers: List[ShapDriver]
+    provenance: List[FactorProvenance]
+    computation_hash: Optional[str] = None
+
+
+# --- Ingestion & Scenario Request/Response Schemas ---
+
+class ActivityItemInput(BaseModel):
+    category: Literal["transport", "electricity", "food", "waste", "consumption"]
+    activity_type: str
+    quantity: float = Field(..., ge=0.0, description="Raw reported quantity")
+    unit: str = Field(..., description="Reported unit (e.g. km, miles, kWh, kg, day, item)")
+    quality_grade: Literal["tier1_self_reported", "tier2_receipt_verified", "tier3_sensor_telemetry"] = "tier1_self_reported"
+    factor_id: Optional[str] = None
+
+
+class BatchActivityRequest(BaseModel):
+    user_id: str
+    activity_date: str
+    activities: List[ActivityItemInput]
+
+
+class OperationalContextInput(BaseModel):
+    ambient_temp_c: float = Field(28.0, description="Ambient temperature in degrees Celsius")
+    congestion_index: float = Field(1.0, ge=1.0, description="TomTom congestion ratio (>= 1.0)")
+    co_occupants: int = Field(1, ge=1, description="Number of vehicle occupants or household co-inhabitants")
+    # Population stratum (1-4). Selecting the correct group lets the Mondrian
+    # conformal calibrator return the sharpest interval with a valid per-group
+    # coverage guarantee. Omit for the pooled calibration.
+    stratum: Optional[int] = Field(
+        None,
+        ge=1,
+        le=4,
+        description="Population stratum used for group-conditional (Mondrian) conformal calibration",
+    )
+
+
+class CalculateEmissionsRequest(BaseModel):
+    user_id: str
+    calculation_date: str
+    context: Optional[OperationalContextInput] = Field(default_factory=OperationalContextInput)
+    activities: Optional[List[ActivityItemInput]] = None
+
+
+class WhatIfModification(BaseModel):
+    original_category: str
+    original_type: str
+    target_type: str
+    quantity: float = Field(..., ge=0.0)
+    unit: str
+
+
+class WhatIfRequest(BaseModel):
+    calculation_id: Optional[str] = None
+    baseline_co2e: Optional[float] = None
+    modifications: List[WhatIfModification]
+
+
+class WhatIfResponse(BaseModel):
+    calculation_id: Optional[str] = None
+    current_emissions_kg: float
+    scenario_emissions_kg: float
+    absolute_reduction_kg: float
+    percentage_reduction: float
+    factor_provenance_citations: List[str]
+
+
+class AssistantChatRequest(BaseModel):
+    calculation_id: Optional[str] = None
+    contract: Optional[ImmutableCarbonComputationContract] = None
+    user_message: str
+
+
+class AssistantChatResponse(BaseModel):
+    response_text: str
+    guardrail_status: Literal["passed", "failed_hallucination_detected", "fallback_engaged"]
+    latency_seconds: float
+    fallback_engaged: bool
+    verified_numbers_count: int
+    grounded_numbers_sample: List[float]

@@ -1,0 +1,30 @@
+{
+  "client": "amazon",
+  "company": "Amazon.com, Inc.",
+  "vertical": "E-commerce + Logistics",
+  "scope3_hotspot": "Last-mile delivery, fulfillment-center electricity, employee commute",
+  "demo": "18km car_petrol->metro saves 2.37kg (21.37%)",
+  "kpi": "Avoided commute tCO2e, % low-carbon commute, facility kWh/FTE",
+  "procurement": "GHG Protocol Scope 3 (Categories 4, 7, 9), ISO 14064-1:2018, PCAF Tier 2/3; CEA v22.0 + ARAI BS-VI factors, Mondrian conformal interval (nominal 90%, measured 89.1%), full provenance hash",
+  "metrics": {
+    "baseline_co2e": 9.102,
+    "ml_residual_applied": 1.9921,
+    "final_hybrid_co2e": 11.0941,
+    "conformal_interval_90": [
+      9.8,
+      12.55
+    ],
+    "conformal_note": "Indicative band (heuristic margin for this demo ledger), NOT a certified conformal interval. The API returns a Mondrian conformal interval with nominal 90% per-group coverage, measured at 89.1% on held-out personas (MODEL_CARD.md section 4).",
+    "abatement_per_1000_employees_tco2e_year": 592.5
+  },
+  "guardrail": "passed",
+  "api": [
+    "POST /api/v1/activities/batch",
+    "POST /api/v1/emissions/calculate",
+    "POST /api/v1/scenarios/what-if",
+    "POST /api/v1/assistant/chat",
+    "GET /api/v1/audit/provenance/{id}"
+  ],
+  "demo_cmd": "python generate_client_packs.py && python demo_today.py",
+  "live": "docker compose up --build -> :8000/docs + :3000"
+}

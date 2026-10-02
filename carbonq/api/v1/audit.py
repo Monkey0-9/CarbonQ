@@ -1,0 +1,51 @@
+"""
+FastAPI Route: Audit & Cryptographic Provenance Ledger
+GET /api/v1/audit/provenance/{id}
+"""
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.orm import Session
+from carbonq.db.session import get_db
+from carbonq.db.repository import CarbonRepository
+from carbonq.db.models import AuditLog
+
+router = APIRouter(prefix="/audit", tags=["Audit & Provenance"])
+
+
+@router.get("/provenance/{calculation_id}", status_code=status.HTTP_200_OK)
+def get_audit_provenance(calculation_id: str, db: Session = Depends(get_db)):
+    """
+    Exports complete factor lineage ledger, cryptographic SHA-256 audit hash,
+    and GHG Protocol compliance record for third-party institutional audits.
+    """
+    repo = CarbonRepository(db)
+    contract = repo.get_computation_contract(calculation_id)
+
+    if not contract:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Calculation record '{calculation_id}' not found."
+        )
+
+    audit_entry = db.query(AuditLog).filter_by(calculation_id=calculation_id).order_by(AuditLog.created_at.desc()).first()
+    comp_hash = audit_entry.computation_hash if audit_entry else "00000000000000000000000000000000"
+
+    return {
+        "computation_id": contract.computation_id,
+        "calculation_date": contract.calculation_date,
+        "user_id": contract.user_id,
+        "cryptographic_merkle_hash": comp_hash,
+        "compliance_standards": ["GHG Protocol Scope 3", "ISO 14064-1", "PCAF Global Standard"],
+        "metrics_summary": {
+            "baseline_co2e": contract.metrics.baseline_co2e,
+            "ml_residual_applied": contract.metrics.ml_residual_applied,
+            "final_hybrid_co2e": contract.metrics.final_hybrid_co2e,
+            "conformal_90_interval": [
+                contract.conformal_uncertainty.lower_bound,
+                contract.conformal_uncertainty.upper_bound
+            ]
+        },
+        "factor_lineage": [p.model_dump() for p in contract.provenance],
+        "category_breakdown": {k: v.model_dump() for k, v in contract.category_breakdown.items()},
+        "top_drivers": [d.model_dump() for d in contract.shap_drivers]
+    }

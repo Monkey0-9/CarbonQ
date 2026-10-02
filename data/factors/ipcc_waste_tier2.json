@@ -1,0 +1,50 @@
+{
+  "database": "Ministry of Environment, Forest and Climate Change (MoEFCC) & IPCC Tier-2 First Order Decay Model",
+  "version": "2023.1",
+  "publication_date": "2023-11-15",
+  "region": "IN-NAT",
+  "factors": {
+    "municipal_solid_waste_unsegregated": {
+      "id": "waste_msw_unsegregated_moefcc",
+      "category": "waste",
+      "subcategory": "msw_unsegregated",
+      "scope": "Scope 3",
+      "co2e_factor": 0.550,
+      "primary_unit": "kg",
+      "uncertainty_pct": 15.0,
+      "source_authority": "MoEFCC / IPCC Tier-2 FOD Model in Tropical Wet/Dry Climates",
+      "version": "2023.1",
+      "description": "Unsegregated Municipal Solid Waste sent to landfill/open dump",
+      "valid_from": "2023-01-01",
+      "valid_to": null
+    },
+    "paper_recycled_segregated": {
+      "id": "waste_paper_recycled_moefcc",
+      "category": "waste",
+      "subcategory": "paper_recycled",
+      "scope": "Scope 3",
+      "co2e_factor": 0.080,
+      "primary_unit": "kg",
+      "uncertainty_pct": 15.0,
+      "source_authority": "MoEFCC / IPCC Tier-2 Waste Guidelines",
+      "version": "2023.1",
+      "description": "Recycled and segregated paper / cardboard waste stream",
+      "valid_from": "2023-01-01",
+      "valid_to": null
+    },
+    "plastic_polymers_single_use": {
+      "id": "waste_plastic_single_use_moefcc",
+      "category": "waste",
+      "subcategory": "plastic_packaging",
+      "scope": "Scope 3",
+      "co2e_factor": 1.800,
+      "primary_unit": "kg",
+      "uncertainty_pct": 15.0,
+      "source_authority": "MoEFCC / Central Pollution Control Board (CPCB) Plastic Waste Guidelines",
+      "version": "2023.1",
+      "description": "Single-use polymers and plastic packaging waste lifecycle impact",
+      "valid_from": "2023-01-01",
+      "valid_to": null
+    }
+  }
+}

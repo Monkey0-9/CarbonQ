@@ -1,0 +1,36 @@
+{
+  "database": "Carnegie Mellon Economic Input-Output LCA (CMU EIO-LCA) Adjusted for Indian Industrial Intensities",
+  "version": "2023.2",
+  "publication_date": "2023-12-01",
+  "region": "IN-NAT",
+  "factors": {
+    "apparel_garment_item": {
+      "id": "cons_apparel_fast_fashion_cmu",
+      "category": "consumption",
+      "subcategory": "apparel_garment",
+      "scope": "Scope 3",
+      "co2e_factor": 8.500,
+      "primary_unit": "item",
+      "uncertainty_pct": 20.0,
+      "source_authority": "Carnegie Mellon EIO-LCA / Textile Sector Environmental Benchmark",
+      "version": "2023.2",
+      "description": "Fast Fashion / Apparel item embodied supply chain carbon",
+      "valid_from": "2023-01-01",
+      "valid_to": null
+    },
+    "consumer_electronics_daily": {
+      "id": "cons_electronics_smartphone_cmu",
+      "category": "consumption",
+      "subcategory": "consumer_electronics",
+      "scope": "Scope 3",
+      "co2e_factor": 0.180,
+      "primary_unit": "day",
+      "uncertainty_pct": 20.0,
+      "source_authority": "Carnegie Mellon EIO-LCA / Smartphone LCA Amortization Over 3 Years",
+      "version": "2023.2",
+      "description": "Consumer electronics (smartphone / laptop daily amortized embodied footprint)",
+      "valid_from": "2023-01-01",
+      "valid_to": null
+    }
+  }
+}
