@@ -428,15 +428,15 @@ body {
   line-height: 1.4;
 }
 
-/* Unobtrusive Evidence Button (ⓘ) */
+/* Unobtrusive Evidence Button (ⓘ) — signals scrutiny, not decoration */
 .evidence-btn {
   background: transparent;
   border: 1px solid var(--border-color);
-  color: var(--text-secondary);
+  color: var(--text-tertiary);
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  font-size: 0.68rem;
+  font-size: 0.66rem;
   font-family: var(--font-mono);
   font-weight: 700;
   cursor: pointer;
@@ -444,15 +444,21 @@ body {
   align-items: center;
   justify-content: center;
   line-height: 1;
-  transition: all 0.12s ease;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
   vertical-align: middle;
   margin-left: 0.35rem;
+  flex-shrink: 0;
 }
 
 .evidence-btn:hover {
-  background: #111111;
-  color: #FFFFFF;
-  border-color: #111111;
+  background: var(--text-primary);
+  color: var(--bg-surface);
+  border-color: var(--text-primary);
+}
+
+.evidence-btn:focus-visible {
+  outline: 2px solid var(--color-blue);
+  outline-offset: 2px;
 }
 
 /* ============================================================
@@ -1211,12 +1217,13 @@ body {
   background: var(--bg-subtle);
   padding: 0.65rem 0.95rem;
   text-align: left;
-  font-size: 0.68rem;
+  font-size: 0.64rem;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--text-secondary);
+  letter-spacing: 0.1em;
+  color: var(--text-tertiary);
   border-bottom: 1px solid var(--border-color);
+  white-space: nowrap;
 }
 
 .data-table-os td {
@@ -1247,12 +1254,15 @@ body {
   border-radius: var(--radius-md);
   padding: 1.15rem;
   cursor: pointer;
-  transition: border-color 0.12s ease;
+  transition: border-color 0.15s ease;
+}
+
+.model-registry-card:hover {
+  border-color: var(--text-tertiary);
 }
 
 .model-registry-card.active-model {
-  border-color: #111111;
-  box-shadow: var(--shadow-subtle);
+  border-color: var(--text-primary);
 }
 
 .model-reg-title {
@@ -1430,47 +1440,59 @@ body {
    Forms, Buttons, Badges, Modals & Utility Components
    ========================================================================== */
 
-/* Buttons */
+/* Buttons — use design tokens, not hardcoded values */
 .btn-os-primary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: #111111;
-  color: #FFFFFF;
-  border: 1px solid #111111;
+  gap: 0.4rem;
+  background: var(--text-primary);
+  color: var(--bg-surface);
+  border: 1px solid var(--text-primary);
   padding: 0.45rem 0.95rem;
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   font-weight: 600;
   border-radius: var(--radius-sm);
   cursor: pointer;
-  transition: all 0.12s ease;
+  transition: opacity 0.12s ease;
   font-family: var(--font-sans);
+  letter-spacing: 0.01em;
 }
 
 .btn-os-primary:hover {
-  background: #282828;
-  border-color: #282828;
+  opacity: 0.85;
+}
+
+.btn-os-primary:focus-visible {
+  outline: 2px solid var(--color-blue);
+  outline-offset: 2px;
 }
 
 .btn-os-secondary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 0.4rem;
   background: var(--bg-surface);
   color: var(--text-primary);
   border: 1px solid var(--border-color);
   padding: 0.45rem 0.95rem;
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   font-weight: 500;
   border-radius: var(--radius-sm);
   cursor: pointer;
-  transition: all 0.12s ease;
+  transition: background 0.12s ease, border-color 0.12s ease;
   font-family: var(--font-sans);
 }
 
 .btn-os-secondary:hover {
   background: var(--bg-muted);
-  border-color: #D1D5DB;
+  border-color: var(--text-tertiary);
+}
+
+.btn-os-secondary:focus-visible {
+  outline: 2px solid var(--color-blue);
+  outline-offset: 2px;
 }
 
 .btn-os-sm {
@@ -1499,16 +1521,22 @@ body {
   border: 1px solid var(--border-color);
   border-radius: var(--radius-sm);
   padding: 0.45rem 0.75rem;
-  font-size: 0.84rem;
+  font-size: 0.82rem;
   color: var(--text-primary);
   font-family: var(--font-sans);
   outline: none;
-  transition: border-color 0.12s ease;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
   width: 100%;
 }
 
 .input-os:focus, .select-os:focus {
-  border-color: #111111;
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 3px rgba(14, 14, 14, 0.06);
+}
+
+.input-os:focus-visible, .select-os:focus-visible {
+  outline: 2px solid var(--color-blue);
+  outline-offset: 2px;
 }
 
 /* Data Quality Badges */
@@ -1556,12 +1584,11 @@ body {
   border-color: var(--border-color);
 }
 
-/* Cards & Generic Surfaces */
+/* Cards — border discipline, no shadow clutter */
 .card-os {
   background: var(--bg-surface);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
-  box-shadow: var(--shadow-subtle);
   padding: 1.25rem 1.5rem;
 }
 
@@ -1572,12 +1599,13 @@ body {
   margin-bottom: 0.95rem;
 }
 
+/* card-title-os: the section sub-heading — precise, restrained */
 .card-title-os {
-  font-size: 0.74rem;
+  font-size: 0.7rem;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.07em;
-  color: var(--text-secondary);
+  letter-spacing: 0.1em;
+  color: var(--text-tertiary);
 }
 
 /* Keyboard Shortcuts Modal */
