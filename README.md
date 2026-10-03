@@ -6,10 +6,10 @@
 [![Architecture: Bounded Hybrid Physics-ML](https://img.shields.io/badge/Architecture-Bounded_Hybrid_ML-6366f1.svg)](carbonq/)
 [![Uncertainty: Mondrian CQR](https://img.shields.io/badge/Uncertainty-Mondrian_Group--Conditional_CQR-8b5cf6.svg)](carbonq/models/cqr_uncertainty.py)
 [![Attribution: TreeSHAP](https://img.shields.io/badge/Explainability-C++_TreeSHAP_Waterfall-06b6d4.svg)](carbonq/models/shap_explainer.py)
-[![Safety: Contract-Grounded Verifier](https://img.shields.io/badge/AI_Safety-Contract--Grounded_Verifier-f59e0b.svg)](carbonq/assistant/)
+[![Safety: Contract-Grounded Verifier](https://img.shields.io/badge/Safety-Contract--Grounded_Verifier-f59e0b.svg)](carbonq/assistant/)
 
 > **Quantitative Climate Tech & Applied ML Systems Reference Implementation**  
-> An audit-ready, full-stack prototype engineered with reference to GHG Protocol Scope 3 and ISO 14064-1 principles. Enforces physical plausibility, accounting invariants, non-parametric conformal uncertainty quantification (Mondrian CQR), and zero-hallucination LLM audit verification for enterprise and personal carbon accounting.
+> An audit-ready, full-stack enterprise prototype engineered with reference to GHG Protocol Scope 3 and ISO 14064-1 principles. Enforces physical plausibility, accounting invariants, non-parametric conformal uncertainty quantification (Mondrian CQR), and zero-hallucination natural language audit verification for enterprise and personal carbon accounting.
 
 ---
 
@@ -32,7 +32,7 @@ Where:
 - **Conformal Uncertainty Quantification (Mondrian CQR):** Dual-pinball quantile regressors ($q=0.05, 0.95$) calibrated on independent holdouts via **Mondrian (group-conditional)** split conformal calibration, providing finite-sample coverage guarantees per demographic cohort without parametric Gaussian assumptions (delivering **89.1%** empirical PICP across held-out demographic personas).
 - **Carbon-Weighted Autoencoder Imputer:** Reconstruction loss weighted by category emission factors ($\mathcal{L}_{\text{carbon}}$), prioritizing high-impact missing transportation logs over low-impact dietary omissions.
 - **Native C++ TreeSHAP Explainability:** Exact additive decomposition of contextual adjustments ($\sum \phi_m = \hat{R}_{\text{proj}}$) into physical units ($\text{kg CO}_2\text{e}$).
-- **Contract-Grounded LLM Auditor:** Local LLM layer strictly barred from performing mental arithmetic; numeric claims are contract-validated against receipt JSON ($\pm 0.05$ numerical tolerance) with automated circuit-breaker fallback.
+- **Contract-Grounded Audit Verifier:** Synthesis layer strictly barred from performing unverified mental arithmetic; numeric claims are contract-validated against calculation JSON ($\pm 0.05$ numerical tolerance) with automated circuit-breaker fallback.
 
 ---
 
@@ -45,7 +45,7 @@ flowchart TD
         UI2[Activities & Dimensional Logs] --> Route
         UI3[Emissions & Waterfall Attribution] --> Route
         UI4[What-If Scenario Sandbox] --> Route
-        UI5[AI Assistant Audit Chat] --> Route
+        UI5[Audit Assistant Chat] --> Route
         UI6[Research & Benchmark Suite] --> Route
     end
 
@@ -68,8 +68,8 @@ flowchart TD
         CalcEngine --> CQR[Mondrian Conformal Quantile Regressor q05/q95]
     end
 
-    subgraph SafetyLayer ["Zero-Hallucination LLM Guardrail"]
-        Audit --> LLM[Local Ollama / AI Auditor]
+    subgraph SafetyLayer ["Zero-Hallucination Audit Verification Guardrail"]
+        Audit --> LLM[Audit Assistant Engine]
         LLM --> Guardrail[AST / Regex Ground Truth Verifier ±0.05]
         Guardrail -- Pass --> AuditOut[Verified Client Audit Ledger]
         Guardrail -- Fail / Timeout --> Fallback[Deterministic Rule-Based Circuit Breaker]
