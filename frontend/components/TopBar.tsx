@@ -37,7 +37,7 @@ export function TopBar() {
       return 'Analyze / Counterfactual What-If';
     }
     if (pathname.startsWith('/assistant')) {
-      return 'Intelligence / AI Assistant';
+      return 'Intelligence / Audit Assistant';
     }
     if (pathname.startsWith('/factors')) {
       return 'Research / Factor Catalog';

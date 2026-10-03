@@ -52,7 +52,7 @@ const navSections: NavSection[] = [
   {
     header: 'INTELLIGENCE',
     items: [
-      { name: 'AI Assistant', href: '/assistant', icon: AssistantIcon },
+      { name: 'Audit Assistant', href: '/assistant', icon: AssistantIcon },
     ],
   },
   {
