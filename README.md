@@ -309,3 +309,17 @@ For detailed mathematical formulations, finite-sample conformal metrics, factor 
 - **[docs/reproducibility.md](docs/reproducibility.md)**: Exact commands to reproduce benchmark tables and receipt replays.
 - **[docs/limitations.md](docs/limitations.md)**: Explicit non-claims, synthetic dataset scope, and adapted PCAF disclosures.
 - **[MODEL_CARD.md](MODEL_CARD.md)**: Formal machine learning governance card.
+
+---
+
+## 11. Production Roadmap & Issue Tracking
+
+Active engineering issues are tracked in **[docs/ROADMAP_ISSUES.md](docs/ROADMAP_ISSUES.md)** with standardized templates in [`.github/ISSUE_TEMPLATE/`](.github/ISSUE_TEMPLATE/):
+
+| Issue # | Domain / Component | Title | Target Standard / Priority |
+|---|---|---|---|
+| **#1** | **Metrology / Scope 2** | `feat(metrology): Real-Time Dynamic Regional Grid Emission Factor Ingestion (POSOCO/Grid-India)` | Priority: High · CEA v22.0 dynamic marginal rates |
+| **#2** | **ML / Uncertainty** | `feat(ml): Continuous Online Mondrian Conformal Calibration for Non-Stationary Fleets` | Priority: High · Adaptive Conformal Inference (ACI) |
+| **#3** | **Assurance / Audit** | `feat(assurance): Automated ISO 14064-3 Third-Party Assurance Audit Trail Exporter` | Priority: High · ISAE 3410 & signed Merkle proofs |
+| **#4** | **Data Engineering** | `feat(telemetry): Edge-Optimized Sensor Ingestion SDK for Low-Power Telematics` | Priority: Medium · Dead-reckoning & missingness masks |
+
