@@ -41,6 +41,7 @@ class CarbonWeightedLoss(ModuleBase):
                   + lambda_act * sum_k (A_k - A_hat_k)^2
     """
     def __init__(self, ef_weights=None, lambda_act: float = 0.05):
+        self.lambda_act = lambda_act
         if TORCH_AVAILABLE:
             super().__init__()
             if ef_weights is not None:
@@ -48,7 +49,8 @@ class CarbonWeightedLoss(ModuleBase):
             else:
                 default_ef = torch.tensor(EF_WEIGHTS, dtype=torch.float32)
                 self.register_buffer("ef_weights", default_ef)
-            self.lambda_act = lambda_act
+        else:
+            self.ef_weights = ef_weights if ef_weights is not None else EF_WEIGHTS
 
     def forward(self, pred, target):
         abs_err = torch.abs(pred - target)
@@ -105,7 +107,7 @@ class CarbonImputer:
 
         if self.use_torch:
             try:
-                self.device = torch.device("cpu")
+                self.device = torch.device(device if torch.cuda.is_available() and device.startswith("cuda") else "cpu")
                 self.model = CarbonActivityAutoencoder(
                     num_activities=len(ACTIVITY_COLS)
                 ).to(self.device)
@@ -211,7 +213,9 @@ class CarbonImputer:
             return X_out
 
     def save(self, filepath: str) -> None:
-        os.makedirs(os.path.dirname(filepath), exist_ok=True)
+        dirname = os.path.dirname(filepath)
+        if dirname:
+            os.makedirs(dirname, exist_ok=True)
         if self.use_torch and self.model is not None:
             torch.save({
                 "model_state_dict": self.model.state_dict(),
@@ -227,7 +231,7 @@ class CarbonImputer:
                     filepath, map_location=imputer.device, weights_only=False
                 )
                 imputer.model.load_state_dict(ckpt["model_state_dict"])
-                imputer.col_means = ckpt["col_means"]
+                imputer.col_means = ckpt.get("col_means", None)
                 imputer.model.eval()
             except Exception:
                 pass
