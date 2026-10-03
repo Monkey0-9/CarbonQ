@@ -2,147 +2,100 @@ import React from 'react';
 
 export function LogoIcon() {
   return (
-    <div
-      style={{
-        width: '13px',
-        height: '13px',
-        backgroundColor: '#0D9488',
-        borderRadius: '3px',
-        display: 'inline-block',
-        flexShrink: 0,
-      }}
-    />
-  );
-}
-
-export function OverviewIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 20 20" fill="none">
-      <rect x="2" y="2" width="16" height="16" rx="4" fill="#F1F5F9" />
-      <rect x="5" y="10" width="2.5" height="5" rx="1" fill="#3B82F6" />
-      <rect x="8.75" y="6" width="2.5" height="9" rx="1" fill="#10B981" />
-      <rect x="12.5" y="8" width="2.5" height="7" rx="1" fill="#6366F1" />
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, color: 'var(--color-emerald)' }}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+      <line x1="16" y1="16" x2="20" y2="20" strokeWidth="2.5" />
     </svg>
   );
 }
 
-export function ActivitiesIcon() {
+export function OverviewIcon({ className = "w-4 h-4" }: { className?: string }) {
   return (
-    <svg width="16" height="16" viewBox="0 0 20 20" fill="none">
-      <rect x="2" y="2" width="16" height="16" rx="4" fill="#FEF3C7" />
-      <path
-        d="M10 5L13 9H11V14H9V9H7L10 5Z"
-        fill="#D97706"
-      />
-      <circle cx="10" cy="14.5" r="1.5" fill="#B45309" />
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <rect x="3" y="3" width="7" height="9" rx="1" />
+      <rect x="14" y="3" width="7" height="5" rx="1" />
+      <rect x="14" y="12" width="7" height="9" rx="1" />
+      <rect x="3" y="16" width="7" height="5" rx="1" />
     </svg>
   );
 }
 
-export function EmissionsIcon() {
+export function ActivitiesIcon({ className = "w-4 h-4" }: { className?: string }) {
   return (
-    <svg width="16" height="16" viewBox="0 0 20 20" fill="none">
-      <rect x="2" y="2" width="16" height="16" rx="4" fill="#F5F3FF" />
-      <path
-        d="M7 6H13V8L11.5 10V13.5C11.5 14.33 10.83 15 10 15C9.17 15 8.5 14.33 8.5 13.5V10L7 8V6Z"
-        fill="#8B5CF6"
-      />
-      <circle cx="10" cy="12" r="1" fill="#C4B5FD" />
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
     </svg>
   );
 }
 
-export function InsightsIcon() {
+export function EmissionsIcon({ className = "w-4 h-4" }: { className?: string }) {
   return (
-    <svg width="16" height="16" viewBox="0 0 20 20" fill="none">
-      <rect x="2" y="2" width="16" height="16" rx="4" fill="#FEF9C3" />
-      <path
-        d="M10 5C8.34 5 7 6.34 7 8C7 9.1 7.6 10.05 8.5 10.55V12.5C8.5 12.78 8.72 13 9 13H11C11.28 13 11.5 12.78 11.5 12.5V10.55C12.4 10.05 13 9.1 13 8C13 6.34 11.66 5 10 5Z"
-        fill="#EAB308"
-      />
-      <rect x="9" y="14" width="2" height="1" rx="0.5" fill="#CA8A04" />
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z" />
     </svg>
   );
 }
 
-export function ForecastIcon() {
+export function InsightsIcon({ className = "w-4 h-4" }: { className?: string }) {
   return (
-    <svg width="16" height="16" viewBox="0 0 20 20" fill="none">
-      <rect x="2" y="2" width="16" height="16" rx="4" fill="#EFF6FF" />
-      <path
-        d="M5 13L8.5 9.5L11 12L15 7.5"
-        stroke="#2563EB"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M12.5 7.5H15V10"
-        stroke="#2563EB"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1.3.5 2.6 1.5 3.5.8.8 1.3 1.5 1.5 2.5" />
+      <path d="M9 18h6" />
+      <path d="M10 22h4" />
     </svg>
   );
 }
 
-export function WhatIfIcon() {
+export function ForecastIcon({ className = "w-4 h-4" }: { className?: string }) {
   return (
-    <svg width="16" height="16" viewBox="0 0 20 20" fill="none">
-      <rect x="2" y="2" width="16" height="16" rx="4" fill="#FFF7ED" />
-      <path
-        d="M10 5V15M6 8L10 6L14 8M5 11L7 11M13 11L15 11"
-        stroke="#EA580C"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-      />
-      <circle cx="6" cy="11" r="1.5" fill="#FB923C" />
-      <circle cx="14" cy="11" r="1.5" fill="#FB923C" />
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <polyline points="23 6 13.5 15.5 8.5 10.5 1 18" />
+      <polyline points="17 6 23 6 23 12" />
     </svg>
   );
 }
 
-export function AssistantIcon() {
+export function WhatIfIcon({ className = "w-4 h-4" }: { className?: string }) {
   return (
-    <svg width="16" height="16" viewBox="0 0 20 20" fill="none">
-      <rect x="2" y="2" width="16" height="16" rx="4" fill="#FDF2F8" />
-      <rect x="5.5" y="7.5" width="9" height="7" rx="2" fill="#DB2777" />
-      <circle cx="8" cy="10.5" r="1" fill="#FFFFFF" />
-      <circle cx="12" cy="10.5" r="1" fill="#FFFFFF" />
-      <line x1="10" y1="5.5" x2="10" y2="7.5" stroke="#DB2777" strokeWidth="1.5" />
-      <circle cx="10" cy="5.5" r="1" fill="#DB2777" />
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <line x1="4" y1="21" x2="4" y2="14" />
+      <line x1="4" y1="10" x2="4" y2="3" />
+      <line x1="12" y1="21" x2="12" y2="12" />
+      <line x1="12" y1="8" x2="12" y2="3" />
+      <line x1="20" y1="21" x2="20" y2="16" />
+      <line x1="20" y1="12" x2="20" y2="3" />
+      <line x1="1" y1="14" x2="7" y2="14" />
+      <line x1="9" y1="8" x2="15" y2="8" />
+      <line x1="17" y1="16" x2="23" y2="16" />
     </svg>
   );
 }
 
-export function FactorsIcon() {
+export function AssistantIcon({ className = "w-4 h-4" }: { className?: string }) {
   return (
-    <svg width="16" height="16" viewBox="0 0 20 20" fill="none">
-      <rect x="2" y="2" width="16" height="16" rx="4" fill="#ECFDF5" />
-      <path
-        d="M5.5 6C5.5 5.45 5.95 5 6.5 5H13.5C14.05 5 14.5 5.45 14.5 6V14C14.5 14.55 14.05 15 13.5 15H6.5C5.95 15 5.5 14.55 5.5 14V6Z"
-        fill="#059669"
-      />
-      <line x1="7.5" y1="8" x2="12.5" y2="8" stroke="#A7F3D0" strokeWidth="1.2" strokeLinecap="round" />
-      <line x1="7.5" y1="10.5" x2="12.5" y2="10.5" stroke="#A7F3D0" strokeWidth="1.2" strokeLinecap="round" />
-      <line x1="7.5" y1="13" x2="10.5" y2="13" stroke="#A7F3D0" strokeWidth="1.2" strokeLinecap="round" />
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+      <polyline points="9 12 11 14 15 10" />
     </svg>
   );
 }
 
-export function ResearchIcon() {
+export function FactorsIcon({ className = "w-4 h-4" }: { className?: string }) {
   return (
-    <svg width="16" height="16" viewBox="0 0 20 20" fill="none">
-      <rect x="2" y="2" width="16" height="16" rx="4" fill="#F0FDF4" />
-      <path
-        d="M8.5 5H11.5M9.5 5V9.5L6.5 14.5C6.1 15.15 6.57 16 7.33 16H12.67C13.43 16 13.9 15.15 13.5 14.5L10.5 9.5V5"
-        stroke="#16A34A"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path d="M8 12.5H12" stroke="#86EFAC" strokeWidth="1.2" strokeLinecap="round" />
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <ellipse cx="12" cy="5" rx="9" ry="3" />
+      <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3" />
+      <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5" />
+    </svg>
+  );
+}
+
+export function ResearchIcon({ className = "w-4 h-4" }: { className?: string }) {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <path d="M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55A1 1 0 0 0 5.608 22h12.784a1 1 0 0 0 .888-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2" />
+      <path d="M8.5 2h7" />
     </svg>
   );
 }
