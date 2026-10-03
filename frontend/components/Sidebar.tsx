@@ -115,14 +115,14 @@ export function Sidebar() {
       {/* User profile footer */}
       <div className="sidebar-footer">
         <div className="user-profile-row">
-          <div className="user-avatar">PP</div>
+          <div className="user-avatar">EA</div>
           <div className="user-info">
-            <span className="user-name">Praveen P.</span>
-            <span className="user-role">Enterprise Auditor</span>
+            <span className="user-name">Lead Auditor</span>
+            <span className="user-role">GHG Scope 3 Lead</span>
           </div>
-          <button type="button" className="user-settings-btn" title="Settings">
+          <Link href="/settings" className="user-settings-btn" title="Settings">
             <SettingsIcon />
-          </button>
+          </Link>
         </div>
       </div>
     </aside>
