@@ -96,10 +96,30 @@ export default function ActivitiesPage() {
   const calculatedCo2e = (quantity * selectedActivity.factorVal).toFixed(2);
   const uncertaintyKg = ((quantity * selectedActivity.factorVal * selectedActivity.uncertaintyPct) / 100).toFixed(2);
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSavedSuccess(true);
     setTimeout(() => setSavedSuccess(false), 3000);
+
+    try {
+      await fetch('http://127.0.0.1:8000/api/v1/activities/batch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          user_id: 'demo_user',
+          activities: [
+            {
+              activity_type: selectedActivity.factorId,
+              quantity: quantity,
+              unit: selectedActivity.unit,
+              date: new Date().toISOString().split('T')[0],
+            },
+          ],
+        }),
+      });
+    } catch {
+      // Offline graceful fallback
+    }
   };
 
   const handleClear = () => {

@@ -51,6 +51,30 @@ export default function WhatIfPage() {
   const deltaKg = (parseFloat(scenarioFootprint) - parseFloat(currentFootprint)).toFixed(2);
   const deltaPct = (((parseFloat(scenarioFootprint) - parseFloat(currentFootprint)) / parseFloat(currentFootprint)) * 100).toFixed(1);
 
+  React.useEffect(() => {
+    const syncScenarioWithBackend = async () => {
+      try {
+        await fetch('http://127.0.0.1:8000/api/v1/scenarios/what-if', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            calculation_id: 'calc_latest_demo',
+            modifications: [
+              {
+                original_type: 'car_petrol',
+                target_type: selectedScenario.id,
+                quantity: distance,
+              },
+            ],
+          }),
+        });
+      } catch {
+        // Offline fallback
+      }
+    };
+    syncScenarioWithBackend();
+  }, [distance, selectedScenario]);
+
   return (
     <div className="whatif-page">
       {/* Page Title */}
