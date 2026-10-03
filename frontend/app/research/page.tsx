@@ -131,7 +131,7 @@ export default function ResearchPage() {
               {/* Highlighted Row */}
               <tr style={{ backgroundColor: '#ECFDF5' }}>
                 <td style={{ fontWeight: 700, color: 'var(--color-emerald)' }}>
-                  CarbonLab Physics-Bounded Hybrid
+                  CarbonQ Physics-Bounded Hybrid
                 </td>
                 <td className="font-mono" style={{ fontWeight: 700, color: 'var(--color-emerald)' }}>
                   0.34

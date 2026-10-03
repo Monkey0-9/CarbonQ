@@ -5,9 +5,9 @@ import { Sidebar } from '../components/Sidebar';
 import { TopBar } from '../components/TopBar';
 
 export const metadata: Metadata = {
-  title: 'CARBONLAB v1.3 | Personal Carbon Intelligence',
+  title: 'CarbonQ Core v1.3 | Scope 3 Carbon Accounting',
   description:
-    'Research-grade personal carbon intelligence platform combining physical emission factors, conformal uncertainty quantification, and explainable ML attribution.',
+    'Research-grade carbon accounting platform combining physical emission factors, conformal uncertainty quantification, and explainable ML attribution.',
 };
 
 export default function RootLayout({

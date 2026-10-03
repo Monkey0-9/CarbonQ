@@ -78,9 +78,9 @@ export function Sidebar() {
       <div className="sidebar-brand">
         <div className="brand-logo-wrap">
           <LogoIcon />
-          <span className="brand-title">CARBONLAB</span>
+          <span className="brand-title">CARBONQ</span>
         </div>
-        <span className="version-tag">v1.3</span>
+        <span className="version-tag">Core v1.3</span>
       </div>
 
       {/* Navigation Sections */}

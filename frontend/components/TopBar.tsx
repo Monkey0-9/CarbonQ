@@ -45,7 +45,7 @@ export function TopBar() {
     if (pathname.startsWith('/research')) {
       return 'Research / Validation & Benchmarks';
     }
-    return 'CarbonLab';
+    return 'CarbonQ';
   };
 
   return (
