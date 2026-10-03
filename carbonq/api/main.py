@@ -1,5 +1,5 @@
 import os
-from fastapi import FastAPI, status
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
@@ -24,7 +24,7 @@ app = FastAPI(
     description=(
         "Auditable, Physics-Bounded Machine Learning Framework for Daily Personal Carbon Emission Estimation, "
         "Missing-Activity Reconstruction, Conformal Uncertainty Quantification, Forecasting, and What-If Analysis. "
-        "Engineered for enterprise ESG technology audits (JP Morgan, Apple, Amazon, IBM, Microsoft, Google, Netflix)."
+        "Engineered for enterprise ESG technology assurance and compliance audits."
     ),
     version="1.0.0",
     docs_url="/docs",
