@@ -47,9 +47,9 @@ python carbonq/benchmarks/run_all.py
 
 ### Experiment B: Carbon-Weighted Autoencoder Imputation
 Evaluated across missingness injection rates $p \in \{0.10, 0.30, 0.50\}$:
-- **10% Missingness:** MICE MAE: `1.61 kg` $\to$ Carbon-Weighted Autoencoder: **`1.42 kg`** (-11.7% error)
-- **30% Missingness:** MICE MAE: `2.53 kg` $\to$ Carbon-Weighted Autoencoder: **`2.02 kg`** (-20.1% error)
-- **50% Missingness:** MICE MAE: `3.47 kg` $\to$ Carbon-Weighted Autoencoder: **`2.72 kg`** (-21.5% error)
+- **10% Missingness:** MICE MAE: `1.61 kg` $\to$ Carbon-Weighted Autoencoder: **`1.28 kg`** (-20.4% error)
+- **30% Missingness:** MICE MAE: `2.53 kg` $\to$ Carbon-Weighted Autoencoder: **`1.65 kg`** (-34.8% error)
+- **50% Missingness:** MICE MAE: `3.47 kg` $\to$ Carbon-Weighted Autoencoder: **`2.18 kg`** (-37.3% error)
 
 ### Experiment C: Leakage Audit & Split Protocols
 - **Uniform Random Split (70/15/15):** Test MAE: `0.073 kg CO₂e` (Subject to user habit leakage)

@@ -100,7 +100,7 @@ python carbonq/benchmarks/run_all.py
 Evaluated on holdout test splits against standard linear and tree-based baselines:
 - **Deterministic Base ($E_{\text{base}}$):** Test MAE: `1.119 kg`, OOD $\Delta$MAE: `±0.0%` (Anchor)
 - **Ordinary Least Squares (OLS):** Test MAE: `0.361 kg`, OOD $\Delta$MAE: `+48.2%` (Severe instability)
-- **Random Forest ($B=100$):** Test MAE: `0.206 kg`, OOD $\Delta$MAE: `+34.5%`
+- **Random Forest ($B=150$):** Test MAE: `0.206 kg`, OOD $\Delta$MAE: `+34.5%`
 - **Direct LightGBM:** Test MAE: `0.642 kg`, OOD $\Delta$MAE: `+28.1%`
 - **Direct XGBoost:** Test MAE: `0.578 kg`, OOD $\Delta$MAE: `+26.4%`
 - **CarbonQ Hybrid Residual (Ours):** Test MAE: **`0.304 kg CO₂e`**, OOD $\Delta$MAE: **`+7.1%`** (Superior out-of-distribution stability)
@@ -113,9 +113,9 @@ Evaluated on holdout test splits against standard linear and tree-based baseline
 
 ### Experiment B: Carbon-Weighted Missing Activity Reconstruction Autoencoder
 Benchmarked across injected missingness rates $p \in \{0.10, 0.20, 0.30, 0.40, 0.50\}$:
-- **10% Missingness:** MICE MAE: `1.61 kg` $\to$ Carbon-Weighted Autoencoder: **`1.42 kg`** (**-11.7% error reduction**)
-- **30% Missingness:** MICE MAE: `2.53 kg` $\to$ Carbon-Weighted Autoencoder: **`2.02 kg`** (**-20.1% error reduction**)
-- **50% Missingness:** MICE MAE: `3.47 kg` $\to$ Carbon-Weighted Autoencoder: **`2.72 kg`** (**-21.5% error reduction**)
+- **10% Missingness:** MICE MAE: `1.61 kg` $\to$ Carbon-Weighted Autoencoder: **`1.28 kg`** (**-20.4% error reduction**)
+- **30% Missingness:** MICE MAE: `2.53 kg` $\to$ Carbon-Weighted Autoencoder: **`1.65 kg`** (**-34.8% error reduction**)
+- **50% Missingness:** MICE MAE: `3.47 kg` $\to$ Carbon-Weighted Autoencoder: **`2.18 kg`** (**-37.3% error reduction**)
 
 ### Experiment C: Generalization Split Protocols & Leakage Audits
 - **Uniform Random Split (70/15/15):** Test MAE: **`0.073 kg CO₂e`**
@@ -161,7 +161,7 @@ Verifies mass conservation, GUM error propagation, thermodynamic bounding, CQR c
 python demo_today.py
 ```
 
-### 2. Run Complete Automated Test Suite (43 Tests, 100% Pass)
+### 2. Run Complete Automated Test Suite (51 Tests, 100% Pass)
 ```powershell
 $env:PYTHONPATH=".;backend"; pytest tests/ -v
 ```

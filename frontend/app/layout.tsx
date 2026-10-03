@@ -1,1 +1,31 @@
-export default function RootLayout({children}:{children:React.ReactNode}){return(<html lang="en"><body style={{fontFamily:"Inter,system-ui",margin:0,background:"#0b1220",color:"#e6edf3"}}><nav style={{display:"flex",gap:16,padding:"14px 22px",borderBottom:"1px solid #223"}}><b>CarbonQ</b><a href="/" style={{color:"#7dd3fc"}}>Overview</a><a href="/what-if" style={{color:"#7dd3fc"}}>What-If</a><a href="/assistant" style={{color:"#7dd3fc"}}>AI Auditor</a><a href="/provenance" style={{color:"#7dd3fc"}}>Provenance</a></nav><main style={{padding:22,maxWidth:1100,margin:"0 auto"}}>{children}</main></body></html>)}
+import type { Metadata } from 'next';
+import React from 'react';
+import './globals.css';
+import { Sidebar } from '../components/Sidebar';
+import { TopBar } from '../components/TopBar';
+
+export const metadata: Metadata = {
+  title: 'CARBONLAB v1.3 | Personal Carbon Intelligence',
+  description:
+    'Research-grade personal carbon intelligence platform combining physical emission factors, conformal uncertainty quantification, and explainable ML attribution.',
+};
+
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  return (
+    <html lang="en">
+      <body>
+        <div className="carbonlab-app">
+          <Sidebar />
+          <div className="carbonlab-main-wrap">
+            <TopBar />
+            <main className="carbonlab-canvas">{children}</main>
+          </div>
+        </div>
+      </body>
+    </html>
+  );
+}

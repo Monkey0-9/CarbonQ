@@ -31,10 +31,12 @@ def get_audit_provenance(calculation_id: str, db: Session = Depends(get_db)):
     comp_hash = audit_entry.computation_hash if audit_entry else "00000000000000000000000000000000"
 
     return {
+        "calculation_id": calculation_id,
         "computation_id": contract.computation_id,
         "calculation_date": contract.calculation_date,
         "user_id": contract.user_id,
         "cryptographic_merkle_hash": comp_hash,
+        "computation_hash": comp_hash,
         "compliance_standards": ["GHG Protocol Scope 3", "ISO 14064-1", "PCAF Global Standard"],
         "metrics_summary": {
             "baseline_co2e": contract.metrics.baseline_co2e,
@@ -45,7 +47,9 @@ def get_audit_provenance(calculation_id: str, db: Session = Depends(get_db)):
                 contract.conformal_uncertainty.upper_bound
             ]
         },
+        "metrics": contract.metrics.model_dump(),
         "factor_lineage": [p.model_dump() for p in contract.provenance],
+        "provenance": [p.model_dump() for p in contract.provenance],
         "category_breakdown": {k: v.model_dump() for k, v in contract.category_breakdown.items()},
         "top_drivers": [d.model_dump() for d in contract.shap_drivers]
     }

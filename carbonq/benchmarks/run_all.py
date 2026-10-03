@@ -7,7 +7,18 @@ Audience: JP Morgan Chase, Apple, Amazon Sustainability Science, IBM Envizi.
 import os
 import sys
 import time
+import warnings
 import pandas as pd
+
+# Suppress feature name UserWarnings when evaluating models fitted with DataFrames on arrays
+warnings.filterwarnings("ignore", category=UserWarning)
+
+
+# Ensure repository root is on sys.path so this file can be run directly as
+# `python carbonq/benchmarks/run_all.py` without requiring PYTHONPATH.
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+if REPO_ROOT not in sys.path:
+    sys.path.insert(0, REPO_ROOT)
 
 if hasattr(sys.stdout, "reconfigure"):
     try:

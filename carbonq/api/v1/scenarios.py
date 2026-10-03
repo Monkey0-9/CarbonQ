@@ -43,12 +43,14 @@ def evaluate_what_if_scenario(payload: WhatIfRequest, db: Session = Depends(get_
     for mod in payload.modifications:
         # Original Factor
         orig_factor = registry.find_factor(mod.original_category, mod.original_type)
+        orig_cat = mod.original_category or orig_factor.get("category", "transport")
         # Target Factor
-        target_factor = registry.find_factor(mod.original_category, mod.target_type)
+        target_factor = registry.find_factor(orig_cat, mod.target_type)
 
+        unit = mod.unit or orig_factor["primary_unit"]
         # Normalize quantity
-        norm_orig_q, _, _ = normalize_quantity(mod.quantity, mod.unit, orig_factor["primary_unit"])
-        norm_target_q, _, _ = normalize_quantity(mod.quantity, mod.unit, target_factor["primary_unit"])
+        norm_orig_q, _, _ = normalize_quantity(mod.quantity, unit, orig_factor["primary_unit"])
+        norm_target_q, _, _ = normalize_quantity(mod.quantity, unit, target_factor["primary_unit"])
 
         orig_co2e = norm_orig_q * float(orig_factor["co2e_factor"])
         target_co2e = norm_target_q * float(target_factor["co2e_factor"])

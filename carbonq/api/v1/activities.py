@@ -77,5 +77,14 @@ def batch_log_activities(payload: BatchActivityRequest, db: Session = Depends(ge
                 "quality_grade": s.quality_grade
             }
             for s in saved
+        ],
+        "normalized": [
+            {
+                "type": s.activity_type,
+                "normalized_quantity": round(s.normalized_quantity, 4),
+                "normalized_unit": s.normalized_unit,
+                "factor_id": s.factor_id
+            }
+            for s in saved
         ]
     }

@@ -64,8 +64,29 @@ class MetrologicalFactorRegistry:
                 cat_key = f"{factor['category']}::{factor['subcategory']}".lower()
                 self.lookup_by_type[cat_key] = factor
                 
-                # Also index by key alone
+                # Also index by key alone and subcategory alone
                 self.lookup_by_type[key.lower()] = factor
+                self.lookup_by_type[factor['subcategory'].lower()] = factor
+
+        # Register standard cross-domain aliases
+        COMMON_ALIASES = {
+            "car_petrol": "car_petrol_compact",
+            "metro": "metro_rail",
+            "food_mixed": "diet_mixed_non_veg",
+            "food_mixed_avg": "diet_mixed_non_veg",
+            "bus_diesel": "bus_city_diesel",
+            "two_wheeler": "two_wheeler_ice",
+            "two_wheeler_ev": "two_wheeler_ev",
+            "grid_power": "grid_power_net",
+            "grid": "grid_power_net"
+        }
+        for alias, target in COMMON_ALIASES.items():
+            target_factor = self.lookup_by_type.get(target)
+            if target_factor:
+                self.lookup_by_type[alias] = target_factor
+                cat = target_factor.get("category", "")
+                if cat:
+                    self.lookup_by_type[f"{cat}::{alias}".lower()] = target_factor
 
         self.registry_hash = hasher.hexdigest()
 
@@ -75,13 +96,15 @@ class MetrologicalFactorRegistry:
             raise KeyError(f"Emission factor ID '{factor_id}' not found in certified registry.")
         return self.factors[factor_id]
 
-    def find_factor(self, category: str, subcategory: str) -> Dict[str, Any]:
-        """Finds factor by category and subcategory."""
-        cat_key = f"{category}::{subcategory}".lower()
-        if cat_key in self.lookup_by_type:
-            return self.lookup_by_type[cat_key]
-        if subcategory.lower() in self.lookup_by_type:
-            return self.lookup_by_type[subcategory.lower()]
+    def find_factor(self, category: Optional[str], subcategory: str) -> Dict[str, Any]:
+        """Finds factor by category and subcategory or subcategory alone with aliases."""
+        sub_lower = subcategory.lower()
+        if category:
+            cat_key = f"{category}::{subcategory}".lower()
+            if cat_key in self.lookup_by_type:
+                return self.lookup_by_type[cat_key]
+        if sub_lower in self.lookup_by_type:
+            return self.lookup_by_type[sub_lower]
         raise KeyError(f"No certified emission factor registered for ({category}, {subcategory}).")
 
     def list_all(self) -> List[Dict[str, Any]]:

@@ -66,6 +66,7 @@ def serve_dashboard():
 def health_check():
     return {
         "status": "healthy",
+        "ok": True,
         "database": "connected",
         "registry_factors_loaded": len(registry.factors),
         "registry_hash": registry.registry_hash

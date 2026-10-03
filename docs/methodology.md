@@ -1,6 +1,6 @@
-# CarbonLab Metrological Methodology & Accounting Boundaries
+# CarbonQ Metrological Methodology & Accounting Boundaries
 
-**Document Version:** 1.3.0  
+**Document Version:** 1.0.0  
 **Scope Standard:** Designed with reference to GHG Protocol Corporate Scope 3 and ISO 14064-1 principles.  
 **Audience:** ESG Quantitative Auditors, Sustainability Engineers, System Architects.
 
@@ -8,15 +8,15 @@
 
 ## 1. Accounting Boundaries & Scope Definitions
 
-To ensure scientific defensibility and audit-readiness, every carbon footprint calculation in CarbonLab is bound by explicit operational, organizational, and lifecycle boundaries.
+To ensure scientific defensibility and audit-readiness, every carbon footprint calculation in CarbonQ is bound by explicit operational, organizational, and lifecycle boundaries.
 
 ### 1.1 Organizational vs. Personal User Boundary
-CarbonLab accounts for personal consumer activity using an **Operational Control Boundary adapted for individuals**:
+CarbonQ accounts for personal consumer activity using an **Operational Control Boundary adapted for individuals**:
 - **Included Scope:** Direct combustion emissions resulting from vehicles personally operated (Scope 1), purchased grid electricity consumed within the residence (Scope 2, location-based), and direct downstream lifecycle emissions from domestic waste disposal and diet (Scope 3).
 - **Excluded Scope:** Financed emissions (PCAF standard is not applied to personal accounts, as it applies to financial institutions), capital investments, commercial supply chain upstream embodied carbon of public transport rolling stock, and purchased carbon offsets/credits.
 
 ### 1.2 Gross vs. Net Reporting Invariant
-CarbonLab strictly separates:
+CarbonQ strictly separates:
 - **Gross Emissions ($E_{\text{gross}}$):** Total carbon dioxide equivalent released by physical combustion, grid consumption, and dietary lifecycles. By physical plausibility:
   $$E_{\text{gross}} \ge 0$$
 - **Avoided Emissions / Reductions ($\Delta E$):** Counterfactual abatement estimated under mode-shifting scenarios (e.g. car $\to$ metro).

@@ -116,11 +116,11 @@ class CalculateEmissionsRequest(BaseModel):
 
 
 class WhatIfModification(BaseModel):
-    original_category: str
+    original_category: Optional[str] = None
     original_type: str
     target_type: str
     quantity: float = Field(..., ge=0.0)
-    unit: str
+    unit: Optional[str] = None
 
 
 class WhatIfRequest(BaseModel):
@@ -146,7 +146,7 @@ class AssistantChatRequest(BaseModel):
 
 class AssistantChatResponse(BaseModel):
     response_text: str
-    guardrail_status: Literal["passed", "failed_hallucination_detected", "fallback_engaged"]
+    guardrail_status: Literal["passed", "failed_hallucination_detected", "fallback", "fallback_engaged"]
     latency_seconds: float
     fallback_engaged: bool
     verified_numbers_count: int

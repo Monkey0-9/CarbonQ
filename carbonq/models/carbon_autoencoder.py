@@ -82,13 +82,23 @@ class CarbonActivityAutoencoder(ModuleBase):
 
 class CarbonImputer:
     """Wrapper for training, evaluating, and running the Carbon-Weighted Autoencoder."""
-    def __init__(self, device: str = "cpu"):
+    def __init__(self, device: str = "cpu", seed: int = 42):
         self.use_torch = TORCH_AVAILABLE
         self.device = None
         self.model = None
         self.loss_fn = None
         self.mlp_models = []
         self.col_means = None
+        self.seed = seed
+        self._rng = np.random.RandomState(seed)
+
+        # Seed before any model construction so weight init is reproducible.
+        if self.use_torch:
+            try:
+                torch.manual_seed(seed)
+                np.random.seed(seed)
+            except Exception:
+                pass
 
         if self.use_torch:
             try:
@@ -104,8 +114,19 @@ class CarbonImputer:
         epochs: int = 15,
         batch_size: int = 256,
         lr: float = 2e-3,
-        missing_prob_range: Tuple[float, float] = (0.1, 0.5)
+        missing_prob_range: Tuple[float, float] = (0.1, 0.5),
+        seed: Optional[int] = None
     ) -> "CarbonImputer":
+        # Re-seed at fit time so shuffling and stochastic masking are reproducible
+        # across runs (required for the Experiment B benchmark to be deterministic).
+        if seed is None:
+            seed = self.seed
+        self.seed = seed
+        if self.use_torch:
+            torch.manual_seed(seed)
+        rng = np.random.RandomState(seed)
+        self._rng = rng
+
         self.col_means = np.nanmean(X_clean, axis=0)
 
         if self.use_torch and self.model is not None:
@@ -120,7 +141,7 @@ class CarbonImputer:
                     batch_idx = perm[i:i + batch_size]
                     batch_target = X_tensor[batch_idx].to(self.device)
 
-                    p_drop = np.random.uniform(missing_prob_range[0], missing_prob_range[1])
+                    p_drop = rng.uniform(missing_prob_range[0], missing_prob_range[1])
                     mask_bool = torch.rand(batch_target.shape) > p_drop
                     mask = mask_bool.float().to(self.device)
                     masked_input = batch_target * mask
