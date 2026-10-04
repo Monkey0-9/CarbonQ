@@ -27,6 +27,7 @@ class Settings(BaseSettings):
     RATE_LIMIT: str = "100/minute"
     MODEL_PATH: str = "./data/checkpoints"
     FACTOR_REGISTRY_PATH: str = "./data/factors"
+    MODEL_VERSION: str = "hybrid-lgbm-residual:v1.3.0"
     # Auth (must be overridden in production via environment)
     JWT_SECRET: str = "CHANGE_ME_dev_only_insecure_secret"
     JWT_ALGORITHM: str = "HS256"

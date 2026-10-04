@@ -12,6 +12,7 @@ from datetime import datetime
 
 from carbonq.api.rate_limit import limiter
 from carbonq.core.calculation_engine import DEMO_FALLBACK_ACTIVITIES, run_calculation
+from carbonq.core.security import require_identity, resolve_user_id
 from carbonq.core import calculation_engine as _engine
 
 # Back-compat re-exports: the canonical loader lives in the engine.
@@ -30,13 +31,20 @@ router = APIRouter(prefix="/emissions", tags=["Emissions"])
 
 @router.post("/calculate", response_model=ImmutableCarbonComputationContract, status_code=status.HTTP_200_OK)
 @limiter.limit("30/minute")
-def calculate_daily_emissions(payload: CalculateEmissionsRequest, request: Request, db: Session = Depends(get_db)):
+def calculate_daily_emissions(
+    payload: CalculateEmissionsRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    identity: dict = Depends(require_identity),
+):
     """
     Unified Hybrid Carbon Estimation Pipeline (canonical engine):
     baseline -> ML residual -> CQR interval -> SHAP -> contract -> persist.
+    Identity is server-derived (token wins; anonymous is development-only).
     """
+    user_id = resolve_user_id(payload.user_id, identity)
     repo = CarbonRepository(db)
-    user = repo.get_or_create_user(user_id=payload.user_id)
+    user = repo.get_or_create_user(user_id=user_id)
 
     if payload.activities:
         act_list = [

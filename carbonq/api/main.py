@@ -145,7 +145,7 @@ def health_check():
         "database": db,
         "model": {
             "status": "loaded",
-            "version": os.getenv("MODEL_VERSION", "hybrid-lgbm-residual:v1.3.0"),
+            "version": settings.MODEL_VERSION,
         },
         "factor_registry": {
             "status": "healthy",

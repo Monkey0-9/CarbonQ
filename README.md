@@ -2,7 +2,7 @@
 
 [![Reference: GHG Protocol](https://img.shields.io/badge/Reference-GHG_Protocol_Scope_3-10b981.svg)](docs/methodology.md)
 [![Framework: ISO 14064-1 & Adapted PCAF](https://img.shields.io/badge/Framework-ISO_14064--1_|_Adapted_PCAF-38bdf8.svg)](docs/limitations.md)
-[![CI Tests: 51 Passing](https://img.shields.io/badge/CI_Tests-51_Passing-brightgreen.svg)](tests/)
+[![CI Tests: 67 Passing](https://img.shields.io/badge/CI_Tests-67_Passing-brightgreen.svg)](tests/)
 [![Architecture: Bounded Hybrid Physics-ML](https://img.shields.io/badge/Architecture-Bounded_Hybrid_ML-6366f1.svg)](carbonq/)
 [![Uncertainty: Mondrian CQR](https://img.shields.io/badge/Uncertainty-Mondrian_Group--Conditional_CQR-8b5cf6.svg)](carbonq/models/cqr_uncertainty.py)
 [![Attribution: TreeSHAP](https://img.shields.io/badge/Explainability-C++_TreeSHAP_Waterfall-06b6d4.svg)](carbonq/models/shap_explainer.py)
@@ -89,7 +89,7 @@ flowchart TD
 | **Explainability** | **TreeSHAP (shap)** | Exact additive C++ feature attribution breaking down residual contributions by parameter. |
 | **Uncertainty** | **Mondrian CQR** | Non-parametric split conformal calibration with finite-sample coverage per demographic stratum. |
 | **Safety & Audit** | **AST Grounding & Circuit Breaker** | Strict regex/AST guardrail validating LLM output numbers against physical JSON contracts. |
-| **Testing** | **Pytest & TypeScript** | 51 backend pytest tests + 4 empirical research benchmarks + TypeScript type safety. |
+| **Testing** | **Pytest & TypeScript** | 67 backend pytest tests + 4 empirical research benchmarks + TypeScript type safety. |
 
 ---
 
@@ -185,7 +185,7 @@ docker compose up --build
 
 ## 5. How to Run Tests & Empirical Research Benchmarks
 
-### **1. Run Full Unit & Integration Test Suite (51 Passing Tests)**
+### **1. Run Full Unit & Integration Test Suite (67 Passing Tests)**
 ```powershell
 $env:PYTHONPATH=".;backend"; pytest tests/ -v
 ```

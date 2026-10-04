@@ -12,19 +12,27 @@ from carbonq.db.session import get_db
 from carbonq.db.repository import CarbonRepository
 from carbonq.core.registry import registry
 from carbonq.core.normalization import normalize_quantity
+from carbonq.core.security import require_identity, resolve_user_id
 from carbonq.schemas.contracts import BatchActivityRequest
 
 router = APIRouter(prefix="/activities", tags=["Activities"])
 
 
 @router.post("/batch", status_code=status.HTTP_201_CREATED)
-def batch_log_activities(payload: BatchActivityRequest, db: Session = Depends(get_db)):
+def batch_log_activities(
+    payload: BatchActivityRequest,
+    db: Session = Depends(get_db),
+    identity: dict = Depends(require_identity),
+):
     """
     Ingests activity streams, applies dimensional normalization, maps to verified
     emission factors, and persists to the relational store.
+    Identity is server-derived: the token wins; anonymous writes are
+    development-only (production returns 401 without a token).
     """
+    user_id = resolve_user_id(payload.user_id, identity)
     repo = CarbonRepository(db)
-    user = repo.get_or_create_user(user_id=payload.user_id)
+    user = repo.get_or_create_user(user_id=user_id)
 
     try:
         act_date = datetime.strptime(payload.activity_date, "%Y-%m-%d").date()
@@ -59,7 +67,7 @@ def batch_log_activities(payload: BatchActivityRequest, db: Session = Depends(ge
             "quality_grade": item.quality_grade
         })
 
-    saved = repo.record_activities(user.id, act_date, normalized_records)
+    saved = repo.record_activities(str(user.id), act_date, normalized_records)
 
     return {
         "status": "success",
