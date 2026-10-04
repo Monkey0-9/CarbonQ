@@ -1,8 +1,23 @@
 'use client';
 
 import React from 'react';
+import { fetchHealth, type HealthResponse } from '../../lib/api';
 
 export default function ResearchPage() {
+  const [health, setHealth] = React.useState<HealthResponse | null>(null);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    fetchHealth()
+      .then((h) => {
+        if (!cancelled) setHealth(h);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   return (
     <div className="research-page">
       {/* Title */}
@@ -10,6 +25,11 @@ export default function ResearchPage() {
         <h1 className="page-main-title">Model Performance &amp; Empirical Validation</h1>
         <p className="page-subtitle">
           ML platform benchmarking: Hybrid model vs baselines across stress regimes
+        </p>
+        <p style={{ fontSize: '12px', color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)' }}>
+          {health
+            ? `LIVE: model ${health.model.version} · registry ${health.factor_registry.factors_loaded} factors · hash ${health.factor_registry.hash.slice(0, 12)}… · DB ${health.database.latency_ms}ms`
+            : 'Connecting to live model provenance…'}
         </p>
       </div>
 

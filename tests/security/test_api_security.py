@@ -1,0 +1,84 @@
+"""Security tests: auth, ownership, input validation, error codes."""
+import uuid
+
+from fastapi.testclient import TestClient
+
+from carbonq.api.main import app
+
+client = TestClient(app, raise_server_exceptions=False)
+
+VALID_ACT = {"category": "transport", "activity_type": "car_petrol_compact", "quantity": 10.0, "unit": "km"}
+
+
+def _register(email_prefix: str, password: str = "password123") -> dict:
+    # Unique address per run: the dev sqlite DB persists across suite runs.
+    email = f"{email_prefix}_{uuid.uuid4().hex[:8]}@t.com"
+    r = client.post("/api/v1/auth/register", json={"email": email, "password": password})
+    assert r.status_code == 201, r.text
+    data = r.json()
+    data["_email"] = email
+    data["_password"] = password
+    return data
+
+
+def test_register_login_me_roundtrip():
+    data = _register("sec_roundtrip")
+    tok = data["access_token"]
+    me = client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {tok}"})
+    assert me.status_code == 200
+    assert me.json()["user_id"] == data["user_id"]
+
+
+def test_login_wrong_password_is_401():
+    data = _register("sec_wrong")
+    r = client.post("/api/v1/auth/login", json={"email": data["_email"], "password": "nope-nope-1"})
+    assert r.status_code == 401
+
+
+def test_duplicate_register_is_409():
+    data = _register("sec_dup")
+    r = client.post("/api/v1/auth/register", json={"email": data["_email"], "password": "password123"})
+    assert r.status_code == 409
+
+
+def test_calculation_receipt_unauthorized_user_is_403():
+    owner = _register("sec_owner")
+    intruder = _register("sec_intruder")
+    calc = client.post("/api/v1/emissions/calculate", json={
+        "user_id": owner["user_id"], "calculation_date": "2026-10-03", "activities": [VALID_ACT]})
+    assert calc.status_code == 200, calc.text
+    cid = calc.json()["computation_id"]
+    r = client.get(f"/api/v1/calculations/{cid}",
+                   headers={"Authorization": f"Bearer {intruder['access_token']}"})
+    assert r.status_code == 403
+    ok = client.get(f"/api/v1/calculations/{cid}",
+                    headers={"Authorization": f"Bearer {owner['access_token']}"})
+    assert ok.status_code == 200
+
+
+def test_missing_calculation_is_404():
+    r = client.get("/api/v1/calculations/does-not-exist")
+    assert r.status_code == 404
+
+
+def test_negative_quantity_rejected_422():
+    bad = dict(VALID_ACT, quantity=-5.0)
+    r = client.post("/api/v1/emissions/calculate", json={
+        "user_id": "sec_neg", "calculation_date": "2026-10-03", "activities": [bad]})
+    assert r.status_code == 422
+
+
+def test_impossible_unit_rejected_422():
+    bad = dict(VALID_ACT, unit="parsecs")
+    r = client.post("/api/v1/emissions/calculate", json={
+        "user_id": "sec_unit", "calculation_date": "2026-10-03", "activities": [bad]})
+    assert r.status_code in (422, 500)
+    if r.status_code == 500:
+        raise AssertionError("impossible unit must be validated to 4xx, not 500")
+
+
+def test_security_headers_and_request_id():
+    r = client.get("/health")
+    assert r.status_code == 200
+    assert r.headers.get("X-Request-ID")
+    assert r.headers.get("X-Content-Type-Options") == "nosniff"

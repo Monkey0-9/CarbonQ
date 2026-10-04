@@ -74,7 +74,17 @@ class CarbonRepository:
         self.db.commit()
         return saved_records
 
-    def save_computation_contract(self, contract: ImmutableCarbonComputationContract) -> Calculation:
+    def save_computation_contract(
+        self,
+        contract: ImmutableCarbonComputationContract,
+        *,
+        model_version: str = "hybrid-lgbm-residual:v1.3.0",
+        factor_registry_hash: Optional[str] = None,
+        input_hash: Optional[str] = None,
+        output_hash: Optional[str] = None,
+        random_seed: float = 42.0,
+        code_version: str = "1.3.0",
+    ) -> Calculation:
         """Persists the full calculation contract with conformal intervals, SHAP drivers, and audit hash."""
         calc_dt = datetime.strptime(contract.calculation_date, "%Y-%m-%d").date()
         
@@ -93,7 +103,13 @@ class CarbonRepository:
             calc.ml_residual_raw = contract.metrics.ml_residual_applied
             calc.ml_residual_bounded = contract.metrics.ml_residual_applied
             calc.final_hybrid_co2e = contract.metrics.final_hybrid_co2e
-            
+            calc.model_version = model_version
+            calc.factor_registry_hash = factor_registry_hash
+            calc.input_hash = input_hash
+            calc.output_hash = output_hash
+            calc.random_seed = random_seed
+            calc.code_version = code_version
+
             # Remove old conformal and shap records
             self.db.query(ConformalInterval).filter_by(calculation_id=calc.id).delete()
             self.db.query(ShapAttribution).filter_by(calculation_id=calc.id).delete()
@@ -107,7 +123,12 @@ class CarbonRepository:
                 ml_residual_raw=contract.metrics.ml_residual_applied,
                 ml_residual_bounded=contract.metrics.ml_residual_applied,
                 final_hybrid_co2e=contract.metrics.final_hybrid_co2e,
-                model_version="v1.0.0-hybrid"
+                model_version=model_version,
+                factor_registry_hash=factor_registry_hash,
+                input_hash=input_hash,
+                output_hash=output_hash,
+                random_seed=random_seed,
+                code_version=code_version,
             )
             self.db.add(calc)
             self.db.flush()

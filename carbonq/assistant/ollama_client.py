@@ -13,17 +13,26 @@ from carbonq.schemas.contracts import ImmutableCarbonComputationContract, Assist
 from carbonq.assistant.system_prompt import AUDITOR_SYSTEM_PROMPT
 from carbonq.assistant.guardrail_verifier import verify_numerical_faithfulness, extract_numbers_from_json
 from carbonq.assistant.circuit_breaker import generate_fallback_explanation
+from carbonq.core.config import Settings
 
-OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
-DEFAULT_MODEL = os.getenv("OLLAMA_MODEL", "qwen2.5:7b")
+# Fresh read at import so importlib.reload() picks up env overrides
+# (containerized deployments set OLLAMA_BASE_URL per environment).
+_settings = Settings()
+OLLAMA_BASE_URL = _settings.OLLAMA_BASE_URL
+DEFAULT_MODEL = _settings.OLLAMA_MODEL
 MAX_TIMEOUT_SECONDS = 3.5
 
 
 def _mock_ollama_enabled() -> bool:
-    """MOCK_OLLAMA=true routes the auditor straight to the deterministic
-    explanation path, so demos and CI never depend on a live Ollama daemon.
+    """OLLAMA_ENABLED=false routes the auditor straight to the deterministic
+    explanation path. Explicit offline mode for tests/development only —
+    production must run with OLLAMA_ENABLED=true.
+
+    Reads a fresh Settings each call so tests can toggle via environment.
     """
-    return os.getenv("MOCK_OLLAMA", "false").strip().lower() in ("1", "true", "yes", "on")
+    from carbonq.core.config import Settings
+
+    return not Settings().OLLAMA_ENABLED
 
 
 class GuardrailedAssistantService:

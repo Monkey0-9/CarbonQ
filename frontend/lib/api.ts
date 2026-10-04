@@ -17,8 +17,8 @@ import {
 } from '../types/carbon';
 
 const API_BASE = (
-  process.env.NEXT_PUBLIC_API ||
   process.env.NEXT_PUBLIC_API_URL ||
+  process.env.NEXT_PUBLIC_API ||
   'http://127.0.0.1:8000'
 ).replace(/\/$/, '');
 
@@ -86,6 +86,14 @@ function postJson<T>(path: string, body: unknown): Promise<T> {
   });
 }
 
+export function logActivities(payload: {
+  user_id: string;
+  activity_date: string;
+  activities: ActivityItemInput[];
+}): Promise<{ status: string; items: unknown[] }> {
+  return postJson('/api/v1/activities/batch', payload);
+}
+
 export function calculateEmissions(payload: {
   user_id: string;
   calculation_date: string;
@@ -112,4 +120,17 @@ export function queryAssistant(payload: {
 
 export function fetchFactorRegistry(): Promise<FactorRegistryResponse> {
   return request<FactorRegistryResponse>('/api/v1/factors');
+}
+
+export interface HealthResponse {
+  status: string;
+  environment: string;
+  database: { status: string; latency_ms: number | null };
+  model: { status: string; version: string };
+  factor_registry: { status: string; factors_loaded: number; hash: string };
+  ollama: { status: string };
+}
+
+export function fetchHealth(): Promise<HealthResponse> {
+  return request<HealthResponse>('/health');
 }

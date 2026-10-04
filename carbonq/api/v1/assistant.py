@@ -3,9 +3,11 @@ FastAPI Route: Guardrailed AI Reasoning Assistant
 POST /api/v1/assistant/chat
 """
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
+from carbonq.api.rate_limit import limiter
+from carbonq.db.models import AssistantMessage, AssistantSession
 from carbonq.db.session import get_db
 from carbonq.db.repository import CarbonRepository
 from carbonq.assistant.ollama_client import GuardrailedAssistantService
@@ -16,7 +18,8 @@ assistant_service = GuardrailedAssistantService()
 
 
 @router.post("/chat", response_model=AssistantChatResponse, status_code=status.HTTP_200_OK)
-async def chat_with_auditor(payload: AssistantChatRequest, db: Session = Depends(get_db)):
+@limiter.limit("20/minute")
+async def chat_with_auditor(payload: AssistantChatRequest, request: Request, db: Session = Depends(get_db)):
     """
     Interacts with the Lead Carbon Metrology Auditor model.
     Guarantees zero numerical hallucinations via AST/Regex token verification
@@ -35,4 +38,19 @@ async def chat_with_auditor(payload: AssistantChatRequest, db: Session = Depends
         )
 
     response = await assistant_service.chat_explain(contract, payload.user_message)
+
+    # Persist session transcript (assistant explains numbers, never invents them).
+    try:
+        session = AssistantSession(user_id=str(contract.user_id), calculation_id=payload.calculation_id)
+        db.add(session)
+        db.flush()
+        db.add_all([
+            AssistantMessage(session_id=str(session.id), role="user", content=payload.user_message),
+            AssistantMessage(session_id=str(session.id), role="assistant", content=response.response_text,
+                             guardrail_status=response.guardrail_status),
+        ])
+        db.commit()
+    except Exception:
+        db.rollback()
+
     return response

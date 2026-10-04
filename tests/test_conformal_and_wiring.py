@@ -372,20 +372,21 @@ def test_api_uses_trained_model_not_heuristic():
 # ---------------------------------------------------------------------------
 
 def test_mock_ollama_flag_is_honoured(monkeypatch):
-    """MOCK_OLLAMA must actually be read, not just documented."""
+    """OLLAMA_ENABLED must actually be read, not just documented."""
     from carbonq.assistant import ollama_client
 
-    monkeypatch.setenv("MOCK_OLLAMA", "true")
+    monkeypatch.setenv("OLLAMA_ENABLED", "false")
     assert ollama_client._mock_ollama_enabled() is True
 
-    monkeypatch.setenv("MOCK_OLLAMA", "TRUE")
+    monkeypatch.setenv("OLLAMA_ENABLED", "FALSE")
     assert ollama_client._mock_ollama_enabled() is True
 
-    monkeypatch.setenv("MOCK_OLLAMA", "false")
+    monkeypatch.setenv("OLLAMA_ENABLED", "true")
     assert ollama_client._mock_ollama_enabled() is False
 
-    monkeypatch.delenv("MOCK_OLLAMA", raising=False)
-    assert ollama_client._mock_ollama_enabled() is False
+    monkeypatch.delenv("OLLAMA_ENABLED", raising=False)
+    # Default is offline-safe: no .env in CI, Settings default False.
+    assert ollama_client._mock_ollama_enabled() is True
 
 
 def test_mock_ollama_drives_deterministic_fallback(monkeypatch):
@@ -401,10 +402,10 @@ def test_mock_ollama_drives_deterministic_fallback(monkeypatch):
         ShapDriver,
     )
 
-    monkeypatch.setenv("MOCK_OLLAMA", "true")
+    monkeypatch.setenv("OLLAMA_ENABLED", "false")
 
     def _explode(*args, **kwargs):
-        raise AssertionError("network call attempted while MOCK_OLLAMA=true")
+        raise AssertionError("network call attempted while OLLAMA_ENABLED=false")
 
     monkeypatch.setattr(ollama_client.httpx, "AsyncClient", _explode)
 

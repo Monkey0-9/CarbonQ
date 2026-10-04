@@ -29,6 +29,8 @@ class User(Base):
 
     id = Column(String(36), primary_key=True, default=lambda: str(uuid4()))
     email = Column(String(255), unique=True, nullable=False, index=True)
+    password_hash = Column(String(255), nullable=True)
+    role = Column(String(16), nullable=False, default="USER")
     home_region = Column(String(32), nullable=False, default="IN-KA")
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     is_active = Column(Boolean, default=True, nullable=False)
@@ -95,7 +97,13 @@ class Calculation(Base):
     ml_residual_raw = Column(Float, nullable=False, default=0.0)
     ml_residual_bounded = Column(Float, nullable=False, default=0.0)
     final_hybrid_co2e = Column(Float, nullable=False)
-    model_version = Column(String(64), nullable=False, default="v1.0.0-hybrid")
+    model_version = Column(String(64), nullable=False, default="hybrid-lgbm-residual:v1.3.0")
+    factor_registry_version = Column(String(32), nullable=True)
+    factor_registry_hash = Column(String(64), nullable=True)
+    input_hash = Column(String(64), nullable=True)
+    output_hash = Column(String(64), nullable=True)
+    random_seed = Column(Float, nullable=True, default=42.0)
+    code_version = Column(String(32), nullable=True, default="1.3.0")
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 
     user = relationship("User", back_populates="calculations")
@@ -162,3 +170,119 @@ class AuditLog(Base):
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 
     calculation = relationship("Calculation", back_populates="audit_logs")
+
+
+class CalculationInput(Base):
+    """One normalized input line of a calculation (reproducibility ledger)."""
+
+    __tablename__ = "calculation_inputs"
+
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    calculation_id = Column(String(36), ForeignKey("calculations.id", ondelete="CASCADE"), nullable=False, index=True)
+    category = Column(String(32), nullable=False)
+    activity_type = Column(String(64), nullable=False)
+    raw_quantity = Column(Float, nullable=False)
+    raw_unit = Column(String(32), nullable=False)
+    normalized_quantity = Column(Float, nullable=False)
+    normalized_unit = Column(String(32), nullable=False)
+    factor_id = Column(String(64), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class CalculationOutput(Base):
+    """One named output of a calculation (baseline, residual, final, bounds)."""
+
+    __tablename__ = "calculation_outputs"
+
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    calculation_id = Column(String(36), ForeignKey("calculations.id", ondelete="CASCADE"), nullable=False, index=True)
+    output_name = Column(String(64), nullable=False)
+    output_value = Column(Float, nullable=False)
+    output_unit = Column(String(32), nullable=False, default="kg_co2e")
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class ModelVersion(Base):
+    """Model registry entry — training lineage for every served version."""
+
+    __tablename__ = "model_versions"
+
+    id = Column(String(64), primary_key=True)  # e.g. hybrid-lgbm-residual:v1.3.0
+    model_id = Column(String(64), nullable=False, index=True)
+    model_version = Column(String(32), nullable=False)
+    training_dataset_hash = Column(String(64), nullable=True)
+    feature_schema_hash = Column(String(64), nullable=True)
+    code_commit = Column(String(64), nullable=True)
+    training_timestamp = Column(DateTime, nullable=True)
+    metrics = Column(JSON, nullable=True)
+    hyperparameters = Column(JSON, nullable=True)
+    artifact_hash = Column(String(64), nullable=True)
+    status = Column(String(32), nullable=False, default="staging")
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class ModelPrediction(Base):
+    """Every served prediction, linked to registry version + calculation."""
+
+    __tablename__ = "model_predictions"
+
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    calculation_id = Column(String(36), ForeignKey("calculations.id", ondelete="CASCADE"), nullable=False, index=True)
+    model_version_id = Column(String(64), ForeignKey("model_versions.id"), nullable=True)
+    residual_raw = Column(Float, nullable=False, default=0.0)
+    residual_bounded = Column(Float, nullable=False, default=0.0)
+    latency_ms = Column(Float, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class UncertaintyInterval(Base):
+    """Generic uncertainty record (CQR intervals live in conformal_intervals)."""
+
+    __tablename__ = "uncertainty_intervals"
+
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    calculation_id = Column(String(36), ForeignKey("calculations.id", ondelete="CASCADE"), nullable=False, index=True)
+    method = Column(String(32), nullable=False, default="cqr-mondrian")
+    lower_bound = Column(Float, nullable=False)
+    upper_bound = Column(Float, nullable=False)
+    confidence_level = Column(Float, nullable=False, default=0.90)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class AuditEvent(Base):
+    """Security/operational audit trail (who did what, when)."""
+
+    __tablename__ = "audit_events"
+
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    user_id = Column(String(36), nullable=True, index=True)
+    action = Column(String(64), nullable=False)
+    resource_type = Column(String(64), nullable=True)
+    resource_id = Column(String(64), nullable=True)
+    request_id = Column(String(64), nullable=True)
+    detail = Column(JSON, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class AssistantSession(Base):
+    __tablename__ = "assistant_sessions"
+
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    calculation_id = Column(String(36), ForeignKey("calculations.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    messages = relationship("AssistantMessage", back_populates="session", cascade="all, delete-orphan")
+
+
+class AssistantMessage(Base):
+    __tablename__ = "assistant_messages"
+
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    session_id = Column(String(36), ForeignKey("assistant_sessions.id", ondelete="CASCADE"), nullable=False, index=True)
+    role = Column(String(16), nullable=False)  # user | assistant | verifier
+    content = Column(Text, nullable=False)
+    guardrail_status = Column(String(32), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    session = relationship("AssistantSession", back_populates="messages")

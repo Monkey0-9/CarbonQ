@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { evaluateScenario, ApiError } from '../../lib/api';
 
 interface ScenarioMode {
   id: string;
@@ -44,35 +45,53 @@ const scenarioModes: ScenarioMode[] = [
 export default function WhatIfPage() {
   const [distance, setDistance] = useState<number>(18.0);
   const [selectedScenario, setSelectedScenario] = useState<ScenarioMode>(scenarioModes[0]);
+  const [apiDelta, setApiDelta] = useState<{ delta: number; pct: number; current: number; scenario: number } | null>(null);
+  const [apiError, setApiError] = useState<string | null>(null);
 
   const currentFactor = 0.142;
-  const currentFootprint = (distance * currentFactor).toFixed(2);
-  const scenarioFootprint = (distance * selectedScenario.factor).toFixed(2);
-  const deltaKg = (parseFloat(scenarioFootprint) - parseFloat(currentFootprint)).toFixed(2);
-  const deltaPct = (((parseFloat(scenarioFootprint) - parseFloat(currentFootprint)) / parseFloat(currentFootprint)) * 100).toFixed(1);
+  const localCurrent = distance * currentFactor;
+  const localScenario = distance * selectedScenario.factor;
+  const currentFootprint = (apiDelta?.current ?? localCurrent).toFixed(2);
+  const scenarioFootprint = (apiDelta?.scenario ?? localScenario).toFixed(2);
+  const deltaKg = (apiDelta?.delta ?? localScenario - localCurrent).toFixed(2);
+  const deltaPct = (apiDelta?.pct ?? ((localScenario - localCurrent) / localCurrent) * 100).toFixed(1);
 
   React.useEffect(() => {
+    let cancelled = false;
     const syncScenarioWithBackend = async () => {
       try {
-        await fetch('http://127.0.0.1:8000/api/v1/scenarios/what-if', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            calculation_id: 'calc_latest_demo',
-            modifications: [
-              {
-                original_type: 'car_petrol',
-                target_type: selectedScenario.id,
-                quantity: distance,
-              },
-            ],
-          }),
+        const res = await evaluateScenario({
+          baseline_co2e: distance * currentFactor,
+          modifications: [
+            {
+              original_category: 'transport',
+              original_type: 'car_petrol',
+              target_type: selectedScenario.id,
+              quantity: distance,
+              unit: 'km',
+            },
+          ],
         });
-      } catch {
-        // Offline fallback
+        if (!cancelled) {
+          setApiDelta({
+            delta: res.scenario_emissions_kg - res.current_emissions_kg,
+            pct: -res.percentage_reduction,
+            current: res.current_emissions_kg,
+            scenario: res.scenario_emissions_kg,
+          });
+          setApiError(null);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setApiDelta(null);
+          setApiError(err instanceof ApiError ? err.message : 'Scenario API unreachable — showing local preview.');
+        }
       }
     };
     syncScenarioWithBackend();
+    return () => {
+      cancelled = true;
+    };
   }, [distance, selectedScenario]);
 
   return (
@@ -110,9 +129,12 @@ export default function WhatIfPage() {
           >
             PROJECTED CARBON ABATEMENT (ΔE)
           </div>
-          <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
-            Deterministic calculation via verified ARAI &amp; {selectedScenario.authority}
-          </div>
+            <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
+              Deterministic calculation via verified ARAI &amp; {selectedScenario.authority}
+              <span style={{ marginLeft: '8px', fontWeight: 700, color: apiDelta ? 'var(--color-emerald)' : 'var(--text-tertiary)' }}>
+                {apiDelta ? '● LIVE API' : apiError ? '○ LOCAL PREVIEW (API unreachable)' : '○ LOCAL PREVIEW'}
+              </span>
+            </div>
         </div>
 
         <div

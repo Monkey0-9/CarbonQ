@@ -1,0 +1,26 @@
+{
+  "model_id": "hybrid-lgbm-residual",
+  "model_version": "v1.3.0",
+  "training_dataset_hash": "sha256:599c0f832f8ed56ba811b30e80705affb4f52efbee1e4ce4e476e956c5813563",
+  "feature_schema_hash": null,
+  "code_commit": "e2413421eac1c60fe2b38696cffa3791496e90ab",
+  "training_timestamp": "2026-10-04T14:38:05.964299+00:00",
+  "metrics": {
+    "mae_kg": 0.304,
+    "rmse_kg": 0.468,
+    "picp": 89.1,
+    "mpiw_kg": 1.32,
+    "source": "MODEL_CARD.md \u00a74/\u00a77 \u2014 re-verify via scripts/benchmark.py"
+  },
+  "hyperparameters": {
+    "framework": "lightgbm",
+    "objective": "regression_l1",
+    "n_estimators": 300
+  },
+  "artifact_hash": "sha256:e3ab3e1e868d279a049650d5a23014d817b54b5e02f406e1e93bd0065bb37bca",
+  "artifacts": {
+    "hybrid_residual_lgb.pkl": "sha256:e3ab3e1e868d279a049650d5a23014d817b54b5e02f406e1e93bd0065bb37bca",
+    "cqr_calibrator.pkl": "sha256:ff45687645d241f1477d965335b85184a94a78a16804bd4e13d0268a31099c5d"
+  },
+  "status": "production"
+}

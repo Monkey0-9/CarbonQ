@@ -1,0 +1,69 @@
+"""Authentication routes: register, login, token refresh, identity."""
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, EmailStr, Field
+from sqlalchemy.orm import Session
+
+from carbonq.core.security import (
+    create_access_token,
+    get_user_record,
+    hash_password,
+    require_identity,
+    verify_password,
+)
+from carbonq.db.models import User
+from carbonq.db.session import get_db
+
+router = APIRouter(prefix="/auth", tags=["Authentication"])
+
+
+class RegisterRequest(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=128)
+    home_region: str = "IN-KA"
+
+
+class LoginRequest(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=1, max_length=128)
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    user_id: str
+    role: str
+
+
+@router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
+def register(payload: RegisterRequest, db: Session = Depends(get_db)):
+    if db.query(User).filter_by(email=str(payload.email)).first():
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already registered")
+    user = User(email=str(payload.email), password_hash=hash_password(payload.password),
+                role="USER", home_region=payload.home_region, is_active=True)
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    uid = str(user.id)
+    return TokenResponse(access_token=create_access_token(uid, "USER"), user_id=uid, role="USER")
+
+
+@router.post("/login", response_model=TokenResponse)
+def login(payload: LoginRequest, db: Session = Depends(get_db)):
+    user = db.query(User).filter_by(email=str(payload.email)).first()
+    stored = str(user.password_hash) if user is not None and user.password_hash is not None else ""
+    if user is None or stored == "" or not verify_password(payload.password, stored):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
+    if user.is_active is False:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Account disabled")
+    uid, role = str(user.id), str(user.role or "USER")
+    return TokenResponse(access_token=create_access_token(uid, role), user_id=uid, role=role)
+
+
+@router.get("/me")
+def me(identity: dict = Depends(require_identity), db: Session = Depends(get_db)):
+    if identity.get("sub") == "dev-anonymous":
+        return {"user_id": "dev-anonymous", "role": "USER", "mode": "development-legacy"}
+    user = get_user_record(db, str(identity["sub"]))
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+    return {"user_id": str(user.id), "email": user.email, "role": user.role, "home_region": user.home_region}

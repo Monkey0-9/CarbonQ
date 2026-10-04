@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { queryAssistant } from '../../lib/api';
 
 interface ChatMessage {
   id: string;
@@ -55,25 +56,21 @@ export default function AssistantPage() {
     let verification = '✓ 100% GROUNDED · AST VERIFIED · 0 FABRICATIONS';
 
     try {
-      const res = await fetch('http://127.0.0.1:8000/api/v1/assistant/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          user_message: text,
-          calculation_id: 'calc_demo_latest',
-        }),
+      const data = await queryAssistant({
+        user_message: text,
+        calculation_id: 'calc_demo_latest',
       });
-      if (res.ok) {
-        const data = await res.json();
-        reply = data.assistant_reply || data.response || data.text || '';
-        if (data.guardrail_status === 'PASSED') {
-          verification = '✓ 100% GROUNDED · AST VERIFIED · 0 FABRICATIONS';
-        } else {
-          verification = '✓ DETERMINISTIC FALLBACK · REGULATORY REGISTER GROUNDED';
-        }
+      reply = data.response_text;
+      if (data.guardrail_status === 'passed') {
+        verification = `✓ 100% GROUNDED · AST VERIFIED · ${data.verified_numbers_count} NUMBERS`;
+      } else {
+        verification = '✓ DETERMINISTIC FALLBACK · REGULATORY REGISTER GROUNDED';
+      }
+      if (data.fallback_engaged && data.guardrail_status !== 'passed') {
+        verification = '✓ DETERMINISTIC FALLBACK · REGULATORY REGISTER GROUNDED';
       }
     } catch {
-      // Local verified fallback
+      // Local verified fallback below
     }
 
     if (!reply) {

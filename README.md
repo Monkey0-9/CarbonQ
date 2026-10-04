@@ -123,6 +123,15 @@ pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
+#### **Step 2b: Configure Environment (never commit `.env`)**
+```bash
+cp .env.example .env            # local defaults (Ollama offline mock OFF by default in dev template)
+# cp .env.development.example .env   # alternative: sqlite + OLLAMA_ENABLED=false
+```
+Production uses `.env.production.example` as the template: real Postgres
+password (`CHANGE_ME` fails closed), `ALLOWED_ORIGINS=https://…`,
+`OLLAMA_ENABLED=true`. Only `NEXT_PUBLIC_*` is exposed to the browser.
+
 #### **Step 3: Start FastAPI Backend Server**
 ```bash
 # Launch FastAPI backend from repo root
@@ -166,6 +175,7 @@ LAUNCH PROOF COMPLETE: all live-HTTP endpoints 200
 ### **Option C: Running with Docker Compose**
 To launch both frontend and backend in isolated production containers:
 ```bash
+cp .env.example .env
 docker compose up --build
 ```
 - **Frontend Container:** `http://localhost:3000`

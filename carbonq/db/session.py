@@ -8,10 +8,12 @@ from typing import Generator
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, Session
 from carbonq.db.models import Base, EmissionFactorModel, User
+from carbonq.core.config import get_settings
 from carbonq.core.registry import registry
 from datetime import date
 
-DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./carbonq.db")
+settings = get_settings()
+DATABASE_URL = settings.DATABASE_URL
 
 connect_args = {}
 if DATABASE_URL.startswith("sqlite"):

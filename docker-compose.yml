@@ -5,9 +5,9 @@ services:
     image: postgres:16-alpine
     container_name: carbonq_postgres
     environment:
-      POSTGRES_USER: carbonq_admin
-      POSTGRES_PASSWORD: carbonq_secure_password
-      POSTGRES_DB: carbonq_db
+      POSTGRES_USER: ${POSTGRES_USER:-carbonq}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-CHANGE_ME}
+      POSTGRES_DB: ${POSTGRES_DB:-carbonq}
     ports:
       - "5432:5432"
     volumes:
@@ -24,9 +24,11 @@ services:
       dockerfile: Dockerfile.backend
     container_name: carbonq_backend
     environment:
-      DATABASE_URL: postgresql+psycopg://carbonq_admin:carbonq_secure_password@postgres:5432/carbonq_db
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-carbonq}:${POSTGRES_PASSWORD:-CHANGE_ME}@postgres:5432/${POSTGRES_DB:-carbonq}
       OLLAMA_BASE_URL: http://ollama:11434
-      MOCK_OLLAMA: "true"
+      OLLAMA_ENABLED: "true"
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:3000}
+      APP_ENV: ${APP_ENV:-development}
     ports:
       - "8000:8000"
     depends_on:
@@ -50,7 +52,7 @@ services:
       args:
         # NEXT_PUBLIC_* values are inlined into the client bundle at BUILD time,
         # so they must be passed as a build arg, not a runtime environment var.
-        NEXT_PUBLIC_API: http://localhost:8000
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
     container_name: carbonq_frontend
     ports:
       - "3000:3000"

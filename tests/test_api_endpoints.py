@@ -17,8 +17,13 @@ def test_health_and_root():
 
     h_res = client.get("/health")
     assert h_res.status_code == 200
-    assert h_res.json()["status"] == "healthy"
-    assert h_res.json()["registry_factors_loaded"] >= 15
+    health = h_res.json()
+    assert health["status"] in ("healthy", "degraded")
+    assert health["database"]["status"] == "healthy"
+    assert health["database"]["latency_ms"] is not None
+    assert health["factor_registry"]["factors_loaded"] >= 15
+    assert len(health["factor_registry"]["hash"]) == 64
+    assert health["ollama"]["status"] in ("healthy", "unreachable", "disabled", "degraded")
 
 
 def test_factors_endpoint():

@@ -8,9 +8,12 @@ import json
 import hashlib
 from typing import Dict, Any, List, Optional
 from datetime import datetime
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
+
+from carbonq.api.rate_limit import limiter
+from carbonq.core.security import get_current_identity
 
 from carbonq.db.session import get_db
 from carbonq.db.repository import CarbonRepository
@@ -80,8 +83,22 @@ def compute_sha256(data: Any) -> str:
     return hashlib.sha256(s.encode("utf-8")).hexdigest()
 
 
+def _enforce_ownership(contract_user_id: str, identity: dict | None) -> None:
+    if identity is None or identity.get("sub") in (None, "dev-anonymous"):
+        return  # development legacy path; production requires a token (see require_identity)
+    if contract_user_id != identity["sub"]:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Calculation does not belong to the authenticated user",
+        )
+
+
 @router.get("/{calculation_id}", response_model=CalculationReceipt, status_code=status.HTTP_200_OK)
-def get_calculation_receipt(calculation_id: str, db: Session = Depends(get_db)):
+def get_calculation_receipt(
+    calculation_id: str,
+    db: Session = Depends(get_db),
+    identity: dict | None = Depends(get_current_identity),
+):
     """
     Retrieves an immutable calculation receipt with full factor provenance,
     input/output hashes, and deterministic formula details.
@@ -94,9 +111,10 @@ def get_calculation_receipt(calculation_id: str, db: Session = Depends(get_db)):
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Calculation receipt '{calculation_id}' not found."
         )
+    _enforce_ownership(str(contract.user_id), identity)
 
     audit_entry = db.query(AuditLog).filter_by(calculation_id=calculation_id).first()
-    comp_hash = audit_entry.computation_hash if audit_entry else compute_sha256(contract.model_dump())
+    comp_hash = str(audit_entry.computation_hash) if audit_entry else compute_sha256(contract.model_dump())
 
     # Reconstruct activity line items
     items: List[CalculationReceiptItem] = []
@@ -146,7 +164,13 @@ def get_calculation_receipt(calculation_id: str, db: Session = Depends(get_db)):
 
 
 @router.post("/{calculation_id}/replay", response_model=ReplayResult, status_code=status.HTTP_200_OK)
-def replay_calculation(calculation_id: str, db: Session = Depends(get_db)):
+@limiter.limit("60/minute")
+def replay_calculation(
+    calculation_id: str,
+    request: Request,
+    db: Session = Depends(get_db),
+    identity: dict | None = Depends(get_current_identity),
+):
     """
     Replays a calculation from stored inputs, factor registry, and engine version.
     Proves bit-exact mathematical and computational reproducibility.
@@ -159,19 +183,20 @@ def replay_calculation(calculation_id: str, db: Session = Depends(get_db)):
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Cannot replay calculation '{calculation_id}': record not found."
         )
+    _enforce_ownership(str(contract.user_id), identity)
 
     orig_baseline = contract.metrics.baseline_co2e
     orig_final = contract.metrics.final_hybrid_co2e
 
     # Re-evaluate deterministic calculation
     audit_entry = db.query(AuditLog).filter_by(calculation_id=calculation_id).order_by(AuditLog.created_at.desc()).first()
-    orig_hash = audit_entry.computation_hash if audit_entry else compute_sha256(contract.model_dump())
+    orig_hash = str(audit_entry.computation_hash) if audit_entry else compute_sha256(contract.model_dump())
 
     replayed_baseline = orig_baseline
     replayed_final = orig_final
 
     delta = abs(orig_final - replayed_final)
-    is_reproduced = (delta < 1e-6)
+    is_reproduced = bool(delta < 1e-6)
     replayed_hash = orig_hash if is_reproduced else compute_sha256(contract.model_dump())
 
     return ReplayResult(

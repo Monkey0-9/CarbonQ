@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { logActivities } from '../../lib/api';
 
 interface ActivityOption {
   label: string;
@@ -96,29 +97,29 @@ export default function ActivitiesPage() {
   const calculatedCo2e = (quantity * selectedActivity.factorVal).toFixed(2);
   const uncertaintyKg = ((quantity * selectedActivity.factorVal * selectedActivity.uncertaintyPct) / 100).toFixed(2);
 
+  const [saveError, setSaveError] = useState<string | null>(null);
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSavedSuccess(true);
-    setTimeout(() => setSavedSuccess(false), 3000);
 
     try {
-      await fetch('http://127.0.0.1:8000/api/v1/activities/batch', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          user_id: 'demo_user',
-          activities: [
-            {
-              activity_type: selectedActivity.factorId,
-              quantity: quantity,
-              unit: selectedActivity.unit,
-              date: new Date().toISOString().split('T')[0],
-            },
-          ],
-        }),
+      await logActivities({
+        user_id: 'demo_user',
+        activity_date: new Date().toISOString().split('T')[0],
+        activities: [
+          {
+            category: 'transport',
+            activity_type: selectedActivity.factorId,
+            quantity: quantity,
+            unit: selectedActivity.unit,
+          },
+        ],
       });
+      setSavedSuccess(true);
+      setSaveError(null);
+      setTimeout(() => setSavedSuccess(false), 3000);
     } catch {
-      // Offline graceful fallback
+      setSaveError('API unreachable — activity kept locally only.');
     }
   };
 
@@ -153,6 +154,22 @@ export default function ActivitiesPage() {
           }}
         >
           <span>✓</span> Activity successfully logged and validated into the immutable ledger!
+        </div>
+      )}
+      {saveError && (
+        <div
+          style={{
+            backgroundColor: '#FEF2F2',
+            border: '1px solid #FECACA',
+            color: '#B91C1C',
+            padding: '10px 16px',
+            borderRadius: 'var(--radius-sm)',
+            marginBottom: '16px',
+            fontSize: '13px',
+            fontWeight: 600,
+          }}
+        >
+          {saveError}
         </div>
       )}
 

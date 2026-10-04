@@ -1,0 +1,71 @@
+"""CarbonQ central configuration — single source of truth.
+
+All environment access goes through ``get_settings()``. No module outside
+this file may call ``os.getenv`` for operational configuration.
+"""
+
+from functools import lru_cache
+from typing import List
+
+from pydantic import field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Application settings loaded from environment / .env files."""
+
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    APP_ENV: str = "development"  # development | staging | production
+    DATABASE_URL: str = "sqlite:///./carbonq.db"
+    OLLAMA_BASE_URL: str = "http://localhost:11434"
+    OLLAMA_MODEL: str = "qwen2.5:7b"
+    # Explicit offline mode for tests/dev only. Production must be true.
+    OLLAMA_ENABLED: bool = False
+    ALLOWED_ORIGINS: str = "http://localhost:3000"
+    LOG_LEVEL: str = "INFO"
+    RATE_LIMIT: str = "100/minute"
+    MODEL_PATH: str = "./data/checkpoints"
+    FACTOR_REGISTRY_PATH: str = "./data/factors"
+    # Auth (must be overridden in production via environment)
+    JWT_SECRET: str = "CHANGE_ME_dev_only_insecure_secret"
+    JWT_ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
+
+    @property
+    def allowed_origins(self) -> List[str]:
+        return [o.strip() for o in self.ALLOWED_ORIGINS.split(",") if o.strip()]
+
+    @field_validator("APP_ENV")
+    @classmethod
+    def _validate_env(cls, v: str) -> str:
+        v = v.strip().lower()
+        if v not in ("development", "staging", "production"):
+            raise ValueError("APP_ENV must be development|staging|production")
+        return v
+
+    def assert_production_safe(self) -> None:
+        """Fail closed on insecure production configuration."""
+        if self.APP_ENV != "production":
+            return
+        bad_defaults = (
+            "carbonq:carbonq" in self.DATABASE_URL
+            or "CHANGE_ME" in self.DATABASE_URL
+            or self.JWT_SECRET.startswith("CHANGE_ME")
+            or self.ALLOWED_ORIGINS.strip() in ("*", "")
+        )
+        if bad_defaults:
+            raise RuntimeError(
+                "Refusing to boot production with placeholder DATABASE_URL, "
+                "JWT_SECRET, or wildcard ALLOWED_ORIGINS."
+            )
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    settings = Settings()
+    settings.assert_production_safe()
+    return settings
+
+
+settings = get_settings()

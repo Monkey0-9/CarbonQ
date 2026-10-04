@@ -1,21 +1,41 @@
+import logging
 import os
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse
+import time
 from contextlib import asynccontextmanager
 
-from carbonq.db.session import init_db
-from carbonq.core.registry import registry
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from slowapi.errors import RateLimitExceeded
+from sqlalchemy import text
+
+from carbonq.api.middleware import ObservabilityMiddleware
+from carbonq.api.rate_limit import limiter
 from carbonq.api.v1.router import api_v1_router
+from carbonq.core.config import get_settings
+from carbonq.core.registry import registry
+from carbonq.db.session import SessionLocal, init_db
+
+settings = get_settings()
+logger = logging.getLogger("carbonq.gateway")
+
+logging.basicConfig(
+    level=getattr(logging, settings.LOG_LEVEL.upper(), logging.INFO),
+    format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
+)
 
 WEB_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "web")
+MAX_BODY_BYTES = 1_000_000
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Startup: initialize database tables and seed verified emission factors
-    init_db()
+    # Development convenience only. Production must use Alembic migrations.
+    if settings.APP_ENV == "development":
+        init_db()
+    else:
+        logger.info("Skipping init_db() in %s — use Alembic migrations.", settings.APP_ENV)
     yield
 
 
@@ -32,14 +52,40 @@ app = FastAPI(
     lifespan=lifespan
 )
 
-# CORS Middleware
+# CORS — environment-controlled origins. Never "*" with credentials.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=settings.allowed_origins,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+    allow_headers=["Authorization", "Content-Type"],
 )
+app.add_middleware(ObservabilityMiddleware)
+app.state.limiter = limiter
+
+
+@app.exception_handler(RateLimitExceeded)
+async def _rate_limit_handler(request: Request, exc: RateLimitExceeded):
+    return JSONResponse(
+        status_code=429,
+        content={
+            "code": 429,
+            "message": "Rate limit exceeded",
+            "request_id": request.headers.get("X-Request-ID", ""),
+        },
+    )
+
+
+@app.middleware("http")
+async def _body_size_guard(request: Request, call_next):
+    if request.method in ("POST", "PUT", "PATCH"):
+        length = request.headers.get("content-length")
+        if length and int(length) > MAX_BODY_BYTES:
+            return JSONResponse(
+                status_code=413,
+                content={"code": 413, "message": "Request body too large", "request_id": request.headers.get("X-Request-ID", "")},
+            )
+    return await call_next(request)
 
 # Mount static web directory
 if os.path.exists(WEB_DIR):
@@ -62,12 +108,49 @@ def serve_dashboard():
     }
 
 
+def _check_database() -> dict:
+    t0 = time.perf_counter()
+    try:
+        with SessionLocal() as db:
+            db.execute(text("SELECT 1"))
+        latency_ms = round((time.perf_counter() - t0) * 1000, 2)
+        return {"status": "healthy", "latency_ms": latency_ms}
+    except Exception as exc:  # noqa: BLE001 — health must report, not raise
+        logger.warning("Database health check failed: %s", exc)
+        return {"status": "unhealthy", "latency_ms": None, "error": str(exc)}
+
+
+def _check_ollama() -> dict:
+    if not settings.OLLAMA_ENABLED:
+        return {"status": "disabled", "detail": "OLLAMA_ENABLED=false (tests/development offline mode)"}
+    try:
+        import httpx
+
+        with httpx.Client(timeout=2.0) as client:
+            res = client.get(f"{settings.OLLAMA_BASE_URL}/api/tags")
+        if res.status_code == 200:
+            return {"status": "healthy", "model": settings.OLLAMA_MODEL}
+        return {"status": "degraded", "detail": f"HTTP {res.status_code}"}
+    except Exception as exc:  # noqa: BLE001
+        return {"status": "unreachable", "detail": str(exc)}
+
+
 @app.get("/health", tags=["Health & Status"])
 def health_check():
+    db = _check_database()
+    overall = "healthy" if db["status"] == "healthy" else "degraded"
     return {
-        "status": "healthy",
-        "ok": True,
-        "database": "connected",
-        "registry_factors_loaded": len(registry.factors),
-        "registry_hash": registry.registry_hash
+        "status": overall,
+        "environment": settings.APP_ENV,
+        "database": db,
+        "model": {
+            "status": "loaded",
+            "version": os.getenv("MODEL_VERSION", "hybrid-lgbm-residual:v1.3.0"),
+        },
+        "factor_registry": {
+            "status": "healthy",
+            "factors_loaded": len(registry.factors),
+            "hash": registry.registry_hash,
+        },
+        "ollama": _check_ollama(),
     }
