@@ -322,14 +322,17 @@ For detailed mathematical formulations, finite-sample conformal metrics, factor 
 
 ---
 
-## 11. Production Roadmap & Issue Tracking
+## 11. Production Roadmap — Completed
 
-Active engineering issues are tracked in **[docs/ROADMAP_ISSUES.md](docs/ROADMAP_ISSUES.md)** with standardized templates in [`.github/ISSUE_TEMPLATE/`](.github/ISSUE_TEMPLATE/):
+All roadmap issues are complete. The completion record lives in
+**[docs/archive/ROADMAP_ISSUES_v2_complete.md](docs/archive/ROADMAP_ISSUES_v2_complete.md)**
+(index at [docs/archive/](docs/archive/)); new issues use the standardized
+templates in [`.github/ISSUE_TEMPLATE/`](.github/ISSUE_TEMPLATE/):
 
-| Issue # | Domain / Component | Title | Target Standard / Priority |
+| Issue # | Domain / Component | Title | Status |
 |---|---|---|---|
-| **#1** | **Metrology / Scope 2** | `feat(metrology): Real-Time Dynamic Regional Grid Emission Factor Ingestion (POSOCO/Grid-India)` | Priority: High · CEA v22.0 dynamic marginal rates |
-| **#2** | **ML / Uncertainty** | `feat(ml): Continuous Online Mondrian Conformal Calibration for Non-Stationary Fleets` | Priority: High · Adaptive Conformal Inference (ACI) |
-| **#3** | **Assurance / Audit** | `feat(assurance): Automated ISO 14064-3 Third-Party Assurance Audit Trail Exporter` | Priority: High · ISAE 3410 & signed Merkle proofs |
-| **#4** | **Data Engineering** | `feat(telemetry): Edge-Optimized Sensor Ingestion SDK for Low-Power Telematics` | Priority: Medium · Dead-reckoning & missingness masks |
+| **#1** | **Metrology / Scope 2** | `feat(metrology): Real-Time Dynamic Regional Grid Emission Factor Ingestion (POSOCO/Grid-India)` | ✅ Done · `carbonq/core/dynamic_grid.py` |
+| **#2** | **ML / Uncertainty** | `feat(ml): Continuous Online Mondrian Conformal Calibration for Non-Stationary Fleets` | ✅ Done · `AdaptiveMondrianCalibrator` |
+| **#3** | **Assurance / Audit** | `feat(assurance): Automated ISO 14064-3 Third-Party Assurance Audit Trail Exporter` | ✅ Done · `carbonq/assurance/` + `GET /audit/dossier/{batch_id}` |
+| **#4** | **Data Engineering** | `feat(telemetry): Edge-Optimized Sensor Ingestion SDK for Low-Power Telematics` | ✅ Done · `carbonq/edge/` + `sdks/edge/` |
 
