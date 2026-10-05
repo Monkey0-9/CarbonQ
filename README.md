@@ -46,38 +46,38 @@ Where:
 ```mermaid
 flowchart TD
     subgraph Frontend ["Next.js 14 Enterprise Dashboard (React 18 / TypeScript)"]
-        UI1[Overview / Key Metrics] --> Route[App Router Navigation]
-        UI2[Activities & Dimensional Logs] --> Route
-        UI3[Emissions & Waterfall Attribution] --> Route
-        UI4[What-If Scenario Sandbox] --> Route
-        UI5[Audit Assistant Chat] --> Route
-        UI6[Research & Benchmark Suite] --> Route
+        UI1["Overview / Key Metrics"] --> Route["App Router Navigation"]
+        UI2["Activities & Dimensional Logs"] --> Route
+        UI3["Emissions & Waterfall Attribution"] --> Route
+        UI4["What-If Scenario Sandbox"] --> Route
+        UI5["Audit Assistant Chat"] --> Route
+        UI6["Research & Benchmark Suite"] --> Route
     end
 
     subgraph RESTGateway ["FastAPI REST Gateway (Uvicorn / Pydantic v2)"]
-        Route --> REST[API Endpoints /api/v1/*]
-        REST --> Health[/health & Telemetry]
-        REST --> CalcEngine[/emissions/calculate]
-        REST --> Counterfactual[/scenarios/what-if]
-        REST --> Audit[/assistant/chat]
+        Route --> REST["API Endpoints /api/v1/*"]
+        REST --> Health["/health & Telemetry"]
+        REST --> CalcEngine["/emissions/calculate"]
+        REST --> Counterfactual["/scenarios/what-if"]
+        REST --> Audit["/assistant/chat"]
     end
 
     subgraph PhysicsMLEngine ["Physics-Bounded ML Core"]
-        CalcEngine --> Metrology[Metrology Engine: E_base = Σ A_i · EF_i]
-        Metrology --> GUM[GUM Analytical Error Propagation]
-        CalcEngine --> AutoEncoder[Carbon-Weighted Autoencoder Imputer]
-        AutoEncoder --> LGB[LightGBM Residual Regressor]
-        LGB --> Projection[Thermodynamic Projection: |R| ≤ 0.35 · E_base]
-        Projection --> EHat[Hybrid Estimate: E_hat = max(0, E_base + R_proj)]
-        LGB --> SHAP[TreeSHAP Waterfall Decomposition]
-        CalcEngine --> CQR[Mondrian Conformal Quantile Regressor q05/q95]
+        CalcEngine --> Metrology["Metrology Engine: E_base = Σ A_i · EF_i"]
+        Metrology --> GUM["GUM Analytical Error Propagation"]
+        CalcEngine --> AutoEncoder["Carbon-Weighted Autoencoder Imputer"]
+        AutoEncoder --> LGB["LightGBM Residual Regressor"]
+        LGB --> Projection["Thermodynamic Projection: |R| ≤ 0.35 · E_base"]
+        Projection --> EHat["Hybrid Estimate: E_hat = max(0, E_base + R_proj)"]
+        LGB --> SHAP["TreeSHAP Waterfall Decomposition"]
+        CalcEngine --> CQR["Mondrian Conformal Quantile Regressor q05/q95"]
     end
 
     subgraph SafetyLayer ["Zero-Hallucination Audit Verification Guardrail"]
-        Audit --> LLM[Audit Assistant Engine]
-        LLM --> Guardrail[AST / Regex Ground Truth Verifier ±0.05]
-        Guardrail -- Pass --> AuditOut[Verified Client Audit Ledger]
-        Guardrail -- Fail / Timeout --> Fallback[Deterministic Rule-Based Circuit Breaker]
+        Audit --> LLM["Audit Assistant Engine"]
+        LLM --> Guardrail["AST / Regex Ground Truth Verifier ±0.05"]
+        Guardrail -- Pass --> AuditOut["Verified Client Audit Ledger"]
+        Guardrail -- Fail / Timeout --> Fallback["Deterministic Rule-Based Circuit Breaker"]
         Fallback --> AuditOut
     end
 ```
