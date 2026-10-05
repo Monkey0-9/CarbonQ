@@ -74,6 +74,20 @@
       "valid_from": "2024-01-01",
       "valid_to": null
     },
+    "car_electric": {
+      "id": "trans_car_ev_grid2024",
+      "category": "transport",
+      "subcategory": "car_electric",
+      "scope": "Scope 2",
+      "co2e_factor": 0.0788,
+      "primary_unit": "km",
+      "uncertainty_pct": 6.5,
+      "source_authority": "ARAI / CEA Grid Lifecycle (0.11 kWh/km * 0.716 kg CO2/kWh)",
+      "version": "2024.1",
+      "description": "Electric Passenger Car (EV) charged via national grid",
+      "valid_from": "2024-01-01",
+      "valid_to": null
+    },
     "metro_rail": {
       "id": "trans_metro_bmrcl_dmrc",
       "category": "transport",

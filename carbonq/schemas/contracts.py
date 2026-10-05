@@ -195,3 +195,63 @@ class AssistantChatResponse(BaseModel):
     fallback_engaged: bool
     verified_numbers_count: int
     grounded_numbers_sample: List[float]
+
+
+class CompoundScenarioItem(BaseModel):
+    intervention_name: str
+    category: str
+    original_type: str
+    target_type: str
+    quantity: float = Field(..., ge=0.0)
+    unit: Optional[str] = None
+
+
+class CompoundScenarioRequest(BaseModel):
+    calculation_id: Optional[str] = None
+    baseline_co2e: Optional[float] = None
+    interventions: List[CompoundScenarioItem]
+
+
+class CompoundScenarioResponse(BaseModel):
+    calculation_id: Optional[str] = None
+    initial_emissions_kg: float
+    compound_emissions_kg: float
+    total_reduction_kg: float
+    total_reduction_pct: float
+    annualized_reduction_kg: float
+    interventions_breakdown: List[Dict[str, Any]]
+    provenance_citations: List[str]
+
+
+class ActionableRecommendation(BaseModel):
+    id: str
+    title: str
+    category: str
+    action_type: str
+    description: str
+    current_activity: str
+    recommended_activity: str
+    daily_reduction_kg: float
+    annual_reduction_kg: float
+    reduction_pct: float
+    feasibility: Literal["High", "Medium", "Low"]
+    estimated_capex_tier: Literal["None", "Low", "Medium", "High"]
+    estimated_annual_cost_saving_inr: float
+    pareto_score: float
+    provenance_citation: str
+
+
+class RecommendationRequest(BaseModel):
+    calculation_id: Optional[str] = None
+    activities: Optional[List[ActivityItemInput]] = None
+    baseline_co2e: Optional[float] = None
+
+
+class RecommendationPlanResponse(BaseModel):
+    calculation_id: Optional[str] = None
+    current_daily_co2e: float
+    current_annual_co2e: float
+    recommendations: List[ActionableRecommendation]
+    total_potential_reduction_kg: float
+    total_potential_reduction_pct: float
+

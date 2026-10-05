@@ -203,6 +203,21 @@ class CarbonRepository:
         self.db.refresh(calc)
         return calc
 
+    def get_calculation_inputs(self, calculation_id: str) -> List[Dict[str, Any]]:
+        """Retrieves raw activities logged for a calculation_id."""
+        records = self.db.query(CalculationInput).filter_by(calculation_id=calculation_id).all()
+        return [
+            {
+                "category": r.category,
+                "activity_type": r.activity_type,
+                "raw_quantity": r.raw_quantity,
+                "raw_unit": r.raw_unit,
+                "normalized_quantity": r.normalized_quantity,
+                "normalized_unit": r.normalized_unit,
+            }
+            for r in records
+        ]
+
     def get_computation_contract(
         self, calculation_id: str
     ) -> Optional[ImmutableCarbonComputationContract]:

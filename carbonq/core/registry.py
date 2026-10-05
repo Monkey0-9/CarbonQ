@@ -71,19 +71,25 @@ class MetrologicalFactorRegistry:
         # Register standard cross-domain aliases
         COMMON_ALIASES = {
             "car_petrol": "car_petrol_compact",
+            "car_electric_suv": "car_electric",
             "metro": "metro_rail",
             "food_mixed": "diet_mixed_non_veg",
             "food_mixed_avg": "diet_mixed_non_veg",
-            "bus_diesel": "bus_city_diesel",
+            "diet_non_vegetarian_heavy": "diet_high_meat",
+            "diet_non_vegetarian_moderate": "diet_mixed_non_veg",
+            "waste_landfill_mixed": "msw_unsegregated",
+            "waste_composting_aerobic": "paper_recycled",
+            "solar_rooftop_offset": "solar_rooftop_pv",
+            "bus_diesel": "bus_public_diesel",
             "two_wheeler": "two_wheeler_ice",
             "two_wheeler_ev": "two_wheeler_ev",
             "grid_power": "grid_power_net",
             "grid": "grid_power_net"
         }
         for alias, target in COMMON_ALIASES.items():
-            target_factor = self.lookup_by_type.get(target)
+            target_factor = self.lookup_by_type.get(target.lower())
             if target_factor:
-                self.lookup_by_type[alias] = target_factor
+                self.lookup_by_type[alias.lower()] = target_factor
                 cat = target_factor.get("category", "")
                 if cat:
                     self.lookup_by_type[f"{cat}::{alias}".lower()] = target_factor

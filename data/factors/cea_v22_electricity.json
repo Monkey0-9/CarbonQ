@@ -59,6 +59,20 @@
       "description": "Direct LPG fuel combustion emission per kg of fuel. Standard 14.2kg cylinder = 42.36 kg CO2e total (~1.412 to 1.66 kg CO2e/day equivalent depending on household use)",
       "valid_from": "2024-01-01",
       "valid_to": null
+    },
+    "solar_rooftop_pv": {
+      "id": "elec_solar_rooftop_mnre",
+      "category": "electricity",
+      "subcategory": "solar_rooftop_pv",
+      "scope": "Scope 2",
+      "co2e_factor": 0.041,
+      "primary_unit": "kWh",
+      "uncertainty_pct": 5.0,
+      "source_authority": "Ministry of New and Renewable Energy (MNRE) / CEA Lifecycle Solar PV",
+      "version": "2024.1",
+      "description": "Lifecycle emissions of behind-the-meter distributed crystalline silicon rooftop solar generation",
+      "valid_from": "2024-01-01",
+      "valid_to": null
     }
   }
 }
