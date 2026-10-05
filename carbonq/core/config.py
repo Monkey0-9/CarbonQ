@@ -32,6 +32,12 @@ class Settings(BaseSettings):
     JWT_SECRET: str = "CHANGE_ME_dev_only_insecure_secret"
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
+    # Dynamic grid factor feed (Roadmap #1). Disabled by default so
+    # offline/dev/test runs always resolve the certified CEA static factor.
+    GRID_FEED_ENABLED: bool = False
+    GRID_FEED_URL: str = ""
+    GRID_FEED_TIMEOUT_S: float = 1.5
+    GRID_CACHE_TTL_S: int = 900
 
     @property
     def allowed_origins(self) -> List[str]:

@@ -18,13 +18,13 @@ python demo_today.py
 - Bounded operational residual ($|\hat{R}_{\text{proj}}| \le 0.35 \times E_{\text{base}}$) verified.
 - GUM standard error propagated analytically.
 
-### Step 2: Run Complete Automated Test Suite (49 Tests Passing)
+### Step 2: Run Complete Automated Test Suite (90 Tests Passing)
 Executes unit tests, integration tests, contract checks, and Hypothesis property tests:
 ```powershell
 $env:PYTHONPATH=".;backend"; pytest tests/ -v
 ```
 **Acceptance Criteria:**
-- 49 passed, 0 failures.
+- 90 passed, 0 failures, 0 errors.
 - All Hypothesis property tests run over 100 randomized inputs per invariant.
 
 ### Step 3: Run Full Benchmark Suite (Experiments A, B, C, D)

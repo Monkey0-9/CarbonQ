@@ -7,7 +7,12 @@ Target Standard: ISO 14064-1 & Explainable AI Standards.
 
 from typing import List, Dict, Any, Tuple, Optional
 import numpy as np
-import lightgbm as lgb
+try:
+    import lightgbm as lgb
+    _LGBM_AVAILABLE = True
+except ImportError:
+    lgb = None  # type: ignore[assignment]
+    _LGBM_AVAILABLE = False
 from carbonq.schemas.contracts import ShapDriver
 
 FEATURE_HUMAN_NAMES = {
@@ -30,7 +35,7 @@ FEATURE_HUMAN_NAMES = {
 
 
 class TreeShapResidualExplainer:
-    def __init__(self, lgb_model: lgb.LGBMRegressor, feature_names: List[str]):
+    def __init__(self, lgb_model: Any, feature_names: List[str]):
         self.lgb_model = lgb_model
         self.feature_names = feature_names
         self.booster = lgb_model.booster_

@@ -7,7 +7,13 @@ and an invariant thermodynamic projection layer.
 import os
 import joblib
 import numpy as np
-import lightgbm as lgb
+try:
+    import lightgbm as lgb
+    _LGBM_AVAILABLE = True
+except ImportError:
+    lgb = None  # type: ignore[assignment]
+    _LGBM_AVAILABLE = False
+from sklearn.ensemble import HistGradientBoostingRegressor
 from typing import Dict, Any, Tuple, Optional
 from carbonq.core.invariants import project_residual, compute_hybrid_emission, DELTA_MAX_PHYSICAL_DIVERGENCE
 
@@ -25,23 +31,33 @@ class HybridResidualEngine:
     """
     def __init__(self, delta: float = DELTA_MAX_PHYSICAL_DIVERGENCE):
         self.delta = delta
-        self.model: Optional[lgb.LGBMRegressor] = None
+        self.model: Optional[Any] = None
         self.feature_names = RESIDUAL_FEATURE_COLS
 
     def fit(self, X: np.ndarray, residuals: np.ndarray) -> "HybridResidualEngine":
         """
         Trains LightGBM regressor directly on residuals R = E_true - E_base.
+        Falls back to sklearn HistGradientBoosting when LightGBM is unavailable.
         """
-        self.model = lgb.LGBMRegressor(
-            objective="regression_l1",  # Pinball MAE loss
-            learning_rate=0.03,
-            num_leaves=63,
-            n_estimators=300,
-            subsample=0.8,
-            colsample_bytree=0.8,
-            random_state=42,
-            verbosity=-1
-        )
+        if _LGBM_AVAILABLE:
+            self.model = lgb.LGBMRegressor(  # type: ignore[attr-defined]
+                objective="regression_l1",  # Pinball MAE loss
+                learning_rate=0.03,
+                num_leaves=63,
+                n_estimators=300,
+                subsample=0.8,
+                colsample_bytree=0.8,
+                random_state=42,
+                verbosity=-1
+            )
+        else:
+            self.model = HistGradientBoostingRegressor(
+                loss="absolute_error",
+                learning_rate=0.03,
+                max_leaf_nodes=63,
+                max_iter=300,
+                random_state=42,
+            )
         self.model.fit(X, residuals)
         return self
 

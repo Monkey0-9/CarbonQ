@@ -264,6 +264,11 @@ def run_calculation(
             data = contract.model_dump()
             data["computation_id"] = saved_id
             contract = ImmutableCarbonComputationContract(**data)
+        # Stamp the tamper-evident computation hash on the returned contract
+        # (same payload the repository audit log hashes: actual computation_id).
+        data = contract.model_dump()
+        data["computation_hash"] = sha256_of(data)
+        contract = ImmutableCarbonComputationContract(**data)
 
     return {
         "contract": contract,

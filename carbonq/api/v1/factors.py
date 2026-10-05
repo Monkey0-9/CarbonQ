@@ -6,6 +6,7 @@ GET /api/v1/factors
 from fastapi import APIRouter, status
 from typing import List, Dict, Any
 from carbonq.core.registry import registry
+from carbonq.core.dynamic_grid import get_default_provider
 
 router = APIRouter(prefix="/factors", tags=["Factor Registry"])
 
@@ -17,9 +18,17 @@ def list_emission_factors():
     uncertainty bounds, and registry version metadata.
     """
     factors = registry.list_all()
+    grid = get_default_provider().get_factor("IN-NAT")
     return {
         "registry_hash": registry.registry_hash,
         "total_factors": len(factors),
         "standards": ["CEA India v22.0", "ARAI BS-VI 2024", "IFCT 2017", "MoEFCC / IPCC Tier-2", "CMU EIO-LCA"],
-        "factors": factors
+        "factors": factors,
+        "live_marginal_grid_factor": {
+            "factor_kg_per_kwh": round(grid.factor, 4),
+            "provenance": grid.provenance,
+            "region": grid.region,
+            "as_of": grid.as_of,
+            "source": grid.source,
+        },
     }

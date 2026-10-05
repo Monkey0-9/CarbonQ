@@ -1,16 +1,17 @@
 import subprocess, sys, time, os, urllib.request, json, signal
 # Launch backend exactly like docker does, prove it serves, then stop.
-proc = subprocess.Popen([sys.executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "8101"],
-                        cwd="backend", stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+# Canonical app: carbonq.api.main:app on port 8000 (see carbonq/cli.py, Dockerfile.backend).
+proc = subprocess.Popen([sys.executable, "-m", "uvicorn", "carbonq.api.main:app", "--host", "127.0.0.1", "--port", "8000"],
+                        cwd=os.path.dirname(os.path.abspath(__file__)), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
 ok = False
 try:
     for i in range(25):
         time.sleep(1)
         try:
-            with urllib.request.urlopen("http://127.0.0.1:8101/health", timeout=3) as r:
+            with urllib.request.urlopen("http://127.0.0.1:8000/health", timeout=3) as r:
                 if r.status == 200:
                     ok = True
-                    print("LAUNCH OK: backend live on 8101/health", r.read().decode()[:120])
+                    print("LAUNCH OK: backend live on 8000/health", r.read().decode()[:120])
                     break
         except Exception as e:
             if i in (0, 5, 10, 20):
@@ -20,7 +21,7 @@ try:
         sys.exit(1)
     # hit the 5 client endpoints live over HTTP
     def post(path, payload):
-        req = urllib.request.Request(f"http://127.0.0.1:8101{path}", data=json.dumps(payload).encode(),
+        req = urllib.request.Request(f"http://127.0.0.1:8000{path}", data=json.dumps(payload).encode(),
                                      headers={"Content-Type": "application/json"}, method="POST")
         with urllib.request.urlopen(req, timeout=10) as r:
             return r.status, json.loads(r.read().decode())

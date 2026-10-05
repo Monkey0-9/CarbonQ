@@ -87,10 +87,43 @@ class ActivityItemInput(BaseModel):
     factor_id: Optional[str] = None
 
 
+class TripVectorInput(BaseModel):
+    """Edge-compressed trip vector from the CarbonQ edge SDK."""
+
+    mode: Literal["car", "metro", "two_wheeler"] = Field(..., description="Telematics travel mode")
+    km: float = Field(..., ge=0.0, description="Dead-reckoned trip distance in km")
+    avg_velocity_kmh: Optional[float] = Field(None, ge=0.0)
+    idle_minutes: Optional[float] = Field(None, ge=0.0)
+    ping_count: Optional[int] = Field(None, ge=2)
+    missingness_mask: Optional[Dict[str, bool]] = Field(
+        None, description="6-channel observed/missing flags in CWAE order"
+    )
+
+    @field_validator("missingness_mask")
+    @classmethod
+    def validate_mask_channels(cls, v):
+        if v is None:
+            return v
+        from carbonq.edge.masks import validate_mask
+
+        return validate_mask(v)
+
+
+TRIP_MODE_ACTIVITY = {
+    "car": ("transport", "car_petrol_compact"),
+    "metro": ("transport", "metro_rail"),
+    "two_wheeler": ("transport", "two_wheeler_ice"),
+}
+
+
 class BatchActivityRequest(BaseModel):
     user_id: str
     activity_date: str
-    activities: List[ActivityItemInput]
+    activities: List[ActivityItemInput] = Field(default_factory=list)
+    trip_vectors: List[TripVectorInput] = Field(
+        default_factory=list,
+        description="Edge-compressed trip vectors (Roadmap #4); converted server-side.",
+    )
 
 
 class OperationalContextInput(BaseModel):

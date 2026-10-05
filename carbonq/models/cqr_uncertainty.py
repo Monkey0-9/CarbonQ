@@ -22,7 +22,13 @@ import os
 import math
 import joblib
 import numpy as np
-import lightgbm as lgb
+try:
+    import lightgbm as lgb
+    _LGBM_AVAILABLE = True
+except ImportError:
+    lgb = None  # type: ignore[assignment]
+    _LGBM_AVAILABLE = False
+from sklearn.ensemble import HistGradientBoostingRegressor
 from typing import Dict, Any, Optional, Sequence, Tuple
 
 # Smallest calibration group we will estimate a separate correction for.
@@ -44,8 +50,8 @@ class ConformalQuantileCalibrator:
         self.alpha = alpha
         self.q_lower = alpha / 2.0  # e.g. 0.05
         self.q_upper = 1.0 - (alpha / 2.0)  # e.g. 0.95
-        self.lower_model: Optional[lgb.LGBMRegressor] = None
-        self.upper_model: Optional[lgb.LGBMRegressor] = None
+        self.lower_model: Optional[Any] = None
+        self.upper_model: Optional[Any] = None
         # Pooled (marginal) conformal correction, always populated.
         self.q_correction: float = 0.0
         # Per-group Mondrian corrections: {group_label: correction}.
@@ -56,33 +62,40 @@ class ConformalQuantileCalibrator:
     # Training
     # ------------------------------------------------------------------
 
+    def _new_quantile_model(self, alpha: float) -> Any:
+        """LightGBM quantile regressor, or sklearn fallback when unavailable."""
+        if _LGBM_AVAILABLE:
+            return lgb.LGBMRegressor(  # type: ignore[attr-defined]
+                objective="quantile",
+                alpha=alpha,
+                learning_rate=0.03,
+                num_leaves=31,
+                n_estimators=200,
+                random_state=42,
+                verbosity=-1
+            )
+        return HistGradientBoostingRegressor(
+            loss="quantile",
+            quantile=alpha,
+            learning_rate=0.03,
+            max_leaf_nodes=31,
+            max_iter=200,
+            random_state=42,
+        )
+
     def fit(self, X_train: np.ndarray, y_train_res: np.ndarray) -> "ConformalQuantileCalibrator":
         """
         Trains dual pinball quantile regressors for lower and upper quantiles.
         """
         # Lower model: q = 0.05
-        self.lower_model = lgb.LGBMRegressor(
-            objective="quantile",
-            alpha=self.q_lower,
-            learning_rate=0.03,
-            num_leaves=31,
-            n_estimators=200,
-            random_state=42,
-            verbosity=-1
-        )
-        self.lower_model.fit(X_train, y_train_res)
+        lower = self._new_quantile_model(self.q_lower)
+        lower.fit(X_train, y_train_res)
+        self.lower_model = lower
 
         # Upper model: q = 0.95
-        self.upper_model = lgb.LGBMRegressor(
-            objective="quantile",
-            alpha=self.q_upper,
-            learning_rate=0.03,
-            num_leaves=31,
-            n_estimators=200,
-            random_state=42,
-            verbosity=-1
-        )
-        self.upper_model.fit(X_train, y_train_res)
+        upper = self._new_quantile_model(self.q_upper)
+        upper.fit(X_train, y_train_res)
+        self.upper_model = upper
 
         return self
 
@@ -109,8 +122,11 @@ class ConformalQuantileCalibrator:
 
     def _nonconformity_scores(self, X: np.ndarray, y: np.ndarray) -> np.ndarray:
         """s_i = max(q_lo(X_i) - y_i, y_i - q_hi(X_i))"""
-        pred_lower = self.lower_model.predict(X)
-        pred_upper = self.upper_model.predict(X)
+        lower = self.lower_model
+        upper = self.upper_model
+        assert lower is not None and upper is not None, "Quantile models must be fitted first."
+        pred_lower = lower.predict(X)
+        pred_upper = upper.predict(X)
         return np.maximum(pred_lower - y, y - pred_upper)
 
     def calibrate(
@@ -138,13 +154,13 @@ class ConformalQuantileCalibrator:
 
         self.group_corrections = {}
         if groups is not None:
-            groups = np.asarray(groups)
-            if len(groups) != len(scores):
+            group_arr = np.asarray(groups)
+            if len(group_arr) != len(scores):
                 raise ValueError(
-                    f"groups length ({len(groups)}) must match calibration rows ({len(scores)})"
+                    f"groups length ({len(group_arr)}) must match calibration rows ({len(scores)})"
                 )
-            for g in np.unique(groups):
-                mask = groups == g
+            for g in np.unique(group_arr):
+                mask = group_arr == g
                 # Require enough calibration mass for a stable finite-sample
                 # quantile; otherwise inherit the pooled correction.
                 if int(mask.sum()) >= MIN_GROUP_SIZE:
@@ -173,21 +189,24 @@ class ConformalQuantileCalibrator:
             # Fallback heuristic if not yet calibrated
             self.q_correction = 0.15
 
-        pred_lower_res = self.lower_model.predict(X_test)
-        pred_upper_res = self.upper_model.predict(X_test)
+        lower = self.lower_model
+        upper = self.upper_model
+        assert lower is not None and upper is not None, "Quantile models must be fitted first."
+        pred_lower_res = lower.predict(X_test)
+        pred_upper_res = upper.predict(X_test)
 
         X_test = np.asarray(X_test)
         n_rows = X_test.shape[0]
 
         if self.group_corrections and groups is not None:
             q_vec = np.full(n_rows, self.q_correction, dtype=float)
-            groups = np.asarray(groups)
-            if len(groups) != n_rows:
+            group_arr = np.asarray(groups)
+            if len(group_arr) != n_rows:
                 raise ValueError(
-                    f"groups length ({len(groups)}) must match test rows ({n_rows})"
+                    f"groups length ({len(group_arr)}) must match test rows ({n_rows})"
                 )
             for g, q_g in self.group_corrections.items():
-                q_vec[groups == g] = q_g
+                q_vec[group_arr == g] = q_g
             correction = q_vec
         else:
             correction = float(self.q_correction)
@@ -266,4 +285,92 @@ class ConformalQuantileCalibrator:
         # corrections; they degrade gracefully to pooled calibration.
         cal.group_corrections = data.get("group_corrections", {}) or {}
         cal.calibrated = data.get("calibrated", True)
+        return cal
+
+
+# ----------------------------------------------------------------------
+# Adaptive online Mondrian calibration (Roadmap Issue #2)
+# ----------------------------------------------------------------------
+
+ACI_GAMMA_MIN = 0.005
+ACI_GAMMA_MAX = 0.02
+
+
+class AdaptiveMondrianCalibrator:
+    """
+    Gibbs & Candès Adaptive Conformal Inference (ACI) with Mondrian strata.
+
+    Maintains a per-stratum miscoverage level updated online:
+
+        alpha_{t+1}^{(k)} = alpha_t^{(k)} + gamma * (alpha - err_t^{(k)})
+
+    where err_t^{(k)} = 1{y_t not in C_t(x_t)}. The step size gamma is
+    clamped to [0.005, 0.02] to prevent interval oscillation during shocks.
+    Wraps a fitted :class:`ConformalQuantileCalibrator` for interval construction.
+    """
+
+    def __init__(self, base: ConformalQuantileCalibrator, gamma: float = 0.01):
+        if not base.calibrated:
+            raise ValueError("Base calibrator must be batch-calibrated before ACI wrapping.")
+        self.base = base
+        self.alpha = base.alpha
+        self.gamma = min(ACI_GAMMA_MAX, max(ACI_GAMMA_MIN, float(gamma)))
+        # Per-stratum running miscoverage levels; unseen strata start at alpha.
+        self.stratum_alphas: Dict[Any, float] = {k: self.alpha for k in self.base.group_corrections}
+        self._covered: Dict[Any, int] = {}
+        self._total: Dict[Any, int] = {}
+
+    def _alpha_for(self, group: Any) -> float:
+        return self.stratum_alphas.get(group, self.alpha)
+
+    def update(self, X: np.ndarray, y_true: np.ndarray, groups: Sequence[Any]) -> Dict[Any, float]:
+        """Ingest one batch of observations; returns per-stratum coverage so far."""
+        X = np.asarray(X)
+        y_true = np.asarray(y_true, dtype=float)
+        group_arr = np.asarray(list(groups))
+        if len(group_arr) != len(y_true):
+            raise ValueError("groups length must match observation count")
+        e_base_zeros = np.zeros(len(y_true))
+        for g in np.unique(group_arr):
+            mask = group_arr == g
+            lo, hi, _ = self.base.predict_interval(X[mask], e_base_zeros[mask], groups=[g] * int(mask.sum()))
+            # Interval is on residuals here; coverage check against residual truth.
+            covered = (y_true[mask] >= lo) & (y_true[mask] <= hi)
+            err = 1.0 - float(np.mean(covered))
+            new_alpha = self._alpha_for(g) + self.gamma * (self.alpha - err)
+            self.stratum_alphas[g] = min(0.5, max(0.01, new_alpha))
+            self._covered[g] = self._covered.get(g, 0) + int(np.sum(covered))
+            self._total[g] = self._total.get(g, 0) + int(mask.sum())
+        return self.coverage()
+
+    def coverage(self) -> Dict[Any, float]:
+        """Empirical per-stratum coverage rate observed online so far."""
+        return {
+            g: (self._covered[g] / self._total[g]) if self._total.get(g, 0) else 0.0
+            for g in self._total
+        }
+
+    def save(self, filepath: str) -> None:
+        """Serializes ACI state alongside the wrapped batch calibrator."""
+        os.makedirs(os.path.dirname(filepath) or ".", exist_ok=True)
+        base_path = filepath + ".base.pkl"
+        self.base.save(base_path)
+        joblib.dump({
+            "alpha": self.alpha,
+            "gamma": self.gamma,
+            "stratum_alphas": self.stratum_alphas,
+            "covered": self._covered,
+            "total": self._total,
+            "base_path": base_path,
+        }, filepath)
+
+    @classmethod
+    def load(cls, filepath: str) -> "AdaptiveMondrianCalibrator":
+        """Loads ACI state and its wrapped batch calibrator."""
+        data = joblib.load(filepath)
+        base = ConformalQuantileCalibrator.load(data["base_path"])
+        cal = cls(base, gamma=data.get("gamma", 0.01))
+        cal.stratum_alphas = data.get("stratum_alphas", {})
+        cal._covered = data.get("covered", {})
+        cal._total = data.get("total", {})
         return cal

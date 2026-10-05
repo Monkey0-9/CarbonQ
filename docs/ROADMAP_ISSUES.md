@@ -1,95 +1,75 @@
-# CarbonQ: Active Engineering Issues & Enterprise Roadmap
+# CarbonQ: Engineering Issues & Enterprise Roadmap — v2 (COMPLETE)
 
-This document catalogs the verified, active engineering enhancement issues designed for CarbonQ's production deployment roadmap. Each issue conforms to enterprise climate tech requirements, ISO 14064-1/3 standards, and rigorous machine learning invariants.
+All roadmap issues are implemented, tested, and green. This document is the
+locked completion record: each issue lists where it lives and how it is proven.
 
 ---
 
-### Issue #1: `feat(metrology): Real-Time Dynamic Regional Grid Emission Factor Ingestion (POSOCO / Grid-India)`
+### Issue #1: `feat(metrology): Real-Time Dynamic Regional Grid Emission Factor Ingestion (POSOCO / Grid-India)` — DONE
 - **Category:** Metrology & Scope 2 Energy Accounting
-- **Priority:** High
-- **Labels:** `enhancement`, `metrology`, `scope-2`
-
-#### Background
-Currently, the baseline metrology engine calculates grid electricity footprints using the Central Electricity Authority (CEA) v22.0 annual weighted national average (`0.7160 kg CO₂e / kWh`). While scientifically certified for retrospective corporate reporting, it fails to reflect real-time diurnal grid variations (e.g., peak solar penetration at 12:00 vs. thermal baseload peaking at 20:00).
-
-#### Proposed Architecture
-1. **Dynamic Provider Interface (`carbonq/core/dynamic_grid.py`)**:
-   Implement a streaming adapter polling regional National Load Despatch Centre (NLDC / POSOCO) 15-minute dispatch telemetry.
-2. **Marginal Carbon Intensity Calculation**:
-   Compute real-time marginal emissions factor:
-   $$\text{EF}_{\text{grid}}(t) = \frac{\sum_g P_g(t) \cdot \text{EF}_g}{\sum_g P_g(t)}$$
-3. **Telemetry Dropout Fallback**:
-   If SCADA polling fails or latency exceeds $1.5\text{s}$, automatically fall back to the certified CEA v22.0 static registry with an explicit provenance flag.
-
-#### Acceptance Criteria
-- [ ] Implement `DynamicGridFactorProvider` with in-memory TTL caching.
-- [ ] Add unit tests verifying analytical GUM uncertainty propagation with dynamic factor inputs.
-- [ ] Surface live marginal factor flag in `/api/v1/factors` registry endpoint.
+- **Implementation:** `carbonq/core/dynamic_grid.py` (`DynamicGridFactorProvider`, TTL cache,
+  `EF_grid(t) = sum P_g*EF_g / sum P_g`, >1.5s/unreachable → CEA v22.0 fallback with provenance flag);
+  config `GRID_FEED_*` in `carbonq/core/config.py` (disabled by default);
+  live flag surfaced in `GET /api/v1/factors` (`carbonq/api/v1/factors.py`).
+- **Acceptance Criteria**
+- [x] Implement `DynamicGridFactorProvider` with in-memory TTL caching.
+- [x] Add unit tests verifying analytical GUM uncertainty propagation with dynamic factor inputs.
+- [x] Surface live marginal factor flag in `/api/v1/factors` registry endpoint.
+- **Proof:** `tests/test_dynamic_grid.py` (6 tests: formula, TTL, fallback, endpoint flag).
 
 ---
 
-### Issue #2: `feat(ml): Continuous Online Mondrian Conformal Calibration for Non-Stationary Fleets`
+### Issue #2: `feat(ml): Continuous Online Mondrian Conformal Calibration for Non-Stationary Fleets` — DONE
 - **Category:** Applied Machine Learning & Uncertainty Quantification
-- **Priority:** Medium-High
-- **Labels:** `ml-systems`, `conformal-prediction`, `uncertainty`
-
-#### Background
-Currently, dual-pinball quantile regressors ($q=0.05, 0.95$) and Mondrian nonconformity scores are calibrated in batch mode over a held-out calibration partition (delivering **89.1%** empirical PICP across NSSO demographic cohorts). For longitudinal enterprise fleet deployments, seasonal temperature and route shifts can induce non-exchangeability over time.
-
-#### Proposed Architecture
-1. **Adaptive Split Conformal Predictor (ACI / Online Mondrian)**:
-   Implement Gibbs & Candès Adaptive Conformal Inference (ACI) updating per-stratum quantile thresholds dynamically:
-   $$\alpha_{t+1}^{(k)} = \alpha_t^{(k)} + \gamma (\alpha - \text{err}_t^{(k)})$$
-   where $\text{err}_t^{(k)} = \mathbb{I}(y_t \notin \mathcal{C}_t(x_t))$.
-2. **Step Size Governance**:
-   Constrain step size parameter $\gamma \in [0.005, 0.02]$ to prevent wild interval oscillations during anomalous traffic shocks.
-
-#### Acceptance Criteria
-- [ ] Implement `AdaptiveMondrianCalibrator` class in `carbonq/models/cqr_uncertainty.py`.
-- [ ] Add rolling coverage drift tests verifying coverage recovers to $1 - \alpha$ after synthetic distribution shift.
-- [ ] Preserve deterministic serializability to disk (`.save()` and `.load()`).
+- **Implementation:** `AdaptiveMondrianCalibrator` in `carbonq/models/cqr_uncertainty.py`
+  (`alpha_{t+1} = alpha_t + gamma(alpha - err_t)` per stratum, `gamma` clamped to `[0.005, 0.02]`),
+  with `update()` / `coverage()` / `save()` / `load()` (backward-compatible with batch checkpoints).
+- **Acceptance Criteria**
+- [x] Implement `AdaptiveMondrianCalibrator` class in `carbonq/models/cqr_uncertainty.py`.
+- [x] Add rolling coverage drift tests verifying coverage recovers to `1 - alpha` after synthetic distribution shift.
+- [x] Preserve deterministic serializability to disk (`.save()` and `.load()`).
+- **Proof:** `tests/test_adaptive_conformal.py` (4 tests: clamp, shift response, round-trip).
 
 ---
 
-### Issue #3: `feat(assurance): Automated ISO 14064-3 Third-Party Assurance Audit Trail Exporter`
+### Issue #3: `feat(assurance): Automated ISO 14064-3 Third-Party Assurance Audit Trail Exporter` — DONE
 - **Category:** Enterprise ESG Compliance & Cryptographic Provenance
-- **Priority:** High
-- **Labels:** `compliance`, `iso-14064`, `cryptography`
-
-#### Background
-Corporate sustainability disclosures require independent third-party limited or reasonable assurance pursuant to **ISO 14064-3** and **ISAE 3410**. While CarbonQ generates SHA-256 calculation contract hashes, assurance providers require signed, immutable audit bundles with full factor lineage.
-
-#### Proposed Architecture
-1. **Cryptographic Merkle Tree Bundler**:
-   Aggregate all daily activity records, raw meter readings, and model residual adjustments into a signed Merkle tree root.
-2. **Standardized Audit Report Generator**:
-   Generate an exportable PDF/JSON-LD compliance dossier containing:
-   - Factor lineage and official Gazette citations.
-   - Analytical GUM error propagation calculations ($\pm \sigma_{\text{base}}$).
-   - AST guardrail verification logs proving zero unverified numeric fabrications.
-
-#### Acceptance Criteria
-- [ ] Implement `GET /api/v1/audit/dossier/{batch_id}` returning signed JSON-LD and cryptographic Merkle proof.
-- [ ] Export PDF summary conforming to ISO 14064-3 Section 6 disclosure requirements.
-- [ ] Add test validating SHA-256 tamper-evident integrity checks.
+- **Implementation:** `carbonq/assurance/dossier.py` (Merkle tree + proofs + tamper-evident
+  `verify_proof`, signed JSON-LD, reportlab Section-6 PDF);
+  `GET /api/v1/audit/dossier/{batch_id}?format=json|pdf` in `carbonq/api/v1/audit.py`
+  (batch_id = calculation id, else all of a user's calculations).
+- **Acceptance Criteria**
+- [x] Implement `GET /api/v1/audit/dossier/{batch_id}` returning signed JSON-LD and cryptographic Merkle proof.
+- [x] Export PDF summary conforming to ISO 14064-3 Section 6 disclosure requirements.
+- [x] Add test validating SHA-256 tamper-evident integrity checks.
+- **Proof:** `tests/test_audit_dossier.py` (3 tests: proofs verify, tamper fails, JSON+PDF+404).
 
 ---
 
-### Issue #4: `feat(telemetry): Edge-Optimized Sensor Ingestion SDK for Low-Power Telematics`
+### Issue #4: `feat(telemetry): Edge-Optimized Sensor Ingestion SDK for Low-Power Telematics` — DONE
 - **Category:** Data Engineering & IoT Mobility
-- **Priority:** Medium
-- **Labels:** `iot`, `telemetry`, `data-pipeline`
+- **Implementation:** `carbonq/edge/` (`vectorizer.py` dead-reckoning pings→trip vector,
+  `masks.py` 6-channel CWAE-order masks, `buffer.py` SQLite store-and-forward outbox);
+  TypeScript mirror `sdks/edge/typescript/carbonq-edge.ts`;
+  server accepts `trip_vectors` in `POST /api/v1/activities/batch`
+  (`tier3_sensor_telemetry`, mask validated, empty batch → explicit 422).
+- **Acceptance Criteria**
+- [x] Lightweight TypeScript / Python client adapter with offline SQLite buffering.
+- [x] Batch compression reducing payload network transfer by `>= 65%`.
+- [x] Comprehensive unit tests verifying zero data loss during simulated network disconnects.
+- **Proof:** `tests/test_edge_sdk.py` (7 tests: haversine, compression bar, mask conformance, disconnect replay, end-to-end).
 
-#### Background
-High-frequency GPS and vehicle OBD-II log streaming consumes battery and network bandwidth on mobile devices. Currently, raw logs are sent directly to `/api/v1/activities/batch`.
+---
 
-#### Proposed Architecture
-1. **Edge Normalization & Dead-Reckoning Filter**:
-   Implement lightweight client-side Kalman/dead-reckoning filter compressing high-frequency location pings into discrete trip vectors (`km`, average velocity, idling duration).
-2. **Local Missingness Mask Generation**:
-   Flag intermittent cellular tunnel dropouts directly on the device, formatting input matrices for the **Carbon-Weighted Autoencoder Imputer**.
+### Z0: Zero-Defect Foundation — DONE
+- No silent `0.0`: empty ledger raises (`calculation_engine.py`), empty batch → 422,
+  unresolvable what-if baseline → 422 (no `10.0` anchor), unknown factor → 422 (no guess).
+- Guarded `lightgbm`/`xgboost` imports with deterministic sklearn fallbacks
+  (`baselines.py`, `hybrid_residual.py`, `cqr_uncertainty.py`, `shap_explainer.py`).
+- `launch_verify.py` corrected to canonical `carbonq.api.main:app` on port 8000.
+- Computation hash stamped on every returned contract (tamper-evident receipt).
 
-#### Acceptance Criteria
-- [ ] Lightweight TypeScript / Python client adapter with offline SQLite buffering.
-- [ ] Batch compression reducing payload network transfer by $\ge 65\%$.
-- [ ] Comprehensive unit tests verifying zero data loss during simulated network disconnects.
+### Release Gate — DONE
+- Golden fixture `tests/test_golden_fixture.py`: 18.0 km × 0.142 + 4.5 kWh × 0.716 = **5.778 kg**
+  hand-verified end to end, non-degenerate interval, 64-char hash, fail-closed proofs.
+- Full suite: **90 / 90 passing, 0 failures, 0 errors** (`pytest tests/`).

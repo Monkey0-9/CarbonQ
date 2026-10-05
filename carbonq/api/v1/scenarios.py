@@ -33,9 +33,13 @@ def evaluate_what_if_scenario(payload: WhatIfRequest, db: Session = Depends(get_
     if current_emissions <= 0.0 and payload.baseline_co2e is not None:
         current_emissions = float(payload.baseline_co2e)
 
-    # If still 0, calculate baseline of modifications as anchor
+    # Fail closed: never invent a synthetic baseline anchor. An unresolvable
+    # baseline is an explicit 422, not a fabricated comparison number.
     if current_emissions <= 0.0:
-        current_emissions = 10.0  # default comparison baseline anchor
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Cannot resolve baseline: provide a valid calculation_id or baseline_co2e > 0.",
+        )
 
     citations = []
     delta_sum = 0.0

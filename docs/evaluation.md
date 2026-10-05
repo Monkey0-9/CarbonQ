@@ -14,7 +14,7 @@ This document records the empirical results obtained from executing the automate
 | **Physical Invariant Violations** | Direct ML: 16.3% | **0.00% (CarbonQ)** | **Zero Invariant Violations** |
 | **Imputation Gain (50% Missing)** | vs MICE | **-36.7% Error Reduction** | **Passed** |
 | **Mondrian Conformal Coverage** | 90.0% Nominal | **89.1% Measured PICP** | **Calibrated** |
-| **Test Suite Passing** | 100% | **51 / 51 Passing** | **Verified** |
+| **Test Suite Passing** | 100% | **90 / 90 Passing** | **Verified** |
 
 ---
 

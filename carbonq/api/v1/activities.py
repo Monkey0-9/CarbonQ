@@ -13,7 +13,7 @@ from carbonq.db.repository import CarbonRepository
 from carbonq.core.registry import registry
 from carbonq.core.normalization import normalize_quantity
 from carbonq.core.security import require_identity, resolve_user_id
-from carbonq.schemas.contracts import BatchActivityRequest
+from carbonq.schemas.contracts import BatchActivityRequest, TRIP_MODE_ACTIVITY
 
 router = APIRouter(prefix="/activities", tags=["Activities"])
 
@@ -43,12 +43,47 @@ def batch_log_activities(
         )
 
     normalized_records = []
+    vectors_accepted = []
+    for vec in payload.trip_vectors or []:
+        category, activity_type = TRIP_MODE_ACTIVITY[vec.mode]
+        factor = registry.find_factor(category, activity_type)
+        target_unit = factor["primary_unit"]
+        try:
+            norm_qty, canon_unit, mult = normalize_quantity(vec.km, "km", target_unit)
+        except ValueError as e:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e))
+        normalized_records.append({
+            "category": category,
+            "activity_type": activity_type,
+            "raw_quantity": vec.km,
+            "raw_unit": "km",
+            "normalized_quantity": norm_qty,
+            "normalized_unit": canon_unit,
+            "factor_id": factor["id"],
+            "quality_grade": "tier3_sensor_telemetry"
+        })
+        vectors_accepted.append({
+            "mode": vec.mode,
+            "km": vec.km,
+            "normalized_quantity": norm_qty,
+            "normalized_unit": canon_unit,
+            "factor_id": factor["id"],
+            "missingness_mask": vec.missingness_mask,
+        })
+    if not normalized_records and not payload.activities:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Empty batch rejected: provide activities or trip_vectors.",
+        )
     for item in payload.activities:
-        # Lookup factor
-        if item.factor_id:
-            factor = registry.get_factor(item.factor_id)
-        else:
-            factor = registry.find_factor(item.category, item.activity_type)
+        # Lookup factor — unknown factors are an explicit 422, never a guess.
+        try:
+            if item.factor_id:
+                factor = registry.get_factor(item.factor_id)
+            else:
+                factor = registry.find_factor(item.category, item.activity_type)
+        except KeyError as e:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e))
 
         target_unit = factor["primary_unit"]
         try:
@@ -74,6 +109,7 @@ def batch_log_activities(
         "message": f"Successfully ingested and normalized {len(saved)} activities",
         "user_id": user.id,
         "activity_date": payload.activity_date,
+        "trip_vectors_accepted": vectors_accepted,
         "items": [
             {
                 "id": s.id,

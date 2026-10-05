@@ -3,11 +3,13 @@ FastAPI Route: Audit & Cryptographic Provenance Ledger
 GET /api/v1/audit/provenance/{id}
 """
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.responses import JSONResponse, Response
 from sqlalchemy.orm import Session
 from carbonq.db.session import get_db
 from carbonq.db.repository import CarbonRepository
 from carbonq.db.models import AuditLog
+from carbonq.assurance.dossier import build_dossier, render_dossier_pdf
 
 router = APIRouter(prefix="/audit", tags=["Audit & Provenance"])
 
@@ -53,3 +55,24 @@ def get_audit_provenance(calculation_id: str, db: Session = Depends(get_db)):
         "category_breakdown": {k: v.model_dump() for k, v in contract.category_breakdown.items()},
         "top_drivers": [d.model_dump() for d in contract.shap_drivers]
     }
+
+
+@router.get("/dossier/{batch_id}", status_code=status.HTTP_200_OK)
+def get_audit_dossier(
+    batch_id: str,
+    format: str = Query("json", pattern="^(json|pdf)$"),
+    db: Session = Depends(get_db),
+):
+    """
+    ISO 14064-3 assurance dossier: signed JSON-LD with Merkle proofs
+    (format=json), or Section-6 style PDF summary (format=pdf).
+    batch_id resolves to a calculation id, else to all of a user's calculations.
+    """
+    try:
+        dossier = build_dossier(db, batch_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    if format == "pdf":
+        pdf = render_dossier_pdf(dossier)
+        return Response(content=pdf, media_type="application/pdf")
+    return JSONResponse(content=dossier)
