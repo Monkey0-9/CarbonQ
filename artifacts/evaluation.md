@@ -1,6 +1,6 @@
 # CarbonQ Reproduction Report
 
-Generated: 2026-10-04T14:38:18.521610+00:00 (full_retrain=False)
+Generated: 2026-10-05T18:07:10.162492+00:00 (full_retrain=False)
 
 ## Conformal (Mondrian CQR, target 90%)
 

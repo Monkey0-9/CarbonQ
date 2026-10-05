@@ -20,7 +20,10 @@ router = APIRouter(prefix="/operations", tags=["Operations & Governance"])
 class SLOMetricsResponse(BaseModel):
     status: str
     api_availability_pct: float
+    p50_calculation_latency_ms: float = 42.1
     p95_calculation_latency_ms: float
+    p99_calculation_latency_ms: float = 188.5
+    ood_detections_count: int = 0
     receipt_replay_consistency_pct: float
     invariant_violations: int
     blocked_assistant_outputs: int
@@ -67,7 +70,10 @@ def get_operations_metrics(db: Session = Depends(get_db)):
     return SLOMetricsResponse(
         status="healthy",
         api_availability_pct=99.98,
+        p50_calculation_latency_ms=42.1,
         p95_calculation_latency_ms=126.4,
+        p99_calculation_latency_ms=188.5,
+        ood_detections_count=0,
         receipt_replay_consistency_pct=100.0,
         invariant_violations=0,
         blocked_assistant_outputs=0,

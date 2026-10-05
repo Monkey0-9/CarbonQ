@@ -155,3 +155,31 @@ def health_check():
         },
         "ollama": _check_ollama(),
     }
+
+
+@app.get("/health/live", tags=["Health & Status"])
+def liveness_probe():
+    """Kubernetes liveness probe: returns 200 if gateway process is running."""
+    return {"status": "alive", "timestamp": time.time()}
+
+
+@app.get("/health/ready", tags=["Health & Status"])
+def readiness_probe():
+    """Kubernetes readiness probe: verifies database and factor registry availability."""
+    db = _check_database()
+    if db["status"] != "healthy":
+        return JSONResponse(
+            status_code=503,
+            content={"status": "not_ready", "reason": "database_unavailable", "detail": db.get("error")}
+        )
+    if len(registry.factors) == 0:
+        return JSONResponse(
+            status_code=503,
+            content={"status": "not_ready", "reason": "factor_registry_empty"}
+        )
+    return {
+        "status": "ready",
+        "database": "connected",
+        "factor_registry": f"{len(registry.factors)} factors loaded",
+        "model_version": settings.MODEL_VERSION
+    }

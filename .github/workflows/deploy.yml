@@ -47,7 +47,7 @@ jobs:
           done
           curl -fsS -X POST http://127.0.0.1:8000/api/v1/emissions/calculate \
             -H 'Content-Type: application/json' \
-            -d '{"user_id":"demo","calculation_date":"2026-10-05","context":{}}'
+            -d '{"user_id":"demo","calculation_date":"2026-10-05","context":{},"activities":[{"category":"transport","activity_type":"car_petrol_compact","quantity":15.0,"unit":"km"}]}'
       - name: Tear down
         if: always()
         run: docker compose down -v

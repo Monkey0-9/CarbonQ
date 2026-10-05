@@ -55,6 +55,15 @@ def test_calculation_receipt_unauthorized_user_is_403():
                     headers={"Authorization": f"Bearer {owner['access_token']}"})
     assert ok.status_code == 200
 
+    # Cross-tenant replay isolation check
+    replay_intruder = client.post(f"/api/v1/calculations/{cid}/replay",
+                                  headers={"Authorization": f"Bearer {intruder['access_token']}"})
+    assert replay_intruder.status_code == 403
+    replay_owner = client.post(f"/api/v1/calculations/{cid}/replay",
+                               headers={"Authorization": f"Bearer {owner['access_token']}"})
+    assert replay_owner.status_code == 200
+    assert replay_owner.json()["reproduced"] is True
+
 
 def test_missing_calculation_is_404():
     r = client.get("/api/v1/calculations/does-not-exist")
