@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build immutable image
-        run: docker build -f Dockerfile.backend -t carbonq:${{ github.sha }} .
+        run: docker build -f Dockerfile.backend -t carbonq:${{ github.sha }} -t carbonq:latest .
       - name: Smoke test
         run: |
           cp .env.example .env

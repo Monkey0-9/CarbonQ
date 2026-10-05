@@ -20,6 +20,7 @@ services:
       start_period: 15s
 
   backend:
+    image: carbonq:latest
     build:
       context: .
       dockerfile: Dockerfile.backend
