@@ -13,10 +13,11 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U carbonq_admin -d carbonq_db"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-carbonq} -d ${POSTGRES_DB:-carbonq}"]
       interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 20
+      start_period: 15s
 
   backend:
     build:

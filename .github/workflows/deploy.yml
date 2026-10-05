@@ -16,5 +16,42 @@ jobs:
         run: |
           cp .env.example .env
           docker compose up -d postgres
-          sleep 10
+          # Readiness wait (no fixed sleep): poll pg_isready with compose defaults.
+          for i in $(seq 1 30); do
+            if docker compose exec -T postgres pg_isready -U carbonq -d carbonq; then
+              echo "postgres ready after ${i} attempt(s)"
+              break
+            fi
+            if [ "$i" = "30" ]; then
+              echo "postgres never became ready"
+              docker compose logs postgres
+              exit 1
+            fi
+            sleep 5
+          done
           docker compose run --rm backend alembic upgrade head
+      - name: Backend boot + health + golden calculation smoke
+        run: |
+          docker compose up -d backend
+          for i in $(seq 1 24); do
+            if curl -fsS http://127.0.0.1:8000/health; then
+              echo "backend healthy after ${i} attempt(s)"
+              break
+            fi
+            if [ "$i" = "24" ]; then
+              echo "backend never became healthy"
+              docker compose logs backend
+              exit 1
+            fi
+            sleep 5
+          done
+          curl -fsS -X POST http://127.0.0.1:8000/api/v1/emissions/calculate \
+            -H 'Content-Type: application/json' \
+            -d '{"user_id":"demo","calculation_date":"2026-10-05","context":{}}'
+      - name: Tear down
+        if: always()
+        run: docker compose down -v
+      - name: Summary (smoke-only staging)
+        run: |
+          echo "Staging is smoke-only by design: no live host is wired."
+          echo "The immutable image carbonq:${{ github.sha }} is the release artifact."

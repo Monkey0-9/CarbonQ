@@ -9,9 +9,10 @@ src = open("carbonq/api/main.py").read()
 if 'allow_origins=["*"]' in src:
     failures.append("wildcard CORS present")
 
-# 2. No MOCK_OLLAMA reads in backend source
+# 2. No MOCK_OLLAMA reads in backend source (exclude this guard script itself)
 import subprocess
-r = subprocess.run(["git", "grep", "-n", "MOCK_OLLAMA", "--", "carbonq", "backend", "scripts"],
+r = subprocess.run(["git", "grep", "-n", "MOCK_OLLAMA", "--", "carbonq", "backend", "scripts",
+                    ":!scripts/verify_production.py"],
                    capture_output=True, text=True)
 if r.stdout.strip():
     failures.append(f"MOCK_OLLAMA references remain:\n{r.stdout.strip()}")

@@ -42,8 +42,8 @@ DATABASE_URL=postgresql+psycopg://carbonq_admin:carbonq_secure_password@postgres
 OLLAMA_BASE_URL=http://ollama:11434
 OLLAMA_MODEL=qwen2.5:7b
 
-# Offline / Mock Mode (set to "true" to skip Ollama network calls in CI/CD)
-MOCK_OLLAMA=false
+# Offline Mode (set to "true" to skip Ollama network calls in CI/CD)
+OLLAMA_ENABLED=false
 
 # Port & Host Binding
 PORT=8000
