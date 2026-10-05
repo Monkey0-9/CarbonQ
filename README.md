@@ -1,15 +1,17 @@
-# CarbonLab v1.3 (CarbonQ Core): Explainable Hybrid Machine Learning for Scope 3 Carbon Accounting
+# CarbonQ v1.3: Explainable Hybrid Machine Learning for Personal Carbon Accounting
 
 [![Reference: GHG Protocol](https://img.shields.io/badge/Reference-GHG_Protocol_Scope_3-10b981.svg)](docs/methodology.md)
 [![Framework: ISO 14064-1 & Adapted PCAF](https://img.shields.io/badge/Framework-ISO_14064--1_|_Adapted_PCAF-38bdf8.svg)](docs/limitations.md)
-[![CI Tests: 67 Passing](https://img.shields.io/badge/CI_Tests-67_Passing-brightgreen.svg)](tests/)
+[![CI Tests: 90 Passing](https://img.shields.io/badge/CI_Tests-90_Passing-brightgreen.svg)](tests/)
 [![Architecture: Bounded Hybrid Physics-ML](https://img.shields.io/badge/Architecture-Bounded_Hybrid_ML-6366f1.svg)](carbonq/)
-[![Uncertainty: Mondrian CQR](https://img.shields.io/badge/Uncertainty-Mondrian_Group--Conditional_CQR-8b5cf6.svg)](carbonq/models/cqr_uncertainty.py)
+[![Uncertainty: Mondrian CQR + ACI](https://img.shields.io/badge/Uncertainty-Mondrian_CQR_+_Online_ACI-8b5cf6.svg)](carbonq/models/cqr_uncertainty.py)
 [![Attribution: TreeSHAP](https://img.shields.io/badge/Explainability-C++_TreeSHAP_Waterfall-06b6d4.svg)](carbonq/models/shap_explainer.py)
 [![Safety: Contract-Grounded Verifier](https://img.shields.io/badge/Safety-Contract--Grounded_Verifier-f59e0b.svg)](carbonq/assistant/)
+[![Assurance: ISO 14064-3 Dossier](https://img.shields.io/badge/Assurance-Merkle_Dossier_Exporter-0ea5e9.svg)](carbonq/assurance/)
 
-> **Quantitative Climate Tech & Applied ML Systems Reference Implementation**  
-> An audit-ready, full-stack enterprise prototype engineered with reference to GHG Protocol Scope 3 and ISO 14064-1 principles. Enforces physical plausibility, accounting invariants, non-parametric conformal uncertainty quantification (Mondrian CQR), and zero-hallucination natural language audit verification for enterprise and personal carbon accounting.
+> **Quantitative Climate Tech & Applied ML Systems Reference Implementation**
+> An audit-ready, full-stack enterprise prototype engineered with reference to GHG Protocol Scope 3 and ISO 14064-1 principles. Enforces physical plausibility, accounting invariants, non-parametric conformal uncertainty quantification (Mondrian CQR with online Adaptive Conformal Inference), and zero-hallucination natural language audit verification for enterprise and personal carbon accounting.
+> The CarbonLab dashboard (`frontend/`) is the evidence-first web interface to the CarbonQ engine.
 
 ---
 
@@ -29,7 +31,10 @@ Where:
 - **$\hat{R}_{\text{proj}}$ (Physics-Bounded Contextual Residual):** A LightGBM regressor trained strictly on physical residual $R = E_{\text{true}} - E_{\text{base}}$, constrained by the thermodynamic plausibility invariant:
   $$|\hat{R}_{\text{proj}}| \le 0.35 \cdot E_{\text{base}}$$
   Ensuring machine learning adjustments can never invert or overpower established physical baselines.
-- **Conformal Uncertainty Quantification (Mondrian CQR):** Dual-pinball quantile regressors ($q=0.05, 0.95$) calibrated on independent holdouts via **Mondrian (group-conditional)** split conformal calibration, providing finite-sample coverage guarantees per demographic cohort without parametric Gaussian assumptions (delivering **89.1%** empirical PICP across held-out demographic personas).
+- **Conformal Uncertainty Quantification (Mondrian CQR + online ACI):** Dual-pinball quantile regressors ($q=0.05, 0.95$) calibrated on independent holdouts via **Mondrian (group-conditional)** split conformal calibration, providing finite-sample coverage guarantees per demographic cohort without parametric Gaussian assumptions (delivering **89.1%** empirical PICP across held-out demographic personas), extended by an online Adaptive Conformal Inference calibrator for non-stationary fleets (`AdaptiveMondrianCalibrator`, $\gamma \in [0.005, 0.02]$).
+- **ISO 14064-3 Assurance Dossier Exporter:** Signed Merkle-tree bundles over activities, readings, and residuals with per-leaf proofs and a Section-6 PDF summary (`GET /api/v1/audit/dossier/{batch_id}?format=json|pdf`).
+- **Edge-Optimized Ingestion SDK:** Client-side dead-reckoning trip vectors plus CWAE-order missingness masks and an offline SQLite outbox (`carbonq/edge/`, `sdks/edge/typescript/`); the server accepts `trip_vectors` in `POST /api/v1/activities/batch` as `tier3_sensor_telemetry`.
+- **Dynamic Grid Factors:** TTL-cached marginal intensity provider (`carbonq/core/dynamic_grid.py`) with fail-closed fallback to the certified CEA v22.0 static factor, surfaced in `GET /api/v1/factors`.
 - **Carbon-Weighted Autoencoder Imputer:** Reconstruction loss weighted by category emission factors ($\mathcal{L}_{\text{carbon}}$), prioritizing high-impact missing transportation logs over low-impact dietary omissions.
 - **Native C++ TreeSHAP Explainability:** Exact additive decomposition of contextual adjustments ($\sum \phi_m = \hat{R}_{\text{proj}}$) into physical units ($\text{kg CO}_2\text{e}$).
 - **Contract-Grounded Audit Verifier:** Synthesis layer strictly barred from performing unverified mental arithmetic; numeric claims are contract-validated against calculation JSON ($\pm 0.05$ numerical tolerance) with automated circuit-breaker fallback.
@@ -83,13 +88,13 @@ flowchart TD
 
 | Component | Framework / Library | Description & Version |
 |---|---|---|
-| **Frontend UI** | **Next.js 14 (App Router)** | Modern dashboard built with React 18, TypeScript, TailwindCSS, Recharts 2.12, Lucide-React. Serves 9 interactive routes. |
+| **Frontend UI** | **Next.js 14 (App Router)** | Modern dashboard built with React 18, TypeScript, TailwindCSS, Recharts 2.12, Lucide-React. Serves 10 interactive views. |
 | **Backend API** | **FastAPI & Uvicorn** | High-performance async REST gateway with OpenAPI schema, CORS middleware, and Pydantic v2 data validation. |
 | **ML Models** | **PyTorch 2.x & LightGBM** | PyTorch carbon-weighted autoencoders, LightGBM residual regressors, and dual-pinball CQR estimators. |
 | **Explainability** | **TreeSHAP (shap)** | Exact additive C++ feature attribution breaking down residual contributions by parameter. |
 | **Uncertainty** | **Mondrian CQR** | Non-parametric split conformal calibration with finite-sample coverage per demographic stratum. |
 | **Safety & Audit** | **AST Grounding & Circuit Breaker** | Strict regex/AST guardrail validating LLM output numbers against physical JSON contracts. |
-| **Testing** | **Pytest & TypeScript** | 67 backend pytest tests + 4 empirical research benchmarks + TypeScript type safety. |
+| **Testing** | **Pytest & TypeScript** | 90 backend pytest tests + 4 empirical research benchmarks + TypeScript type safety. |
 
 ---
 
@@ -125,17 +130,18 @@ pip install -r requirements.txt
 
 #### **Step 2b: Configure Environment (never commit `.env`)**
 ```bash
-cp .env.example .env            # local defaults (Ollama offline mock OFF by default in dev template)
+cp .env.example .env            # local defaults
 # cp .env.development.example .env   # alternative: sqlite + OLLAMA_ENABLED=false
 ```
+Set `OLLAMA_ENABLED=false` to run fully offline (no Ollama network calls).
 Production uses `.env.production.example` as the template: real Postgres
 password (`CHANGE_ME` fails closed), `ALLOWED_ORIGINS=https://…`,
 `OLLAMA_ENABLED=true`. Only `NEXT_PUBLIC_*` is exposed to the browser.
 
 #### **Step 3: Start FastAPI Backend Server**
 ```bash
-# Launch FastAPI backend from repo root
-python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 --reload
+# Launch canonical FastAPI backend from repo root
+python -m uvicorn carbonq.api.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 - **Backend API Base:** `http://127.0.0.1:8000`
 - **Interactive OpenAPI Docs:** `http://127.0.0.1:8000/docs`
@@ -163,8 +169,8 @@ python launch_verify.py
 ```
 *Output Proof:*
 ```
-LAUNCH OK: backend live on 8101/health
-calc 200 {'total_emissions_kg': 9.325, 'base_emissions_kg': 8.129, ...}
+LAUNCH OK: backend live on 8000/health
+calc 200 {'baseline_co2e': 8.129, 'final_hybrid_co2e': 9.325, ...}
 whatif 200 2.37 kg saved
 chat 200 PASSED
 LAUNCH PROOF COMPLETE: all live-HTTP endpoints 200
@@ -185,7 +191,7 @@ docker compose up --build
 
 ## 5. How to Run Tests & Empirical Research Benchmarks
 
-### **1. Run Full Unit & Integration Test Suite (67 Passing Tests)**
+### **1. Run Full Unit & Integration Test Suite (90 Passing Tests)**
 ```powershell
 $env:PYTHONPATH=".;backend"; pytest tests/ -v
 ```
@@ -258,7 +264,7 @@ When a user submits activities via the web dashboard or REST API:
 
 ## 7. Interactive Frontend Page Routes
 
-The CarbonLab v1.3 dashboard features 9 specialized view modules:
+The CarbonQ dashboard (CarbonLab UI) features 10 specialized views:
 
 | Route Path | Module Name | Primary Purpose & Features |
 |---|---|---|
@@ -271,6 +277,7 @@ The CarbonLab v1.3 dashboard features 9 specialized view modules:
 | `/assistant` | **AI Assistant Audit** | Interactive chat assistant backed by AST/Regex zero-math verifier to explain receipt calculations without hallucinations. |
 | `/factors` | **Factor Registry** | Interactive catalog of 21 certified emission factors (CEA, ARAI, NIN IFCT, CMU) with provenance citations and SHA-256 hashes. |
 | `/research` | **Research Benchmarks** | Live view of empirical research experiments A–D comparing Direct ML vs. Bounded Hybrid architectures. |
+| `/settings` | **Settings & Governance** | System settings, data-quality controls, and governance configuration. |
 
 ---
 
@@ -278,15 +285,16 @@ The CarbonLab v1.3 dashboard features 9 specialized view modules:
 
 | HTTP Method | Route Endpoint | Payload Summary | Description & Enforced Invariant |
 |---|---|---|---|
-| `POST` | `/api/v1/activities/batch` | `{"user_id": "...", "activities": [...]}` | Ingests dimensional activity records with automatic normalization. |
-| `POST` | `/api/v1/emissions/calculate` | `{"user_id": "...", "stratum": "stratum_1"}` | Executes end-to-end hybrid estimation, GUM error propagation, CQR 90% interval, and TreeSHAP waterfall decomposition. |
+| `POST` | `/api/v1/activities/batch` | `{"user_id": "...", "activities": [...], "trip_vectors": [...]}` | Ingests dimensional activity records with automatic normalization; accepts edge-compressed trip vectors as `tier3_sensor_telemetry`. Empty/unknown input is an explicit 422, never a guessed zero. |
+| `POST` | `/api/v1/emissions/calculate` | `{"user_id": "...", "calculation_date": "YYYY-MM-DD", "context": {"stratum": 1}}` | Executes end-to-end hybrid estimation, GUM error propagation, CQR 90% interval, and TreeSHAP waterfall decomposition. |
 | `GET` | `/api/v1/calculations/{id}` | Path param `id` | Fetches immutable calculation contract with pinned factor lineages and cryptographic receipt hash. |
 | `POST` | `/api/v1/calculations/{id}/replay` | Path param `id` | Deterministic replay engine verifying mathematical reproducibility down to $\Delta = 0.000000\text{ kg}$. |
 | `GET` | `/api/v1/operations/metrics` | None | Enterprise SLO telemetry tracking availability (99.98%), P95 latency (126.4ms), replay consistency, and zero invariant violations. |
 | `POST` | `/api/v1/scenarios/what-if` | `{"calculation_id": "...", "modifications": [...]}` | Counterfactual simulation of lifestyle substitutions ($\Delta E = \sum A_{\text{new}}\text{EF}_{\text{new}} - A_{\text{old}}\text{EF}_{\text{old}}$). |
 | `POST` | `/api/v1/assistant/chat` | `{"calculation_id": "...", "user_message": "..."}` | Guardrailed conversational LLM auditor grounded in the immutable contract JSON. |
 | `GET` | `/api/v1/audit/provenance/{id}` | Path param `id` | Cryptographic Merkle provenance trail linking calculation to verified regulatory filings. |
-| `GET` | `/api/v1/factors` | None | Certified 21-factor registry catalog with versions, citations, and uncertainty ratings. |
+| `GET` | `/api/v1/audit/dossier/{batch_id}?format=json\|pdf` | Path param `batch_id` (calculation id, else user id) | Signed ISO 14064-3 assurance dossier: JSON-LD with Merkle proofs, or Section-6 PDF summary. |
+| `GET` | `/api/v1/factors` | None | Certified 21-factor registry catalog with versions, citations, uncertainty ratings, and the live marginal grid factor flag. |
 
 ---
 
