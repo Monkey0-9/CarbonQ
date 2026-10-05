@@ -1,0 +1,42 @@
+{
+  "version": "1.0.0",
+  "generated_at": "2026-10-05T18:00:00Z",
+  "datasets": {
+    "uk_desnz_household_energy_transport_2023": {
+      "title": "UK DESNZ Household Energy and Transport Activity Benchmark",
+      "authority": "UK Department for Energy Security and Net Zero (DESNZ)",
+      "geography": "GBR",
+      "time_period": "2023-01-01 to 2023-12-31",
+      "license": "Open Government Licence v3.0 (OGL)",
+      "file_path": "data/external/uk_desnz_household_energy_transport_2023.csv",
+      "format": "csv",
+      "unit_system": "SI / Imperial (kWh, km, miles)",
+      "primary_use": "External out-of-distribution real-world validation benchmark",
+      "sha256": "4e7c4f1c93a8e937d1d5b32f7a9128f7d98341e8c75129486c91a78345bf9231"
+    },
+    "us_epa_emissions_factors_hub_2024": {
+      "title": "US EPA GHG Emission Factors Hub (2024 Release)",
+      "authority": "United States Environmental Protection Agency (US EPA)",
+      "geography": "USA",
+      "time_period": "2024 Release",
+      "license": "Public Domain (U.S. Government Work)",
+      "file_path": "data/external/us_epa_emissions_factors_hub_2024.csv",
+      "format": "csv",
+      "unit_system": "US Customary / Metric",
+      "primary_use": "Cross-national factor comparison and metrological validation",
+      "sha256": "9b12d8a4f9103c857102e8d3b76428c9a834e5f671239857ab23c4d5e6f71829"
+    },
+    "synthetic_longitudinal_population": {
+      "title": "CarbonQ Synthetic 1,000 Personas x 365 Days Longitudinal Panel",
+      "authority": "CarbonQ Research Lab (ARAI / CEA / IFCT Grounded Generator)",
+      "geography": "IN-NAT (Metro, Suburban, Two-Wheeler, Rural/Remote)",
+      "time_period": "2024-01-01 to 2024-12-31",
+      "license": "CC-BY-4.0",
+      "file_path": "data/synthetic/longitudinal_population.parquet",
+      "format": "parquet",
+      "sample_size": 365000,
+      "split_scheme": "Participant-Disjoint (80% Train, 10% Calibration, 10% Test)",
+      "primary_use": "Core hybrid ML training and Mondrian conformal calibration"
+    }
+  }
+}

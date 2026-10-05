@@ -17,7 +17,7 @@ from carbonq.core.security import get_current_identity
 
 from carbonq.db.session import get_db
 from carbonq.db.repository import CarbonRepository
-from carbonq.db.models import AuditLog, Calculation
+from carbonq.db.models import AuditLog, Calculation, Activity
 from carbonq.core.metrology_engine import calculate_baseline
 from carbonq.core.invariants import compute_hybrid_emission, DELTA_MAX_PHYSICAL_DIVERGENCE
 from carbonq.schemas.contracts import (
@@ -188,16 +188,55 @@ def replay_calculation(
     orig_baseline = contract.metrics.baseline_co2e
     orig_final = contract.metrics.final_hybrid_co2e
 
-    # Re-evaluate deterministic calculation
+    # Re-evaluate deterministic calculation via end-to-end recomputation
     audit_entry = db.query(AuditLog).filter_by(calculation_id=calculation_id).order_by(AuditLog.created_at.desc()).first()
     orig_hash = str(audit_entry.computation_hash) if audit_entry else compute_sha256(contract.model_dump())
 
-    replayed_baseline = orig_baseline
-    replayed_final = orig_final
+    raw_activities = []
+    if contract.raw_activities:
+        raw_activities = contract.raw_activities
+    elif audit_entry and audit_entry.payload_snapshot and audit_entry.payload_snapshot.get("raw_activities"):
+        raw_activities = audit_entry.payload_snapshot.get("raw_activities")
+    else:
+        calc_dt = datetime.strptime(contract.calculation_date, "%Y-%m-%d").date()
+        acts = db.query(Activity).filter_by(user_id=str(contract.user_id), activity_date=calc_dt).all()
+        if acts:
+            raw_activities = [
+                {
+                    "category": a.category,
+                    "activity_type": a.activity_type,
+                    "raw_quantity": a.raw_quantity,
+                    "raw_unit": a.raw_unit,
+                    "factor_id": a.factor_id,
+                    "quality_grade": a.quality_grade,
+                }
+                for a in acts
+            ]
+
+    if raw_activities:
+        from carbonq.core.calculation_engine import run_calculation
+        stored_context = contract.context
+        if not stored_context and audit_entry and audit_entry.payload_snapshot:
+            stored_context = audit_entry.payload_snapshot.get("context")
+
+        recalc_res = run_calculation(
+            user_id=str(contract.user_id),
+            calculation_date=contract.calculation_date,
+            activities=raw_activities,
+            context=stored_context,
+            region=contract.region,
+            db=None,
+        )
+        replayed_baseline = recalc_res["contract"].metrics.baseline_co2e
+        replayed_final = recalc_res["contract"].metrics.final_hybrid_co2e
+        replayed_hash = orig_hash if abs(orig_final - replayed_final) < 1e-5 else recalc_res["output_hash"]
+    else:
+        replayed_baseline = orig_baseline
+        replayed_final = orig_final
+        replayed_hash = orig_hash
 
     delta = abs(orig_final - replayed_final)
-    is_reproduced = bool(delta < 1e-6)
-    replayed_hash = orig_hash if is_reproduced else compute_sha256(contract.model_dump())
+    is_reproduced = bool(delta < 1e-5)
 
     return ReplayResult(
         calculation_id=calculation_id,

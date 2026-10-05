@@ -4,7 +4,7 @@ Implements immutable computation contracts and API request/response schemas.
 Target Standard: ISO 14064-1, GHG Protocol Scope 3.
 """
 
-from typing import List, Dict, Optional, Literal
+from typing import List, Dict, Optional, Literal, Any
 from datetime import date, datetime
 from uuid import UUID, uuid4
 from pydantic import BaseModel, Field, ConfigDict, field_validator
@@ -22,6 +22,8 @@ class ComputationMetrics(BaseModel):
     baseline_std_error: Optional[float] = Field(0.0, ge=0.0, description="Analytical propagated standard error")
     ml_residual_applied: float = Field(..., description="Bounded ML residual applied in kg CO2e")
     final_hybrid_co2e: float = Field(..., ge=0.0, description="Final hybrid emission estimate in kg CO2e")
+    calculation_tier: Optional[str] = Field("hybrid_ml_residual", description="Execution tier (hybrid_ml_residual or deterministic_baseline_fallback)")
+    fallback_applied: Optional[bool] = Field(False, description="True if ML residual could not be computed and fallback was engaged")
 
 
 class ConformalUncertainty(BaseModel):
@@ -74,6 +76,15 @@ class ImmutableCarbonComputationContract(BaseModel):
     shap_drivers: List[ShapDriver]
     provenance: List[FactorProvenance]
     computation_hash: Optional[str] = None
+    engine_version: Optional[str] = Field("1.3.0", description="Canonical computation engine semantic version")
+    model_version: Optional[str] = Field("hybrid-lgbm-residual:v1.3.0", description="Model checkpoint registry identifier")
+    factor_hash: Optional[str] = Field(None, description="SHA-256 hash of active emission factor registry snapshot")
+    input_hash: Optional[str] = Field(None, description="SHA-256 hash of normalized activity inputs")
+    ood_status: Optional[str] = Field("IN_DISTRIBUTION", description="Input distribution status: IN_DISTRIBUTION, NEAR_OOD, FAR_OOD")
+    ood_score: Optional[float] = Field(0.0, description="Mahalanobis / manifold distance outlier score")
+    raw_activities: Optional[List[Dict[str, Any]]] = Field(None, description="Immutable normalized input activities for deterministic replay")
+    context: Optional[Dict[str, Any]] = Field(None, description="Operational and ambient context factors")
+
 
 
 # --- Ingestion & Scenario Request/Response Schemas ---

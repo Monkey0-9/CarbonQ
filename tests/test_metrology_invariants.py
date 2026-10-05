@@ -115,3 +115,17 @@ def test_baseline_calculation_and_error_propagation():
     assert "transport" in res["category_breakdown"]
     assert "electricity" in res["category_breakdown"]
     assert len(res["provenance"]) == 2
+
+
+def test_factor_registry_validation():
+    """Verify registry metrology validation detects zero errors and computes hashes."""
+    val = registry.validate_registry()
+    assert val["status"] == "valid"
+    assert val["total_factors"] >= 20
+    assert len(val["errors"]) == 0
+    assert len(val["warnings"]) == 0
+    # Every factor must possess an individual SHA-256 hash
+    for f in registry.list_all():
+        assert "hash" in f
+        assert len(f["hash"]) == 64
+

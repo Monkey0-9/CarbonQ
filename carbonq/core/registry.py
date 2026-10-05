@@ -88,6 +88,10 @@ class MetrologicalFactorRegistry:
                 if cat:
                     self.lookup_by_type[f"{cat}::{alias}".lower()] = target_factor
 
+        for fid, factor in self.factors.items():
+            f_bytes = json.dumps(factor, sort_keys=True, default=str).encode("utf-8")
+            factor["hash"] = hashlib.sha256(f_bytes).hexdigest()
+
         self.registry_hash = hasher.hexdigest()
 
     def get_factor(self, factor_id: str) -> Dict[str, Any]:
@@ -111,6 +115,33 @@ class MetrologicalFactorRegistry:
         """Returns list of all active registered factors."""
         return list(self.factors.values())
 
+    def validate_registry(self) -> Dict[str, Any]:
+        """
+        Validates all registered emission factors against metrological standards.
+        Detects duplicates, invalid ranges, missing provenance, and incompatible units.
+        """
+        report: Dict[str, Any] = {
+            "total_factors": len(self.factors),
+            "status": "valid",
+            "errors": [],
+            "warnings": [],
+            "categories": sorted(list({f.get("category", "") for f in self.factors.values()})),
+        }
+        for fid, f in self.factors.items():
+            val = f.get("co2e_factor")
+            if val is None or not (isinstance(val, (int, float)) and val >= 0):
+                report["errors"].append(f"Factor '{fid}': invalid non-positive co2e_factor ({val})")
+            if not f.get("source_authority"):
+                report["errors"].append(f"Factor '{fid}': missing source_authority")
+            if not f.get("primary_unit"):
+                report["errors"].append(f"Factor '{fid}': missing primary_unit")
+            unc = f.get("uncertainty_pct")
+            if unc is None or unc < 0:
+                report["warnings"].append(f"Factor '{fid}': missing or negative uncertainty_pct")
+        if report["errors"]:
+            report["status"] = "invalid"
+        return report
+
     def get_provenance_citation(self, factor_id: str) -> str:
         """Returns formal audit citation string for an emission factor."""
         f = self.get_factor(factor_id)
@@ -123,3 +154,4 @@ class MetrologicalFactorRegistry:
 
 # Global default accessor
 registry = MetrologicalFactorRegistry()
+

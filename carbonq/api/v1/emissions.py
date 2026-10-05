@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from datetime import datetime
 
 from carbonq.api.rate_limit import limiter
-from carbonq.core.calculation_engine import DEMO_FALLBACK_ACTIVITIES, run_calculation
+from carbonq.core.calculation_engine import run_calculation
 from carbonq.core.security import require_identity, resolve_user_id
 from carbonq.core import calculation_engine as _engine
 
@@ -76,8 +76,11 @@ def calculate_daily_emissions(
             }
             for a in db_acts
         ]
-        if not act_list and payload.user_id == "demo":
-            act_list = [dict(a) for a in DEMO_FALLBACK_ACTIVITIES]
+        if not act_list:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=f"No activity records found for user '{payload.user_id}' on {payload.calculation_date}. At least one activity is required."
+            )
 
     ctx = payload.context.model_dump() if payload.context else None
     try:

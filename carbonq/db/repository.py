@@ -16,6 +16,7 @@ from carbonq.db.models import (
     ConformalInterval,
     ShapAttribution,
     AuditLog,
+    CalculationInput,
 )
 from carbonq.schemas.contracts import (
     ImmutableCarbonComputationContract,
@@ -169,6 +170,22 @@ class CarbonRepository:
                 direction=driver.direction,
             )
             self.db.add(shap_rec)
+
+        # Persist normalized calculation inputs for bit-exact replay audit
+        if contract.raw_activities:
+            self.db.query(CalculationInput).filter_by(calculation_id=calc.id).delete()
+            for act in contract.raw_activities:
+                c_in = CalculationInput(
+                    calculation_id=calc.id,
+                    category=str(act.get("category", "transport")),
+                    activity_type=str(act.get("activity_type", "")),
+                    raw_quantity=float(act.get("raw_quantity", 0.0)),
+                    raw_unit=str(act.get("raw_unit", "")),
+                    normalized_quantity=float(act.get("normalized_quantity", act.get("raw_quantity", 0.0))),
+                    normalized_unit=str(act.get("normalized_unit", act.get("raw_unit", ""))),
+                    factor_id=str(act.get("factor_id", "")),
+                )
+                self.db.add(c_in)
 
         # Compute cryptographic audit hash with normalized computation_id
         payload_dict = contract.model_dump()

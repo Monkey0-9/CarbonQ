@@ -102,6 +102,7 @@ def serve_dashboard():
         return FileResponse(index_path)
     return {
         "system": "CarbonQ Hybrid Machine Learning Framework",
+        "title": "CarbonQ Executive Overview & Scientific Research API",
         "version": "1.0.0",
         "status": "operational",
         "docs": "/docs"

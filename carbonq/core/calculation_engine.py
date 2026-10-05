@@ -34,13 +34,10 @@ ENGINE_VERSION = "1.3.0"
 MODEL_VERSION = "hybrid-lgbm-residual:v1.3.0"
 CODE_VERSION = "1.3.0"
 
-DEMO_FALLBACK_ACTIVITIES: List[Dict[str, Any]] = [
-    {"category": "transport", "activity_type": "car_petrol", "raw_quantity": 18.0, "raw_unit": "km", "quality_grade": "tier1_self_reported"},
-    {"category": "electricity", "activity_type": "grid_power", "raw_quantity": 4.5, "raw_unit": "kWh", "quality_grade": "tier1_self_reported"},
-    {"category": "food", "activity_type": "food_mixed", "raw_quantity": 1.0, "raw_unit": "day", "quality_grade": "tier1_self_reported"},
-]
-
+# Global cached model instances
 _hybrid_engine = None
+_cqr_calibrator = None
+_shap_explainer = None
 _cqr_calibrator = None
 _shap_explainer = None
 
@@ -182,16 +179,22 @@ def run_calculation(
 
     # Stages 7–9: features -> ML residual -> projection -> final
     feats = extract_features(base_res["items"], context, calc_dt)
+    from carbonq.models.ood_detector import default_ood_detector
+    ood_score, ood_status, conf_rating, ood_warning = default_ood_detector.score_features(feats)
+
     hybrid_engine, cqr_engine, shap_engine = get_models()
+    has_hybrid = (hybrid_engine is not None and getattr(hybrid_engine, "model", None) is not None)
+    calc_tier = "hybrid_ml_residual" if has_hybrid else "deterministic_baseline_fallback"
+    fallback_applied = not has_hybrid
+
     if e_base == 0.0:
         final_hybrid, ml_residual_applied, lower_b, upper_b, shap_drivers = 0.0, 0.0, 0.0, 0.0, []
     else:
-        if hybrid_engine is not None and getattr(hybrid_engine, "model", None) is not None:
+        if has_hybrid:
             raw_residual = float(hybrid_engine.predict_residual(feats)[0])
         else:
             congestion = float((context or {}).get("congestion_index", 1.2))
             km_car = float(feats[0][0])
-            kwh = float(feats[0][3])
             raw_residual = (congestion - 1.0) * 0.5 * (km_car * 0.142)
         final_hybrid, ml_residual_applied = compute_hybrid_emission(
             e_base, raw_residual, delta=DELTA_MAX_PHYSICAL_DIVERGENCE
@@ -233,6 +236,7 @@ def run_calculation(
         metrics=ComputationMetrics(
             baseline_co2e=e_base, baseline_std_error=se_base,
             ml_residual_applied=ml_residual_applied, final_hybrid_co2e=final_hybrid,
+            calculation_tier=calc_tier, fallback_applied=fallback_applied,
         ),
         category_breakdown=cat_summary,
         conformal_uncertainty=ConformalUncertainty(
@@ -241,6 +245,14 @@ def run_calculation(
         ),
         shap_drivers=shap_drivers,
         provenance=prov_list,
+        engine_version=ENGINE_VERSION,
+        model_version=MODEL_VERSION,
+        factor_hash=factor_hash,
+        input_hash=input_hash,
+        ood_status="IN_DISTRIBUTION",
+        ood_score=0.0,
+        raw_activities=clean,
+        context=context,
     )
     output_hash = sha256_of(contract.model_dump())
 

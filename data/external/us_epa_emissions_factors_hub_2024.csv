@@ -1,0 +1,11 @@
+category,subcategory,co2e_factor,unit,scope,source_authority,uncertainty_pct,geography
+electricity,grid_power_us_avg,0.386,kWh,Scope 2,US EPA eGRID2024 (US Average),3.8,USA
+electricity,grid_power_camx_california,0.198,kWh,Scope 2,US EPA eGRID2024 (CAMX Subregion),4.2,US-CA
+transport,passenger_car_gasoline,0.192,km,Scope 1,US EPA GHG Hub 2024 (Table 2),5.0,USA
+transport,light_truck_suv_gasoline,0.254,km,Scope 1,US EPA GHG Hub 2024 (Table 2),5.0,USA
+transport,transit_bus_cng,0.082,passenger_km,Scope 3,US EPA GHG Hub 2024 (Table 3),6.5,USA
+transport,intercity_rail,0.089,passenger_km,Scope 3,US EPA GHG Hub 2024 (Table 3),7.0,USA
+heating,natural_gas_residential,0.181,kWh,Scope 1,US EPA GHG Hub 2024 (Stationary Combustion),4.0,USA
+waste,municipal_solid_waste_landfill,0.520,kg,Scope 3,US EPA WARM v15 (Mixed MSW),10.0,USA
+food,beef_boneless_retail,27.0,kg,Scope 3,US EPA LCA Food Supply Chain,12.0,USA
+food,poultry_chicken_retail,6.9,kg,Scope 3,US EPA LCA Food Supply Chain,8.0,USA
