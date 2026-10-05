@@ -116,6 +116,50 @@ def cmd_train(args):
     run_training_pipeline(num_personas=personas, num_days=days)
 
 
+def cmd_evaluate(args):
+    """
+    Displays the empirical research benchmarks and metrological audit tables.
+    """
+    results_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "results")
+    summary_path = os.path.join(results_dir, "benchmark_summary.json")
+    if not os.path.exists(summary_path):
+        print("No persisted benchmark results found. Executing master benchmark runner...")
+        run_benchmarks()
+        return
+
+    print("=" * 70)
+    print("CarbonQ Scientific Evaluation & Metrological Benchmark Audit")
+    print("=" * 70)
+    with open(summary_path, "r", encoding="utf-8") as f:
+        meta = json.load(f)
+    print(f"Evaluation Timestamp: {meta.get('timestamp')}")
+    print(f"Dataset Size:         {meta.get('dataset_instances'):,} instances ({meta.get('personas')} personas)")
+    print(f"Runtime Duration:     {meta.get('duration_seconds')}s")
+    print("=" * 70)
+
+    import pandas as pd
+    for fname, title in [
+        ("models.csv", "Architecture Comparison (Exp A)"),
+        ("uncertainty.csv", "Mondrian Conformal Coverage (Exp D)"),
+        ("ablation.csv", "Component Ablation Progression (A0-A5)"),
+        ("missing_data.csv", "Missingness Reconstruction (Exp B)"),
+        ("splits.csv", "Generalization Splits (Exp C)")
+    ]:
+        p = os.path.join(results_dir, fname)
+        if os.path.exists(p):
+            df = pd.read_csv(p)
+            print(f"\n--- {title} ---")
+            print(df.to_markdown(index=False))
+
+    ext_p = os.path.join(results_dir, "external_validation.json")
+    if os.path.exists(ext_p):
+        with open(ext_p, "r", encoding="utf-8") as f:
+            ext_data = json.load(f)
+        print(f"\n--- External Real-World Validation ({ext_data.get('dataset')}) ---")
+        print(f"MAE: {ext_data.get('external_mae_kg')} kg CO2e | MAPE: {ext_data.get('external_mape_pct')}% | Status: {ext_data.get('status')}")
+    print("\n" + "=" * 70)
+
+
 def cmd_serve(args):
     port = getattr(args, "port", 8000)
     host = getattr(args, "host", "0.0.0.0")
@@ -138,6 +182,10 @@ def main():
     # benchmarks
     p_bench = subparsers.add_parser("benchmarks", help="Run Experiments A - D")
     p_bench.set_defaults(func=cmd_benchmarks)
+
+    # evaluate
+    p_eval = subparsers.add_parser("evaluate", help="Display empirical research evaluation audit")
+    p_eval.set_defaults(func=cmd_evaluate)
 
     # train
     p_train = subparsers.add_parser("train", help="Train models and generate checkpoints")

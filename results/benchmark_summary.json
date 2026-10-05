@@ -1,0 +1,26 @@
+{
+  "timestamp": "2026-10-05T17:48:31Z",
+  "dataset_instances": 45000,
+  "personas": 250,
+  "duration_seconds": 12.89,
+  "experiments_completed": [
+    "exp_a",
+    "exp_b",
+    "exp_c",
+    "exp_d",
+    "ablation_a0_a5",
+    "external_validation"
+  ],
+  "artifacts_generated": [
+    "results/models.csv",
+    "results/models.json",
+    "results/missing_data.csv",
+    "results/splits.csv",
+    "results/uncertainty.csv",
+    "results/uncertainty.json",
+    "results/ablation.csv",
+    "results/ablation.json",
+    "results/ablation_metrics.json",
+    "results/external_validation.json"
+  ]
+}

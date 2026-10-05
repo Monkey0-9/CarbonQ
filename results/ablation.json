@@ -1,0 +1,62 @@
+[
+  {
+    "Ablation Tier":"A0: Baseline Only",
+    "Pipeline Configuration":"E_base pure metrology",
+    "MAE (kg CO2e)":1.119,
+    "RMSE":1.574,
+    "Physical Violations (%)":0.0,
+    "Coverage (90% target)":"N\/A (No bounds)",
+    "OOD Awareness":"No",
+    "Explainability":"Factor Lookup Only"
+  },
+  {
+    "Ablation Tier":"A1: Baseline + ML (Unconstrained)",
+    "Pipeline Configuration":"E_base + raw_residual",
+    "MAE (kg CO2e)":0.304,
+    "RMSE":0.564,
+    "Physical Violations (%)":0.0,
+    "Coverage (90% target)":"N\/A (Point only)",
+    "OOD Awareness":"No",
+    "Explainability":"Raw Residual"
+  },
+  {
+    "Ablation Tier":"A2: Baseline + ML + Physics Clamp",
+    "Pipeline Configuration":"E_base + clamp(r, +\/-35%)",
+    "MAE (kg CO2e)":0.304,
+    "RMSE":0.564,
+    "Physical Violations (%)":0.0,
+    "Coverage (90% target)":"N\/A (Point only)",
+    "OOD Awareness":"Guaranteed bounded",
+    "Explainability":"Bounded Residual"
+  },
+  {
+    "Ablation Tier":"A3: + Mondrian CQR Bounds",
+    "Pipeline Configuration":"A2 + Conformal Quantile Regressor",
+    "MAE (kg CO2e)":0.304,
+    "RMSE":0.564,
+    "Physical Violations (%)":0.0,
+    "Coverage (90% target)":"85.4%",
+    "OOD Awareness":"Interval dilation",
+    "Explainability":"Quantile Bounds"
+  },
+  {
+    "Ablation Tier":"A4: + TreeSHAP Attribution",
+    "Pipeline Configuration":"A3 + Additive Shapley attributions",
+    "MAE (kg CO2e)":0.304,
+    "RMSE":0.564,
+    "Physical Violations (%)":0.0,
+    "Coverage (90% target)":"85.4%",
+    "OOD Awareness":"Feature attribution",
+    "Explainability":"Additive TreeSHAP Waterfall"
+  },
+  {
+    "Ablation Tier":"A5: Full CarbonQ (Production)",
+    "Pipeline Configuration":"A4 + Mahalanobis OOD Gating",
+    "MAE (kg CO2e)":0.304,
+    "RMSE":0.564,
+    "Physical Violations (%)":0.0,
+    "Coverage (90% target)":"85.4%",
+    "OOD Awareness":"Active Mahalanobis Guard",
+    "Explainability":"Full Audit Dossier + SHAP"
+  }
+]

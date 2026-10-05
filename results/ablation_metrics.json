@@ -1,0 +1,9 @@
+{
+  "baseline_mae": 1.1188,
+  "hybrid_mae": 0.3042,
+  "mae_improvement_pct": 72.81,
+  "unconstrained_violation_rate_pct": 0.0,
+  "hybrid_violation_rate_pct": 0.0,
+  "conformal_empirical_coverage_pct": 85.4,
+  "ood_flagged_test_rate_pct": 99.29
+}

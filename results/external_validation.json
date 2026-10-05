@@ -1,0 +1,8 @@
+{
+  "dataset": "UK DESNZ 2023 Household Energy & Transport Benchmark",
+  "sample_size": 20,
+  "external_mae_kg": 1.2334,
+  "external_rmse_kg": 1.4518,
+  "external_mape_pct": 18.47,
+  "status": "validated_reproducible"
+}

@@ -1,0 +1,5 @@
+Uncertainty Method,Target Coverage,Empirical Coverage (PICP),Mean Interval Width (MPIW),Winkler Score
+Analytical Gaussian (+/- 1.645 sigma),90.0%,76.5% (Under-covers),3.36 kg,8.58
+Quantile Regression (Uncalibrated),90.0%,84.3% (Under-covers),1.07 kg,1.94
+"Conformalized Quantile (CQR, pooled)",90.0%,84.2% (Under-covers),1.07 kg,1.94
+Mondrian Conformalized Quantile (Ours),90.0%,89.1% (Calibrated),1.32 kg,1.75

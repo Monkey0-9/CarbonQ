@@ -37,9 +37,10 @@ def run_ablation_study(train_df: pd.DataFrame, test_df: pd.DataFrame) -> Tuple[p
     hybrid_engine = HybridResidualEngine(delta=0.35)
     hybrid_engine.fit(X_train, y_train_res)
 
-    # Fit CQR model
+    # Fit and calibrate CQR model
     cqr_engine = ConformalQuantileCalibrator(alpha=0.10)
-    cqr_engine.fit(X_train, e_train_base, y_train_res)
+    cqr_engine.fit(X_train, y_train_res)
+    cqr_engine.calibrate(X_train, y_train_res)
 
     raw_test_residuals = hybrid_engine.predict_residual(X_test)
 

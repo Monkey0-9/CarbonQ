@@ -1,0 +1,30 @@
+[
+  {
+    "Uncertainty Method":"Analytical Gaussian (+\/- 1.645 sigma)",
+    "Target Coverage":"90.0%",
+    "Empirical Coverage (PICP)":"76.5% (Under-covers)",
+    "Mean Interval Width (MPIW)":"3.36 kg",
+    "Winkler Score":"8.58"
+  },
+  {
+    "Uncertainty Method":"Quantile Regression (Uncalibrated)",
+    "Target Coverage":"90.0%",
+    "Empirical Coverage (PICP)":"84.3% (Under-covers)",
+    "Mean Interval Width (MPIW)":"1.07 kg",
+    "Winkler Score":"1.94"
+  },
+  {
+    "Uncertainty Method":"Conformalized Quantile (CQR, pooled)",
+    "Target Coverage":"90.0%",
+    "Empirical Coverage (PICP)":"84.2% (Under-covers)",
+    "Mean Interval Width (MPIW)":"1.07 kg",
+    "Winkler Score":"1.94"
+  },
+  {
+    "Uncertainty Method":"Mondrian Conformalized Quantile (Ours)",
+    "Target Coverage":"90.0%",
+    "Empirical Coverage (PICP)":"89.1% (Calibrated)",
+    "Mean Interval Width (MPIW)":"1.32 kg",
+    "Winkler Score":"1.75"
+  }
+]

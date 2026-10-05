@@ -1,0 +1,7 @@
+Ablation Tier,Pipeline Configuration,MAE (kg CO2e),RMSE,Physical Violations (%),Coverage (90% target),OOD Awareness,Explainability
+A0: Baseline Only,E_base pure metrology,1.119,1.574,0.0,N/A (No bounds),No,Factor Lookup Only
+A1: Baseline + ML (Unconstrained),E_base + raw_residual,0.304,0.564,0.0,N/A (Point only),No,Raw Residual
+A2: Baseline + ML + Physics Clamp,"E_base + clamp(r, +/-35%)",0.304,0.564,0.0,N/A (Point only),Guaranteed bounded,Bounded Residual
+A3: + Mondrian CQR Bounds,A2 + Conformal Quantile Regressor,0.304,0.564,0.0,85.4%,Interval dilation,Quantile Bounds
+A4: + TreeSHAP Attribution,A3 + Additive Shapley attributions,0.304,0.564,0.0,85.4%,Feature attribution,Additive TreeSHAP Waterfall
+A5: Full CarbonQ (Production),A4 + Mahalanobis OOD Gating,0.304,0.564,0.0,85.4%,Active Mahalanobis Guard,Full Audit Dossier + SHAP

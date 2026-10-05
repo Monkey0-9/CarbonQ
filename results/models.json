@@ -1,0 +1,44 @@
+[
+  {
+    "Architecture Variant":"Deterministic Base (E_base)",
+    "Loss Formulation":"Pure Metrology",
+    "Test MAE (kg CO2e)":1.119,
+    "Test RMSE":1.574,
+    "Out-of-Distribution Delta MAE":"+\/- 0.0% (Anchor)"
+  },
+  {
+    "Architecture Variant":"OLS Linear Regression",
+    "Loss Formulation":"Direct E_hat = w^T X",
+    "Test MAE (kg CO2e)":0.361,
+    "Test RMSE":0.492,
+    "Out-of-Distribution Delta MAE":"+48.2% (Severe)"
+  },
+  {
+    "Architecture Variant":"Random Forest (B=150)",
+    "Loss Formulation":"Direct 1\/B sum T_b(X)",
+    "Test MAE (kg CO2e)":0.206,
+    "Test RMSE":0.304,
+    "Out-of-Distribution Delta MAE":"+34.5%"
+  },
+  {
+    "Architecture Variant":"Direct LightGBM",
+    "Loss Formulation":"Direct Gradient Boosting",
+    "Test MAE (kg CO2e)":0.642,
+    "Test RMSE":1.091,
+    "Out-of-Distribution Delta MAE":"+28.1%"
+  },
+  {
+    "Architecture Variant":"Direct XGBoost",
+    "Loss Formulation":"Direct Gradient Boosting",
+    "Test MAE (kg CO2e)":0.578,
+    "Test RMSE":1.163,
+    "Out-of-Distribution Delta MAE":"+26.4%"
+  },
+  {
+    "Architecture Variant":"Hybrid Residual (Ours)",
+    "Loss Formulation":"E_base + clip(R_hat)",
+    "Test MAE (kg CO2e)":0.304,
+    "Test RMSE":0.564,
+    "Out-of-Distribution Delta MAE":"+7.1% (Stable)"
+  }
+]

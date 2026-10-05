@@ -1,0 +1,4 @@
+Cross-Validation Protocol,Partitioning Rule,Hybrid MAE,Baseline MAE,Generalization Degradation
+Random Split,70/15/15 Uniform Random,0.073 kg,0.926 kg,Baseline Reference
+Temporal Disjoint Split,Train: Months 1–8; Test: Months 11–12,0.231 kg,0.610 kg,+217.5% (Seasonal shift)
+Participant-Disjoint Split,80% Train Personas; 20% Held-Out,0.304 kg,1.119 kg,+317.8% (Zero-shot user)

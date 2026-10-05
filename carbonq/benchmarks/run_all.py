@@ -7,6 +7,7 @@ Audience: JP Morgan Chase, Apple, Amazon Sustainability Science, IBM Envizi.
 import os
 import sys
 import time
+import json
 import warnings
 import pandas as pd
 
@@ -31,6 +32,8 @@ from carbonq.benchmarks.exp_a_architecture import run_experiment_a
 from carbonq.benchmarks.exp_b_imputation import run_experiment_b
 from carbonq.benchmarks.exp_c_splits import run_experiment_c
 from carbonq.benchmarks.exp_d_conformal import run_experiment_d
+from carbonq.benchmarks.ablation import run_ablation_study
+from carbonq.data_engine.external_loader import evaluate_on_external_benchmark
 
 
 def main():
@@ -39,11 +42,10 @@ def main():
     print("=" * 80)
     t_start = time.time()
 
-    # NOTE: this file lives at <repo>/carbonq/benchmarks/run_all.py, so the
-    # repository root is three dirname() calls up. Getting this wrong silently
-    # regenerates a different dataset than the one the shipped checkpoints were
-    # trained on, which makes benchmark numbers irreproducible.
     repo_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    results_dir = os.path.join(repo_root, "results")
+    os.makedirs(results_dir, exist_ok=True)
+
     synth_parquet = os.path.join(repo_root, "data", "synthetic", "longitudinal_population.parquet")
     if os.path.exists(synth_parquet):
         print(f"Loading cached synthetic dataset from {synth_parquet}...")
@@ -62,6 +64,8 @@ def main():
     df_a = run_experiment_a(train_df, test_df)
     print("\n[EXPERIMENT A: ARCHITECTURE BENCHMARK TABLE]")
     print(df_a.to_markdown(index=False))
+    df_a.to_csv(os.path.join(results_dir, "models.csv"), index=False)
+    df_a.to_json(os.path.join(results_dir, "models.json"), orient="records", indent=2)
     print()
 
     # 2. Experiment B
@@ -69,6 +73,7 @@ def main():
     df_b = run_experiment_b(train_df, test_df, missing_rates=[0.10, 0.20, 0.30, 0.40, 0.50])
     print("\n[EXPERIMENT B: MISSINGNESS BENCHMARK TABLE]")
     print(df_b.to_markdown(index=False))
+    df_b.to_csv(os.path.join(results_dir, "missing_data.csv"), index=False)
     print()
 
     # 3. Experiment C
@@ -76,6 +81,7 @@ def main():
     df_c = run_experiment_c(df)
     print("\n[EXPERIMENT C: SPLIT EVALUATION TABLE]")
     print(df_c.to_markdown(index=False))
+    df_c.to_csv(os.path.join(results_dir, "splits.csv"), index=False)
     print()
 
     # 4. Experiment D
@@ -83,11 +89,49 @@ def main():
     df_d = run_experiment_d(train_df, calib_df, test_df)
     print("\n[EXPERIMENT D: UNCERTAINTY CALIBRATION TABLE]")
     print(df_d.to_markdown(index=False))
+    df_d.to_csv(os.path.join(results_dir, "uncertainty.csv"), index=False)
+    df_d.to_json(os.path.join(results_dir, "uncertainty.json"), orient="records", indent=2)
+    print()
+
+    # 5. Ablation Study (A0 - A5)
+    print(">>> Running Scientific Component Ablation Study (A0 - A5)...")
+    df_abl, abl_metrics = run_ablation_study(train_df, test_df)
+    print("\n[ABLATION STUDY A0-A5: COMPONENT ISOLATION TABLE]")
+    print(df_abl.to_markdown(index=False))
+    df_abl.to_csv(os.path.join(results_dir, "ablation.csv"), index=False)
+    df_abl.to_json(os.path.join(results_dir, "ablation.json"), orient="records", indent=2)
+    with open(os.path.join(results_dir, "ablation_metrics.json"), "w", encoding="utf-8") as f:
+        json.dump(abl_metrics, f, indent=2)
+    print()
+
+    # 6. External Empirical Validation (UK DESNZ & US EPA)
+    print(">>> Running Empirical Real-World Validation against UK DESNZ benchmark...")
+    ext_val = evaluate_on_external_benchmark()
+    with open(os.path.join(results_dir, "external_validation.json"), "w", encoding="utf-8") as f:
+        json.dump(ext_val, f, indent=2)
+    print(f"External Validation Result: MAE={ext_val['external_mae_kg']} kg CO2e, MAPE={ext_val['external_mape_pct']}%")
     print()
 
     elapsed = time.time() - t_start
+    summary = {
+        "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "dataset_instances": len(df),
+        "personas": int(df["persona_id"].nunique()),
+        "duration_seconds": round(elapsed, 2),
+        "experiments_completed": ["exp_a", "exp_b", "exp_c", "exp_d", "ablation_a0_a5", "external_validation"],
+        "artifacts_generated": [
+            "results/models.csv", "results/models.json",
+            "results/missing_data.csv", "results/splits.csv",
+            "results/uncertainty.csv", "results/uncertainty.json",
+            "results/ablation.csv", "results/ablation.json",
+            "results/ablation_metrics.json", "results/external_validation.json"
+        ]
+    }
+    with open(os.path.join(results_dir, "benchmark_summary.json"), "w", encoding="utf-8") as f:
+        json.dump(summary, f, indent=2)
+
     print("=" * 80)
-    print(f"   ALL 4 RESEARCH EXPERIMENTS COMPLETED SUCCESSFULLY IN {elapsed:.2f}s   ")
+    print(f"   ALL EMPIRICAL RESEARCH BENCHMARKS PERSISTED TO results/ IN {elapsed:.2f}s   ")
     print("=" * 80)
 
 
