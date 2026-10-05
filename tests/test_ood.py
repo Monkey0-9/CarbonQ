@@ -1,6 +1,6 @@
 """
 Test Suite: Out-Of-Distribution (OOD) Detector & Distribution Shift Safety
-Verifies Mahalanobis distance scoring, confidence, and extreme input protection.
+Verifies Mahalanobis distance, confidence, and extreme input protection.
 """
 
 import numpy as np

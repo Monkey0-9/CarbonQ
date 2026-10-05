@@ -3,26 +3,29 @@ Invariant Test Suite: Metrology Core, Mass Conservation & Thermodynamic Safety
 """
 
 import pytest
-from carbonq.core.registry import registry
+from carbonq.core.invariants import compute_hybrid_emission, project_residual
+from carbonq.core.metrology_engine import (
+    calculate_activity_emission,
+    calculate_baseline,
+)
 from carbonq.core.normalization import normalize_quantity
-from carbonq.core.metrology_engine import calculate_activity_emission, calculate_baseline
-from carbonq.core.invariants import project_residual, compute_hybrid_emission
+from carbonq.core.registry import registry
 
 
 def test_registry_loading():
     """Verify factor registry is populated from verified authorities."""
     factors = registry.list_all()
     assert len(factors) >= 15
-    
+
     # CEA electricity
     cea = registry.get_factor("elec_grid_in_cea_v22_net")
     assert cea["co2e_factor"] == 0.716
     assert cea["uncertainty_pct"] == 4.2
-    
+
     # ARAI petrol
     arai = registry.get_factor("trans_car_petrol_compact_arai2024")
     assert arai["co2e_factor"] == 0.142
-    
+
     # IFCT food
     ifct = registry.get_factor("food_diet_lacto_veg_ifct")
     assert ifct["co2e_factor"] == 1.85
@@ -86,13 +89,15 @@ def test_thermodynamic_bounding_layer():
     r_proj_neg = project_residual(-100.0, base_co2e, delta=0.35)
     assert round(r_proj_neg, 4) == -3.5
 
-    hybrid_e_neg, bounded_r_neg = compute_hybrid_emission(base_co2e, -100.0)
+    hybrid_e_neg, bounded_r_neg = compute_hybrid_emission(
+        base_co2e, -100.0
+    )
     assert round(hybrid_e_neg, 4) == 6.5
     assert round(bounded_r_neg, 4) == -3.5
 
 
 def test_baseline_calculation_and_error_propagation():
-    """Verify multi-activity baseline computation and analytical uncertainty propagation."""
+    """Verify baseline and analytical uncertainty propagation."""
     activities = [
         {
             "category": "transport",
@@ -118,7 +123,7 @@ def test_baseline_calculation_and_error_propagation():
 
 
 def test_factor_registry_validation():
-    """Verify registry metrology validation detects zero errors and computes hashes."""
+    """Verify registry validation detects zero errors and hashes factors."""
     val = registry.validate_registry()
     assert val["status"] == "valid"
     assert val["total_factors"] >= 20
@@ -128,4 +133,3 @@ def test_factor_registry_validation():
     for f in registry.list_all():
         assert "hash" in f
         assert len(f["hash"]) == 64
-

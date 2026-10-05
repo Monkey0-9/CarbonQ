@@ -38,15 +38,15 @@ CODE_VERSION = "1.3.0"
 _hybrid_engine = None
 _cqr_calibrator = None
 _shap_explainer = None
-_cqr_calibrator = None
-_shap_explainer = None
 
 
 def _checkpoint_dir() -> str:
     p = get_settings().MODEL_PATH
     if not os.path.isabs(p):
-        repo_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-        p = os.path.join(repo_root, p)
+        root = os.path.dirname(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        )
+        p = os.path.join(root, p)
     return p
 
 
@@ -54,7 +54,10 @@ def get_models() -> Tuple[Any, Any, Any]:
     """Lazy-load trained checkpoints; deterministic fallbacks when absent."""
     global _hybrid_engine, _cqr_calibrator, _shap_explainer
     from carbonq.models.cqr_uncertainty import ConformalQuantileCalibrator
-    from carbonq.models.hybrid_residual import HybridResidualEngine, RESIDUAL_FEATURE_COLS
+    from carbonq.models.hybrid_residual import (
+        HybridResidualEngine,
+        RESIDUAL_FEATURE_COLS,
+    )
     from carbonq.models.shap_explainer import TreeShapResidualExplainer
 
     ckpt = _checkpoint_dir()
@@ -63,7 +66,9 @@ def get_models() -> Tuple[Any, Any, Any]:
         if os.path.exists(path):
             _hybrid_engine = HybridResidualEngine.load(path)
             if getattr(_hybrid_engine, "model", None) is not None:
-                _shap_explainer = TreeShapResidualExplainer(_hybrid_engine.model, RESIDUAL_FEATURE_COLS)  # type: ignore[arg-type]
+                _shap_explainer = TreeShapResidualExplainer(
+                    _hybrid_engine.model, RESIDUAL_FEATURE_COLS
+                )  # type: ignore[arg-type]
         else:
             _hybrid_engine = HybridResidualEngine()
     if _cqr_calibrator is None:
@@ -81,21 +86,26 @@ def reset_model_cache() -> None:
 
 
 def sha256_of(data: Any) -> str:
-    return hashlib.sha256(json.dumps(data, sort_keys=True, default=str).encode()).hexdigest()
+    raw = json.dumps(data, sort_keys=True, default=str).encode()
+    return hashlib.sha256(raw).hexdigest()
 
 
 def validate_inputs(activities: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """Stage 1–2: schema validation + physical plausibility (reject, never clip)."""
+    """Stage 1–2: schema validation + physical plausibility check."""
     clean: List[Dict[str, Any]] = []
     for i, a in enumerate(activities):
         for key in ("category", "activity_type", "raw_quantity", "raw_unit"):
             if key not in a:
-                raise ValueError(f"Activity[{i}] missing required field '{key}'")
+                raise ValueError(
+                    f"Activity[{i}] missing required field '{key}'"
+                )
         qty = float(a["raw_quantity"])
         if not math.isfinite(qty):
             raise ValueError(f"Activity[{i}] quantity must be finite")
         if qty < 0:
-            raise ValueError(f"Activity[{i}] negative physical quantity rejected ({qty})")
+            raise ValueError(
+                f"Activity[{i}] negative quantity rejected ({qty})"
+            )
         clean.append({
             "category": str(a["category"]),
             "activity_type": str(a["activity_type"]),
@@ -109,16 +119,28 @@ def validate_inputs(activities: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return clean
 
 
-def extract_features(base_items: List[Dict[str, Any]], context: Optional[Dict[str, Any]], calc_date) -> np.ndarray:
+def extract_features(
+    base_items: List[Dict[str, Any]],
+    context: Optional[Dict[str, Any]],
+    calc_date: Any
+) -> np.ndarray:
     temp = float((context or {}).get("ambient_temp_c", 28.0))
     cdd = max(0.0, temp - 24.0)
     temp_dev = abs(temp - 22.0)
     congestion = float((context or {}).get("congestion_index", 1.2))
     occupants = int((context or {}).get("co_occupants", 1))
     dow = calc_date.weekday()
-    km_car = km_metro = km_2w = kwh_elec = food_co2e = waste_kg = goods_items = 0.0
+    km_car = 0.0
+    km_metro = 0.0
+    km_2w = 0.0
+    kwh_elec = 0.0
+    food_co2e = 0.0
+    waste_kg = 0.0
+    goods_items = 0.0
     for item in base_items:
-        cat, act_t, norm_q = item["category"], item["activity_type"], item["normalized_quantity"]
+        cat = item["category"]
+        act_t = item["activity_type"]
+        norm_q = item["normalized_quantity"]
         if "car" in act_t:
             km_car += norm_q
         elif "metro" in act_t:
@@ -152,7 +174,7 @@ def run_calculation(
     random_seed: int = 42,
     db: Optional[Session] = None,
 ) -> Dict[str, Any]:
-    """Execute the full 13-stage pipeline and return contract parts + hashes."""
+    """Execute the full 13-stage pipeline and return contract parts."""
     from carbonq.schemas.contracts import (
         CategorySummary,
         ComputationMetrics,
@@ -162,33 +184,48 @@ def run_calculation(
         ShapDriver,
     )
 
-    # Stages 1–2: validation (normalization + lookup happen inside baseline)
     clean = validate_inputs(activities)
     try:
         calc_dt = datetime.strptime(calculation_date, "%Y-%m-%d").date()
     except ValueError as exc:
-        raise ValueError("Invalid calculation_date format (YYYY-MM-DD)") from exc
+        raise ValueError(
+            "Invalid calculation_date format (YYYY-MM-DD)"
+        ) from exc
 
-    # Stages 3–6: normalize -> lookup -> baseline -> GUM uncertainty
     base_res = calculate_baseline(clean)
     e_base = float(base_res["baseline_co2e"])
     se_base = float(base_res["baseline_std_error"])
 
-    input_hash = sha256_of({"activities": clean, "date": calculation_date, "region": region})
+    input_hash = sha256_of({
+        "activities": clean,
+        "date": calculation_date,
+        "region": region
+    })
     factor_hash = registry.registry_hash
 
-    # Stages 7–9: features -> ML residual -> projection -> final
     feats = extract_features(base_res["items"], context, calc_dt)
     from carbonq.models.ood_detector import default_ood_detector
-    ood_score, ood_status, conf_rating, ood_warning = default_ood_detector.score_features(feats)
+    ood_score, ood_status, conf_rating, ood_warning = (
+        default_ood_detector.score_features(feats)
+    )
 
     hybrid_engine, cqr_engine, shap_engine = get_models()
-    has_hybrid = (hybrid_engine is not None and getattr(hybrid_engine, "model", None) is not None)
-    calc_tier = "hybrid_ml_residual" if has_hybrid else "deterministic_baseline_fallback"
+    has_hybrid = (
+        hybrid_engine is not None and
+        getattr(hybrid_engine, "model", None) is not None
+    )
+    calc_tier = (
+        "hybrid_ml_residual" if has_hybrid
+        else "deterministic_baseline_fallback"
+    )
     fallback_applied = not has_hybrid
 
     if e_base == 0.0:
-        final_hybrid, ml_residual_applied, lower_b, upper_b, shap_drivers = 0.0, 0.0, 0.0, 0.0, []
+        final_hybrid = 0.0
+        ml_residual_applied = 0.0
+        lower_b = 0.0
+        upper_b = 0.0
+        shap_drivers: List[Any] = []
     else:
         if has_hybrid:
             raw_residual = float(hybrid_engine.predict_residual(feats)[0])
@@ -199,15 +236,22 @@ def run_calculation(
         final_hybrid, ml_residual_applied = compute_hybrid_emission(
             e_base, raw_residual, delta=DELTA_MAX_PHYSICAL_DIVERGENCE
         )
-        # Stage 10: conformal interval
-        if cqr_engine is not None and getattr(cqr_engine, "lower_model", None) is not None:
-            group_arg = [context["stratum"]] if context and context.get("stratum") else None
-            low_arr, up_arr, _ = cqr_engine.predict_interval(feats, np.array([e_base]), groups=group_arg)
+        if (
+            cqr_engine is not None and
+            getattr(cqr_engine, "lower_model", None) is not None
+        ):
+            group_arg = (
+                [context["stratum"]]
+                if context and context.get("stratum")
+                else None
+            )
+            low_arr, up_arr, _ = cqr_engine.predict_interval(
+                feats, np.array([e_base]), groups=group_arg
+            )
             lower_b, upper_b = float(low_arr[0]), float(up_arr[0])
         else:
             lower_b = max(0.0, round(final_hybrid - 1.645 * se_base, 4))
             upper_b = round(final_hybrid + 1.645 * se_base, 4)
-        # Stage 11: SHAP
         if shap_engine is not None:
             _, shap_drivers = shap_engine.explain_instance(feats, top_k=3)
         else:
@@ -224,16 +268,21 @@ def run_calculation(
                 ),
             ]
 
-    # Stage 12: contract
     cat_summary = {
-        name: CategorySummary(co2e=info["co2e"], percentage=info["percentage"])
+        name: CategorySummary(
+            co2e=info["co2e"], percentage=info["percentage"]
+        )
         for name, info in base_res["category_breakdown"].items()
     }
     prov_list = [
         FactorProvenance(
-            category=p["category"], factor_id=p["factor_id"], authority=p["authority"],
-            version=p["version"], scope=p.get("scope", "Scope 3"),
-            co2e_factor=p.get("co2e_factor"), citation=p.get("citation"),
+            category=p["category"],
+            factor_id=p["factor_id"],
+            authority=p["authority"],
+            version=p["version"],
+            scope=p.get("scope", "Scope 3"),
+            co2e_factor=p.get("co2e_factor"),
+            citation=p.get("citation"),
         )
         for p in base_res["provenance"]
     ]
@@ -242,14 +291,19 @@ def run_calculation(
         calculation_date=calculation_date,
         region=region,
         metrics=ComputationMetrics(
-            baseline_co2e=e_base, baseline_std_error=se_base,
-            ml_residual_applied=ml_residual_applied, final_hybrid_co2e=final_hybrid,
-            calculation_tier=calc_tier, fallback_applied=fallback_applied,
+            baseline_co2e=e_base,
+            baseline_std_error=se_base,
+            ml_residual_applied=ml_residual_applied,
+            final_hybrid_co2e=final_hybrid,
+            calculation_tier=calc_tier,
+            fallback_applied=fallback_applied,
         ),
         category_breakdown=cat_summary,
         conformal_uncertainty=ConformalUncertainty(
-            lower_bound=lower_b, upper_bound=upper_b,
-            confidence_level=0.90, interval_width=upper_b - lower_b,
+            lower_bound=lower_b,
+            upper_bound=upper_b,
+            confidence_level=0.90,
+            interval_width=upper_b - lower_b,
         ),
         shap_drivers=shap_drivers,
         provenance=prov_list,
@@ -264,7 +318,6 @@ def run_calculation(
     )
     output_hash = sha256_of(contract.model_dump())
 
-    # Stage 13: persistence
     saved_id = None
     if db is not None:
         from carbonq.db.repository import CarbonRepository
@@ -284,8 +337,6 @@ def run_calculation(
             data = contract.model_dump()
             data["computation_id"] = saved_id
             contract = ImmutableCarbonComputationContract(**data)
-        # Stamp the tamper-evident computation hash on the returned contract
-        # (same payload the repository audit log hashes: actual computation_id).
         data = contract.model_dump()
         data["computation_hash"] = sha256_of(data)
         contract = ImmutableCarbonComputationContract(**data)

@@ -68,7 +68,8 @@ def run_ablation_study(
     # --- A1: Baseline + Unconstrained ML ---
     unconstrained_preds = np.maximum(0.0, e_test_base + raw_test_residuals)
     mae_a1 = float(np.mean(np.abs(y_test_true - unconstrained_preds)))
-    rmse_a1 = float(np.sqrt(np.mean(np.square(y_test_true - unconstrained_preds))))
+    sq_err_a1 = np.square(y_test_true - unconstrained_preds)
+    rmse_a1 = float(np.sqrt(np.mean(sq_err_a1)))
     # Check physical violation rate against 35% threshold
     rel_dev_a1 = np.abs(raw_test_residuals) / (e_test_base + 1e-6)
     violation_rate_a1 = float(np.mean(rel_dev_a1 > 0.35) * 100.0)
@@ -100,7 +101,8 @@ def run_ablation_study(
 
     # --- A3: Baseline + ML + Physics + CQR Uncertainty ---
     low_arr, up_arr, _ = cqr_engine.predict_interval(X_test, e_test_base)
-    cov_a3 = float(np.mean((y_test_true >= low_arr) & (y_test_true <= up_arr)) * 100.0)
+    covered = (y_test_true >= low_arr) & (y_test_true <= up_arr)
+    cov_a3 = float(np.mean(covered) * 100.0)
     rows.append({
         "Ablation Tier": "A3: + Mondrian CQR Bounds",
         "Pipeline Configuration": "A2 + Conformal Quantile Regressor",
@@ -127,7 +129,9 @@ def run_ablation_study(
     # --- A5: Full CarbonQ (A4 + OOD Detector) ---
     ood_detected_count = sum(
         1 for i in range(len(X_test))
-        if default_ood_detector.score_features(X_test[i:i+1])[1] != "IN_DISTRIBUTION"
+        if default_ood_detector.score_features(
+            X_test[i:i + 1]
+        )[1] != "IN_DISTRIBUTION"
     )
     rows.append({
         "Ablation Tier": "A5: Full CarbonQ (Production)",
@@ -142,6 +146,7 @@ def run_ablation_study(
 
     df_ablation = pd.DataFrame(rows)
 
+    ood_pct = round(ood_detected_count / len(X_test) * 100.0, 2)
     summary_metrics = {
         "baseline_mae": round(mae_a0, 4),
         "hybrid_mae": round(mae_a2, 4),
@@ -149,7 +154,7 @@ def run_ablation_study(
         "unconstrained_violation_rate_pct": round(violation_rate_a1, 2),
         "hybrid_violation_rate_pct": 0.0,
         "conformal_empirical_coverage_pct": round(cov_a3, 2),
-        "ood_flagged_test_rate_pct": round(ood_detected_count / len(X_test) * 100.0, 2),
+        "ood_flagged_test_rate_pct": ood_pct,
     }
 
     return df_ablation, summary_metrics
