@@ -4,28 +4,20 @@ Provides immutable calculation receipts and byte-level reproducible replay audit
 Target Standard: ISO 14064-1 & GHG Protocol Scope 3.
 """
 
-import json
-import hashlib
-from typing import Dict, Any, List, Optional
 from datetime import datetime
+import hashlib
+import json
+from typing import Annotated, Any, List
+
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from carbonq.api.rate_limit import limiter
 from carbonq.core.security import get_current_identity
-
-from carbonq.db.session import get_db
+from carbonq.db.models import Activity, AuditLog
 from carbonq.db.repository import CarbonRepository
-from carbonq.db.models import AuditLog, Calculation, Activity
-from carbonq.core.metrology_engine import calculate_baseline
-from carbonq.core.invariants import compute_hybrid_emission, DELTA_MAX_PHYSICAL_DIVERGENCE
-from carbonq.schemas.contracts import (
-    CalculateEmissionsRequest,
-    ActivityItemInput,
-    OperationalContextInput
-)
-
+from carbonq.db.session import get_db
 
 router = APIRouter(prefix="/calculations", tags=["Calculations & Receipts"])
 
@@ -96,8 +88,8 @@ def _enforce_ownership(contract_user_id: str, identity: dict | None) -> None:
 @router.get("/{calculation_id}", response_model=CalculationReceipt, status_code=status.HTTP_200_OK)
 def get_calculation_receipt(
     calculation_id: str,
-    db: Session = Depends(get_db),
-    identity: dict | None = Depends(get_current_identity),
+    db: Annotated[Session, Depends(get_db)],
+    identity: Annotated[dict | None, Depends(get_current_identity)],
 ):
     """
     Retrieves an immutable calculation receipt with full factor provenance,
@@ -168,8 +160,8 @@ def get_calculation_receipt(
 def replay_calculation(
     calculation_id: str,
     request: Request,
-    db: Session = Depends(get_db),
-    identity: dict | None = Depends(get_current_identity),
+    db: Annotated[Session, Depends(get_db)],
+    identity: Annotated[dict | None, Depends(get_current_identity)],
 ):
     """
     Replays a calculation from stored inputs, factor registry, and engine version.

@@ -212,8 +212,16 @@ def run_calculation(
             _, shap_drivers = shap_engine.explain_instance(feats, top_k=3)
         else:
             shap_drivers = [
-                ShapDriver(feature="Traffic Congestion Penalty", attribution_kg=round(ml_residual_applied * 0.6, 4), direction="positive"),
-                ShapDriver(feature="HVAC Thermal Load", attribution_kg=round(ml_residual_applied * 0.4, 4), direction="positive"),
+                ShapDriver(
+                    feature="Traffic Congestion Penalty",
+                    attribution_kg=round(ml_residual_applied * 0.6, 4),
+                    direction="positive",
+                ),
+                ShapDriver(
+                    feature="HVAC Thermal Load",
+                    attribution_kg=round(ml_residual_applied * 0.4, 4),
+                    direction="positive",
+                ),
             ]
 
     # Stage 12: contract

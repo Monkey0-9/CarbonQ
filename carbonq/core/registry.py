@@ -94,7 +94,7 @@ class MetrologicalFactorRegistry:
                 if cat:
                     self.lookup_by_type[f"{cat}::{alias}".lower()] = target_factor
 
-        for fid, factor in self.factors.items():
+        for factor in self.factors.values():
             f_bytes = json.dumps(factor, sort_keys=True, default=str).encode("utf-8")
             factor["hash"] = hashlib.sha256(f_bytes).hexdigest()
 

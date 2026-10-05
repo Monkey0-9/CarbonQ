@@ -5,7 +5,7 @@ using LightGBM's high-performance native C++ TreeSHAP engine.
 Target Standard: ISO 14064-1 & Explainable AI Standards.
 """
 
-from typing import List, Dict, Any, Tuple, Optional
+from typing import Any, List, Tuple
 import numpy as np
 try:
     import lightgbm as lgb
@@ -58,7 +58,7 @@ class TreeShapResidualExplainer:
         expected_value = float(contribs[-1])
 
         drivers = []
-        for name, val in zip(self.feature_names, feature_shap_vals):
+        for name, val in zip(self.feature_names, feature_shap_vals, strict=False):
             human_name = FEATURE_HUMAN_NAMES.get(name, name.replace("_", " ").title())
             drivers.append({
                 "raw_name": name,

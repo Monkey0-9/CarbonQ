@@ -5,19 +5,16 @@ POST /api/v1/emissions/calculate
 Thin adapter — the pipeline lives in carbonq.core.calculation_engine.
 """
 
+from datetime import datetime
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
-from datetime import datetime
-
 from carbonq.api.rate_limit import limiter
+from carbonq.core import calculation_engine as _engine
 from carbonq.core.calculation_engine import run_calculation
 from carbonq.core.security import require_identity, resolve_user_id
-from carbonq.core import calculation_engine as _engine
-
-# Back-compat re-exports: the canonical loader lives in the engine.
-CHECKPOINT_DIR = _engine._checkpoint_dir()
-get_models = _engine.get_models
 from carbonq.db.models import Activity
 from carbonq.db.repository import CarbonRepository
 from carbonq.db.session import get_db
@@ -25,6 +22,10 @@ from carbonq.schemas.contracts import (
     CalculateEmissionsRequest,
     ImmutableCarbonComputationContract,
 )
+
+# Back-compat re-exports: the canonical loader lives in the engine.
+CHECKPOINT_DIR = _engine._checkpoint_dir()
+get_models = _engine.get_models
 
 router = APIRouter(prefix="/emissions", tags=["Emissions"])
 
@@ -34,8 +35,8 @@ router = APIRouter(prefix="/emissions", tags=["Emissions"])
 def calculate_daily_emissions(
     payload: CalculateEmissionsRequest,
     request: Request,
-    db: Session = Depends(get_db),
-    identity: dict = Depends(require_identity),
+    db: Annotated[Session, Depends(get_db)],
+    identity: Annotated[dict, Depends(require_identity)],
 ):
     """
     Unified Hybrid Carbon Estimation Pipeline (canonical engine):

@@ -1,6 +1,7 @@
 """
 CarbonQ Comprehensive Scientific Ablation Study (A0 - A5)
-Scientifically isolates and quantifies the exact contribution of each architectural component:
+Scientifically isolates and quantifies the exact contribution of each
+architectural component:
   A0: Baseline only (pure IPCC/metrology lookup)
   A1: Baseline + Unconstrained ML residual (no physical bounds)
   A2: Baseline + Physics-Bounded ML residual (clamped to +/- 35%)
@@ -9,25 +10,28 @@ Scientifically isolates and quantifies the exact contribution of each architectu
   A5: Full CarbonQ (A4 + Mahalanobis OOD detection & distribution shift gating)
 """
 
-import os
-import json
+from typing import Any, Dict, Tuple
 import numpy as np
 import pandas as pd
-from typing import Dict, Any, Tuple
 
-from carbonq.models.hybrid_residual import HybridResidualEngine, RESIDUAL_FEATURE_COLS
 from carbonq.models.cqr_uncertainty import ConformalQuantileCalibrator
+from carbonq.models.hybrid_residual import (
+    HybridResidualEngine,
+    RESIDUAL_FEATURE_COLS,
+)
 from carbonq.models.ood_detector import default_ood_detector
-from carbonq.core.invariants import compute_hybrid_emission
 
 
-def run_ablation_study(train_df: pd.DataFrame, test_df: pd.DataFrame) -> Tuple[pd.DataFrame, Dict[str, Any]]:
+def run_ablation_study(
+    train_df: pd.DataFrame,
+    test_df: pd.DataFrame
+) -> Tuple[pd.DataFrame, Dict[str, Any]]:
     """
-    Executes the A0 through A5 ablation progression and returns comparative table and JSON metrics.
+    Executes the A0 through A5 ablation progression and returns comparative
+    table and JSON metrics.
     """
     X_train = train_df[RESIDUAL_FEATURE_COLS].values
     y_train_res = train_df["r_true"].values
-    e_train_base = train_df["e_base"].values
 
     X_test = test_df[RESIDUAL_FEATURE_COLS].values
     y_test_true = test_df["e_true"].values
@@ -121,7 +125,10 @@ def run_ablation_study(train_df: pd.DataFrame, test_df: pd.DataFrame) -> Tuple[p
     })
 
     # --- A5: Full CarbonQ (A4 + OOD Detector) ---
-    ood_detected_count = sum(1 for i in range(len(X_test)) if default_ood_detector.score_features(X_test[i:i+1])[1] != "IN_DISTRIBUTION")
+    ood_detected_count = sum(
+        1 for i in range(len(X_test))
+        if default_ood_detector.score_features(X_test[i:i+1])[1] != "IN_DISTRIBUTION"
+    )
     rows.append({
         "Ablation Tier": "A5: Full CarbonQ (Production)",
         "Pipeline Configuration": "A4 + Mahalanobis OOD Gating",

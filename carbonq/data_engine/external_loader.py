@@ -5,8 +5,9 @@ to support research-grade out-of-distribution and cross-geography validation.
 """
 
 import os
+from typing import Any, Dict
+import numpy as np
 import pandas as pd
-from typing import Dict, Any, List, Tuple
 
 
 def get_external_data_dir() -> str:
@@ -16,7 +17,10 @@ def get_external_data_dir() -> str:
 
 def load_uk_desnz_benchmark() -> pd.DataFrame:
     """Loads the empirical UK DESNZ household activity dataset."""
-    fpath = os.path.join(get_external_data_dir(), "uk_desnz_household_energy_transport_2023.csv")
+    fpath = os.path.join(
+        get_external_data_dir(),
+        "uk_desnz_household_energy_transport_2023.csv"
+    )
     if not os.path.exists(fpath):
         raise FileNotFoundError(f"External dataset missing: {fpath}")
     return pd.read_csv(fpath)
@@ -24,7 +28,10 @@ def load_uk_desnz_benchmark() -> pd.DataFrame:
 
 def load_us_epa_factors() -> pd.DataFrame:
     """Loads the US EPA 2024 GHG Emission Factors Hub benchmark."""
-    fpath = os.path.join(get_external_data_dir(), "us_epa_emissions_factors_hub_2024.csv")
+    fpath = os.path.join(
+        get_external_data_dir(),
+        "us_epa_emissions_factors_hub_2024.csv"
+    )
     if not os.path.exists(fpath):
         raise FileNotFoundError(f"External EPA dataset missing: {fpath}")
     return pd.read_csv(fpath)
@@ -71,10 +78,11 @@ def evaluate_on_external_benchmark() -> Dict[str, Any]:
             baseline_errors.append(abs(e_base - y_obs))
             observed_totals.append(y_obs)
 
-    import numpy as np
-    mae = float(np.mean(baseline_errors))
-    rmse = float(np.sqrt(np.mean(np.square(baseline_errors))))
-    mape = float(np.mean(np.array(baseline_errors) / np.array(observed_totals)) * 100.0)
+    errs = np.array(baseline_errors)
+    totals = np.array(observed_totals)
+    mae = float(np.mean(errs))
+    rmse = float(np.sqrt(np.mean(np.square(errs))))
+    mape = float(np.mean(errs / totals) * 100.0)
 
     return {
         "dataset": "UK DESNZ 2023 Household Energy & Transport Benchmark",

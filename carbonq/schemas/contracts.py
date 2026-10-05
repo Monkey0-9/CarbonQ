@@ -5,8 +5,7 @@ Target Standard: ISO 14064-1, GHG Protocol Scope 3.
 """
 
 from typing import List, Dict, Optional, Literal, Any
-from datetime import date, datetime
-from uuid import UUID, uuid4
+from uuid import uuid4
 from pydantic import BaseModel, Field, ConfigDict, field_validator
 
 
