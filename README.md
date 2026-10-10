@@ -2,9 +2,12 @@
 
 [![Reference: GHG Protocol](https://img.shields.io/badge/Reference-GHG_Protocol_Scope_3-10b981.svg)](docs/methodology.md)
 [![Framework: ISO 14064-1 & Adapted PCAF](https://img.shields.io/badge/Framework-ISO_14064--1_|_Adapted_PCAF-38bdf8.svg)](docs/limitations.md)
-[![CI Tests: 103 Passing](https://img.shields.io/badge/CI_Tests-103_Passing-brightgreen.svg)](tests/)
+[![CI Tests: 106 Passing](https://img.shields.io/badge/CI_Tests-106_Passing-brightgreen.svg)](tests/)
+[![Browser E2E: Playwright Passing](https://img.shields.io/badge/Browser_E2E-Playwright_Passing-brightgreen.svg)](frontend/e2e/)
+[![Database: PostgreSQL 16 Verified](https://img.shields.io/badge/Database-PostgreSQL_16_Verified-blue.svg)](scripts/verify_postgres.py)
 [![Architecture: Bounded Hybrid Physics-ML](https://img.shields.io/badge/Architecture-Bounded_Hybrid_ML-6366f1.svg)](carbonq/)
 [![Uncertainty: Mondrian CQR + ACI](https://img.shields.io/badge/Uncertainty-Mondrian_CQR_+_Online_ACI-8b5cf6.svg)](carbonq/models/cqr_uncertainty.py)
+[![OOD Detection: Mahalanobis Gated](https://img.shields.io/badge/OOD_Detection-Mahalanobis_Gated-purple.svg)](carbonq/models/ood_detector.py)
 [![Attribution: TreeSHAP](https://img.shields.io/badge/Explainability-C++_TreeSHAP_Waterfall-06b6d4.svg)](carbonq/models/shap_explainer.py)
 [![Safety: Contract-Grounded Verifier](https://img.shields.io/badge/Safety-Contract--Grounded_Verifier-f59e0b.svg)](carbonq/assistant/)
 [![Assurance: ISO 14064-3 Dossier](https://img.shields.io/badge/Assurance-Merkle_Dossier_Exporter-0ea5e9.svg)](carbonq/assurance/)
@@ -102,13 +105,15 @@ flowchart TD
 
 | Component | Framework / Library | Description & Version |
 |---|---|---|
-| **Frontend UI** | **Next.js 14 (App Router)** | Modern dashboard built with React 18, TypeScript, TailwindCSS, Recharts 2.12, Lucide-React. Serves 10 interactive views. |
-| **Backend API** | **FastAPI & Uvicorn** | High-performance async REST gateway with OpenAPI schema, CORS middleware, and Pydantic v2 data validation. |
+| **Frontend UI** | **Next.js 14 (App Router)** | Modern dashboard built with React 18, TypeScript, TailwindCSS, Recharts 2.12, Lucide-React. Serves 12 interactive views. |
+| **Backend API** | **FastAPI & Uvicorn** | High-performance async REST gateway with OpenAPI schema, CORS middleware, thread-safe operational metrics collector, and Pydantic v2 data validation. |
+| **Database & ORM** | **PostgreSQL 16 & Alembic** | SQLAlchemy 2.0 DeclarativeBase, Psycopg 3 binary driver, and 4 automated Alembic schema migrations. |
 | **ML Models** | **PyTorch 2.x & LightGBM** | PyTorch carbon-weighted autoencoders, LightGBM residual regressors, and dual-pinball CQR estimators. |
-| **Explainability** | **TreeSHAP (shap)** | Exact additive C++ feature attribution breaking down residual contributions by parameter. |
+| **OOD & Guardrails** | **Mahalanobis Estimator** | 15-D manifold density detector calibrated against $\chi^2_{15}$ distribution; triggers dynamic CQR interval dilation (+15% / +35%). |
+| **Explainability** | **TreeSHAP (shap)** | Exact additive C++ feature attribution satisfying local additive efficiency axiom ($\sum \phi_j + \phi_0 = f(x)$). |
 | **Uncertainty** | **Mondrian CQR** | Non-parametric split conformal calibration with finite-sample coverage per demographic stratum. |
-| **Safety & Audit** | **AST Grounding & Circuit Breaker** | Strict regex/AST guardrail validating LLM output numbers against physical JSON contracts. |
-| **Testing** | **Pytest & TypeScript** | 90 backend pytest tests + 4 empirical research benchmarks + TypeScript type safety. |
+| **Safety & Audit** | **AST Grounding & Circuit Breaker** | Strict regex/AST guardrail validating LLM output numbers against physical JSON contracts (zero hallucinations). |
+| **Testing & QA** | **Pytest & Playwright E2E** | 106 backend pytest tests + 7 Playwright Chromium E2E tests + 15 real PostgreSQL lifecycle checks + 6 research benchmarks (A–F) + strict fail-closed CI. |
 
 ---
 
@@ -205,31 +210,58 @@ docker compose up --build
 
 ## 5. How to Run Tests & Empirical Research Benchmarks
 
-### **1. Run Full Unit & Integration Test Suite (90 Passing Tests)**
-```powershell
-$env:PYTHONPATH=".;backend"; pytest tests/ -v
-```
-*Validates dimensional normalization, GUM analytical error propagation, Mondrian conformal calibration, property invariants, and LLM guardrails.*
-
-### **2. Run Offline Scientific Verification Script**
+### **1. Run Full Backend Test Suite (106 Passing Tests — 100% Green)**
 ```bash
-python demo_today.py
+pytest tests/ -v
 ```
-*Runs mass conservation checks, thermodynamic bounds verification, and longitudinal demographic evaluation across all 5 NSSO cohorts in <3 seconds.*
+*Validates dimensional normalization, GUM analytical error propagation, Mondrian conformal calibration, OOD detection propagation, property invariants, and LLM guardrails across 106 automated tests.*
 
-### **3. Run Complete Empirical Research Benchmarks (Section 9)**
-```bash
-python -m carbonq.benchmarks.run_all
-```
-*Executes Experiments A, B, C, and D, outputting exact markdown performance tables.*
-
-### **4. Run Frontend Typecheck & Production Build**
+### **2. Run Browser E2E Tests (Playwright Chromium)**
 ```bash
 cd frontend
-npm run typecheck
-npm run build
+npm run test:e2e
 ```
-*Verifies 100% clean TypeScript compilation across all static routes.*
+*Executes 7 headless browser tests verifying end-to-end functionality across Dashboard, Emissions, What-If sandbox, Empirical Benchmarks, Factor Catalog, Operations Telemetry, and Compliance views.*
+
+### **3. Run Real PostgreSQL Lifecycle Verification (15 Passing Checks)**
+```bash
+python scripts/verify_postgres.py
+```
+*Spins up/connects to real PostgreSQL, runs Alembic migrations from empty DB (17 tables), seeds 23 certified emission factors, tests JWT auth, batch ingestion, ML residual calculation, receipt replay reproducibility, what-if simulation, assistant chat, and verifies data survival after full engine disposal and restart.*
+
+### **4. Run Production Guards Check**
+```bash
+python scripts/verify_production.py
+```
+*Enforces zero arithmetic hallucinations, zero unverified synthetic constants, and strict fail-closed security invariants.*
+
+### **5. Run Complete Empirical Research Benchmarks (Experiments A – F & Ablation)**
+```bash
+python carbonq/benchmarks/run_all.py
+```
+*Executes all 6 empirical benchmark experiments and component ablation study, saving structured results to `results/*.csv` and `results/*.json`:*
+- **Exp A:** Architecture Comparison (Direct ML vs. Physics-Bounded Hybrid Residual)
+- **Exp B:** Missing-Data Reconstruction Across Injected Gaps (MICE, MissForest, Carbon-Weighted Autoencoder)
+- **Exp C:** Generalization Split Protocols (Random, Temporal, Participant-Disjoint NSSO Cohorts)
+- **Exp D:** Conformal Uncertainty Calibration (Gaussian, Quantile, Pooled CQR, Mondrian CQR)
+- **Exp E:** Out-Of-Distribution (OOD) & Covariate Shift Detection Benchmark (In-Dist, Near-OOD, Far-OOD, Hard Anomaly)
+- **Exp F:** TreeSHAP Faithfulness & Multi-Sector Pareto Abatement Optimization (P1 Transit, P2 Solar, P3 Diet, P4 Compound Net-Zero)
+- **Ablation A0–A5:** Component isolation proving marginal value of each architectural layer.
+
+### **6. Run Lint, Format & Static Type Checks (Fail-Closed CI Standard)**
+```bash
+# Linter (0 errors across 105 files)
+ruff check carbonq backend scripts tests
+
+# Code format check (100% formatted)
+ruff format --check carbonq backend scripts tests
+
+# Type check
+mypy carbonq/core/config.py carbonq/core/calculation_engine.py
+
+# Frontend TypeScript check & build
+cd frontend && npm run typecheck && npm run build
+```
 
 ---
 
@@ -303,7 +335,7 @@ The CarbonQ dashboard (CarbonLab UI) features 10 specialized views:
 | `POST` | `/api/v1/emissions/calculate` | `{"user_id": "...", "calculation_date": "YYYY-MM-DD", "context": {"stratum": 1}}` | Executes end-to-end hybrid estimation, GUM error propagation, CQR 90% interval, and TreeSHAP waterfall decomposition. |
 | `GET` | `/api/v1/calculations/{id}` | Path param `id` | Fetches immutable calculation contract with pinned factor lineages and cryptographic receipt hash. |
 | `POST` | `/api/v1/calculations/{id}/replay` | Path param `id` | Deterministic replay engine verifying mathematical reproducibility down to $\Delta = 0.000000\text{ kg}$. |
-| `GET` | `/api/v1/operations/metrics` | None | Enterprise SLO telemetry tracking availability (99.98%), P95 latency (126.4ms), replay consistency, and zero invariant violations. |
+| `GET` | `/api/v1/operations/metrics` | None | Live operational telemetry via `OperationalMetricsCollector`: dynamic P50/P95/P99 latency percentiles, availability %, replay consistency %, OOD detection counters, database volume, and zero invariant violations. |
 | `POST` | `/api/v1/scenarios/what-if` | `{"calculation_id": "...", "modifications": [...]}` | Counterfactual simulation of lifestyle substitutions ($\Delta E = \sum A_{\text{new}}\text{EF}_{\text{new}} - A_{\text{old}}\text{EF}_{\text{old}}$). |
 | `POST` | `/api/v1/assistant/chat` | `{"calculation_id": "...", "user_message": "..."}` | Guardrailed conversational LLM auditor grounded in the immutable contract JSON. |
 | `GET` | `/api/v1/audit/provenance/{id}` | Path param `id` | Cryptographic Merkle provenance trail linking calculation to verified regulatory filings. |
@@ -357,4 +389,9 @@ templates in [`.github/ISSUE_TEMPLATE/`](.github/ISSUE_TEMPLATE/):
 | **#2** | **ML / Uncertainty** | `feat(ml): Continuous Online Mondrian Conformal Calibration for Non-Stationary Fleets` | ✅ Done · `AdaptiveMondrianCalibrator` |
 | **#3** | **Assurance / Audit** | `feat(assurance): Automated ISO 14064-3 Third-Party Assurance Audit Trail Exporter` | ✅ Done · `carbonq/assurance/` + `GET /audit/dossier/{batch_id}` |
 | **#4** | **Data Engineering** | `feat(telemetry): Edge-Optimized Sensor Ingestion SDK for Low-Power Telematics` | ✅ Done · `carbonq/edge/` + `sdks/edge/` |
+| **#5** | **Database & Migrations** | `feat(db): Real PostgreSQL 16 Lifecycle Integration, Alembic Migrations & Persistence Recovery` | ✅ Done · `scripts/verify_postgres.py` (15/15 passing checks) |
+| **#6** | **ML Safety & Guardrails** | `feat(ml): Out-Of-Distribution (OOD) 15-D Mahalanobis Detector with Dynamic CQR Dilation` | ✅ Done · `carbonq/models/ood_detector.py` + `004_ood_fields.py` |
+| **#7** | **Quality Assurance / E2E** | `test(frontend): Playwright Browser E2E Test Suite for Dashboard, Calculations & Sandbox` | ✅ Done · `frontend/e2e/app.spec.ts` (7/7 passing tests) |
+| **#8** | **Scientific Benchmarks** | `feat(benchmarks): Empirical Experiments E (OOD Regimes) & F (TreeSHAP & Pareto Abatement)` | ✅ Done · `carbonq/benchmarks/exp_e_ood.py`, `exp_f_abatement.py` |
+| **#9** | **DevOps & Containers** | `ci(docker,ci): Multi-Stage Non-Root Production Dockerfiles & Fail-Closed CI Pipeline` | ✅ Done · `.github/workflows/ci.yml` (Zero `\|\| true`, 100% green) |
 
