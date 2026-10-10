@@ -9,6 +9,7 @@ from carbonq.api.v1.auth import router as auth_router
 from carbonq.api.v1.calculations import router as calculations_router
 from carbonq.api.v1.emissions import router as emissions_router
 from carbonq.api.v1.factors import router as factors_router
+from carbonq.api.v1.forecast import router as forecast_router
 from carbonq.api.v1.operations import router as operations_router
 from carbonq.api.v1.scenarios import router as scenarios_router
 
@@ -23,3 +24,4 @@ api_v1_router.include_router(audit_router)
 api_v1_router.include_router(factors_router)
 api_v1_router.include_router(calculations_router)
 api_v1_router.include_router(operations_router)
+api_v1_router.include_router(forecast_router)

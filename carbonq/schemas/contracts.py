@@ -130,6 +130,104 @@ class ActivityItemInput(BaseModel):
         "tier1_self_reported", "tier2_receipt_verified", "tier3_sensor_telemetry"
     ] = "tier1_self_reported"
     factor_id: Optional[str] = None
+    location: Optional[str] = "Bengaluru, IN"
+    source: Optional[str] = "sensor_telemetry"
+    idempotency_key: Optional[str] = None
+
+
+class SingleActivityCreateRequest(BaseModel):
+    user_id: Optional[str] = None
+    activity_date: str = Field(..., description="Activity date format YYYY-MM-DD")
+    category: Literal["transport", "electricity", "food", "waste", "consumption"]
+    activity_type: str
+    quantity: float = Field(..., ge=0.0, description="Raw reported quantity")
+    unit: str = Field(..., description="Reported unit (e.g. km, miles, kWh, kg, day, item)")
+    quality_grade: Literal[
+        "tier1_self_reported", "tier2_receipt_verified", "tier3_sensor_telemetry"
+    ] = "tier3_sensor_telemetry"
+    factor_id: Optional[str] = None
+    location: Optional[str] = "Bengaluru, IN"
+    source: Optional[str] = "sensor_telemetry"
+    idempotency_key: Optional[str] = None
+
+
+class ActivityUpdateRequest(BaseModel):
+    category: Optional[Literal["transport", "electricity", "food", "waste", "consumption"]] = None
+    activity_type: Optional[str] = None
+    quantity: Optional[float] = Field(None, ge=0.0)
+    unit: Optional[str] = None
+    factor_id: Optional[str] = None
+    location: Optional[str] = None
+    source: Optional[str] = None
+    quality_grade: Optional[
+        Literal["tier1_self_reported", "tier2_receipt_verified", "tier3_sensor_telemetry"]
+    ] = None
+
+
+class ActivityRecordResponse(BaseModel):
+    id: str
+    user_id: str
+    activity_date: str
+    category: str
+    activity_type: str
+    raw_quantity: float
+    raw_unit: str
+    normalized_quantity: float
+    normalized_unit: str
+    factor_id: str
+    quality_grade: str
+    location: Optional[str] = "Bengaluru, IN"
+    source: Optional[str] = "sensor_telemetry"
+    co2e_kg: float
+    uncertainty_kg: float
+    uncertainty_pct: float
+    factor_version: Optional[str] = None
+    factor_source: Optional[str] = None
+    calculation_engine_version: Optional[str] = "1.3.0"
+    idempotency_key: Optional[str] = None
+    is_deleted: bool = False
+    created_at: str
+    updated_at: str
+
+
+class ActivityAuditLogResponse(BaseModel):
+    id: str
+    activity_id: str
+    user_id: str
+    action: str
+    old_values: Optional[Dict[str, Any]] = None
+    new_values: Optional[Dict[str, Any]] = None
+    factor_id: Optional[str] = None
+    engine_version: Optional[str] = "1.3.0"
+    created_at: str
+
+
+class ActivityPreviewRequest(BaseModel):
+    category: str
+    activity_type: str
+    quantity: float = Field(..., ge=0.0)
+    unit: str
+    factor_id: Optional[str] = None
+    location: Optional[str] = "Bengaluru, IN"
+
+
+class ActivityPreviewResponse(BaseModel):
+    category: str
+    activity_type: str
+    raw_quantity: float
+    raw_unit: str
+    normalized_quantity: float
+    normalized_unit: str
+    factor_id: str
+    factor_value: float
+    authority: str
+    region: str
+    version: str
+    uncertainty_pct: float
+    co2e_kg: float
+    uncertainty_kg: float
+    trace_equation: str
+    calculation_engine_version: str = "1.3.0"
 
 
 class TripVectorInput(BaseModel):
@@ -169,6 +267,7 @@ class BatchActivityRequest(BaseModel):
         default_factory=list,
         description="Edge-compressed trip vectors (Roadmap #4); converted server-side.",
     )
+    idempotency_key: Optional[str] = None
 
 
 class OperationalContextInput(BaseModel):

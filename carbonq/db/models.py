@@ -79,12 +79,50 @@ class Activity(Base):
     normalized_unit = Column(String(32), nullable=False)
     factor_id = Column(String(64), ForeignKey("emission_factors.id"), nullable=False)
     quality_grade = Column(String(32), nullable=False, default="tier1_self_reported")
+    location = Column(String(128), nullable=True, default="Bengaluru, IN")
+    source = Column(String(64), nullable=True, default="sensor_telemetry")
+    co2e_kg = Column(Float, nullable=False, default=0.0)
+    uncertainty_kg = Column(Float, nullable=False, default=0.0)
+    uncertainty_pct = Column(Float, nullable=False, default=0.0)
+    factor_version = Column(String(32), nullable=True)
+    factor_source = Column(String(255), nullable=True)
+    calculation_engine_version = Column(String(32), nullable=True, default="1.3.0")
+    idempotency_key = Column(String(64), nullable=True, index=True)
+    is_deleted = Column(Boolean, nullable=False, default=False, index=True)
+    deleted_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 
     user = relationship("User", back_populates="activities")
     emission_factor = relationship("EmissionFactorModel", back_populates="activities")
+    audit_logs = relationship(
+        "ActivityAuditLog", back_populates="activity", cascade="all, delete-orphan"
+    )
 
-    __table_args__ = (Index("idx_user_activity_date", "user_id", "activity_date"),)
+    __table_args__ = (
+        Index("idx_user_activity_date", "user_id", "activity_date"),
+        Index("idx_activity_idempotency", "user_id", "idempotency_key"),
+    )
+
+
+class ActivityAuditLog(Base):
+    """Immutable audit ledger tracking creation, edits, and archival of activity records."""
+
+    __tablename__ = "activity_audit_logs"
+
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    activity_id = Column(
+        String(36), ForeignKey("activities.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    user_id = Column(String(36), nullable=False, index=True)
+    action = Column(String(32), nullable=False)  # CREATED | UPDATED | DELETED | RECALCULATED
+    old_values = Column(JSON, nullable=True)
+    new_values = Column(JSON, nullable=True)
+    factor_id = Column(String(64), nullable=True)
+    engine_version = Column(String(32), nullable=True, default="1.3.0")
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    activity = relationship("Activity", back_populates="audit_logs")
 
 
 class Calculation(Base):

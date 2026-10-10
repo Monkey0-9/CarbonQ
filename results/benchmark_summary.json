@@ -1,8 +1,8 @@
 {
-  "timestamp": "2026-10-10T02:32:00Z",
+  "timestamp": "2026-10-10T04:56:37Z",
   "dataset_instances": 45000,
   "personas": 250,
-  "duration_seconds": 14.49,
+  "duration_seconds": 20.67,
   "experiments_completed": [
     "exp_a",
     "exp_b",
@@ -10,6 +10,7 @@
     "exp_d",
     "exp_e",
     "exp_f",
+    "exp_g_forecast",
     "ablation_a0_a5",
     "external_validation"
   ],
@@ -24,6 +25,7 @@
     "results/ood_benchmark.json",
     "results/abatement.csv",
     "results/abatement.json",
+    "results/forecast_evaluation.json",
     "results/ablation.csv",
     "results/ablation.json",
     "results/ablation_metrics.json",

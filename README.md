@@ -2,9 +2,10 @@
 
 [![Reference: GHG Protocol](https://img.shields.io/badge/Reference-GHG_Protocol_Scope_3-10b981.svg)](docs/methodology.md)
 [![Framework: ISO 14064-1 & Adapted PCAF](https://img.shields.io/badge/Framework-ISO_14064--1_|_Adapted_PCAF-38bdf8.svg)](docs/limitations.md)
-[![CI Tests: 106 Passing](https://img.shields.io/badge/CI_Tests-106_Passing-brightgreen.svg)](tests/)
+[![CI Tests: 121 Passing](https://img.shields.io/badge/CI_Tests-121_Passing-brightgreen.svg)](tests/)
 [![Browser E2E: Playwright Passing](https://img.shields.io/badge/Browser_E2E-Playwright_Passing-brightgreen.svg)](frontend/e2e/)
 [![Database: PostgreSQL 16 Verified](https://img.shields.io/badge/Database-PostgreSQL_16_Verified-blue.svg)](scripts/verify_postgres.py)
+[![7-Day Forecast: Conformal 94.96% PICP](https://img.shields.io/badge/7--Day_Forecast-94.96%25_Coverage_|_8.88%25_Abatement-059669.svg)](carbonq/benchmarks/exp_g_forecast.py)
 [![Architecture: Bounded Hybrid Physics-ML](https://img.shields.io/badge/Architecture-Bounded_Hybrid_ML-6366f1.svg)](carbonq/)
 [![Uncertainty: Mondrian CQR + ACI](https://img.shields.io/badge/Uncertainty-Mondrian_CQR_+_Online_ACI-8b5cf6.svg)](carbonq/models/cqr_uncertainty.py)
 [![OOD Detection: Mahalanobis Gated](https://img.shields.io/badge/OOD_Detection-Mahalanobis_Gated-purple.svg)](carbonq/models/ood_detector.py)
@@ -107,13 +108,14 @@ flowchart TD
 |---|---|---|
 | **Frontend UI** | **Next.js 14 (App Router)** | Modern dashboard built with React 18, TypeScript, TailwindCSS, Recharts 2.12, Lucide-React. Serves 12 interactive views. |
 | **Backend API** | **FastAPI & Uvicorn** | High-performance async REST gateway with OpenAPI schema, CORS middleware, thread-safe operational metrics collector, and Pydantic v2 data validation. |
-| **Database & ORM** | **PostgreSQL 16 & Alembic** | SQLAlchemy 2.0 DeclarativeBase, Psycopg 3 binary driver, and 4 automated Alembic schema migrations. |
+| **Database & ORM** | **PostgreSQL 16 & Alembic** | SQLAlchemy 2.0 DeclarativeBase, Psycopg 3 binary driver, and 5 automated Alembic schema migrations (`001` through `005_activity_lifecycle`). |
 | **ML Models** | **PyTorch 2.x & LightGBM** | PyTorch carbon-weighted autoencoders, LightGBM residual regressors, and dual-pinball CQR estimators. |
+| **Forecasting Engine** | **LightGBM Direct Multi-Horizon** | Leakage-safe 7-day direct forward autoregressive regressor with CQR conformal calibration (94.96% empirical coverage). |
 | **OOD & Guardrails** | **Mahalanobis Estimator** | 15-D manifold density detector calibrated against $\chi^2_{15}$ distribution; triggers dynamic CQR interval dilation (+15% / +35%). |
 | **Explainability** | **TreeSHAP (shap)** | Exact additive C++ feature attribution satisfying local additive efficiency axiom ($\sum \phi_j + \phi_0 = f(x)$). |
 | **Uncertainty** | **Mondrian CQR** | Non-parametric split conformal calibration with finite-sample coverage per demographic stratum. |
 | **Safety & Audit** | **AST Grounding & Circuit Breaker** | Strict regex/AST guardrail validating LLM output numbers against physical JSON contracts (zero hallucinations). |
-| **Testing & QA** | **Pytest & Playwright E2E** | 106 backend pytest tests + 7 Playwright Chromium E2E tests + 15 real PostgreSQL lifecycle checks + 6 research benchmarks (A–F) + strict fail-closed CI. |
+| **Testing & QA** | **Pytest & Playwright E2E** | 121 backend pytest tests + 7 Playwright Chromium E2E tests + 15 real PostgreSQL lifecycle checks + 7 research benchmarks (A–G) + strict fail-closed CI. |
 
 ---
 
@@ -210,24 +212,24 @@ docker compose up --build
 
 ## 5. How to Run Tests & Empirical Research Benchmarks
 
-### **1. Run Full Backend Test Suite (106 Passing Tests — 100% Green)**
+### **1. Run Full Backend Test Suite (121 Passing Tests — 100% Green)**
 ```bash
 pytest tests/ -v
 ```
-*Validates dimensional normalization, GUM analytical error propagation, Mondrian conformal calibration, OOD detection propagation, property invariants, and LLM guardrails across 106 automated tests.*
+*Validates dimensional normalization, GUM analytical error propagation, Mondrian conformal calibration, OOD detection propagation, property invariants, LLM guardrails, schema-driven activity lifecycle CRUD & immutable audit delta tracking, and direct multi-horizon 7-day forecasting across 121 automated tests.*
 
-### **2. Run Browser E2E Tests (Playwright Chromium)**
+### **2. Run Browser E2E Tests (Playwright Chromium — 7/7 Passing)**
 ```bash
 cd frontend
 npm run test:e2e
 ```
-*Executes 7 headless browser tests verifying end-to-end functionality across Dashboard, Emissions, What-If sandbox, Empirical Benchmarks, Factor Catalog, Operations Telemetry, and Compliance views.*
+*Executes 7 headless browser tests verifying end-to-end functionality across Dashboard, Activity Logging & Audit Trace, 7-Day Forecasting with numeric axes & tooltips, Emissions calculations, What-If sandbox, Empirical Benchmarks, and Factor Catalog.*
 
 ### **3. Run Real PostgreSQL Lifecycle Verification (15 Passing Checks)**
 ```bash
 python scripts/verify_postgres.py
 ```
-*Spins up/connects to real PostgreSQL, runs Alembic migrations from empty DB (17 tables), seeds 23 certified emission factors, tests JWT auth, batch ingestion, ML residual calculation, receipt replay reproducibility, what-if simulation, assistant chat, and verifies data survival after full engine disposal and restart.*
+*Spins up/connects to real PostgreSQL, runs Alembic migrations from empty DB (18 tables), seeds 23 certified emission factors, tests JWT auth, batch ingestion, ML residual calculation, receipt replay reproducibility, what-if simulation, assistant chat, and verifies data survival after full engine disposal and restart.*
 
 ### **4. Run Production Guards Check**
 ```bash
@@ -235,17 +237,18 @@ python scripts/verify_production.py
 ```
 *Enforces zero arithmetic hallucinations, zero unverified synthetic constants, and strict fail-closed security invariants.*
 
-### **5. Run Complete Empirical Research Benchmarks (Experiments A – F & Ablation)**
+### **5. Run Complete Empirical Research Benchmarks (Experiments A – G & Ablation)**
 ```bash
 python carbonq/benchmarks/run_all.py
 ```
-*Executes all 6 empirical benchmark experiments and component ablation study, saving structured results to `results/*.csv` and `results/*.json`:*
+*Executes all 7 empirical benchmark experiments and component ablation study, saving structured results to `results/*.csv` and `results/*.json`:*
 - **Exp A:** Architecture Comparison (Direct ML vs. Physics-Bounded Hybrid Residual)
 - **Exp B:** Missing-Data Reconstruction Across Injected Gaps (MICE, MissForest, Carbon-Weighted Autoencoder)
 - **Exp C:** Generalization Split Protocols (Random, Temporal, Participant-Disjoint NSSO Cohorts)
 - **Exp D:** Conformal Uncertainty Calibration (Gaussian, Quantile, Pooled CQR, Mondrian CQR)
 - **Exp E:** Out-Of-Distribution (OOD) & Covariate Shift Detection Benchmark (In-Dist, Near-OOD, Far-OOD, Hard Anomaly)
 - **Exp F:** TreeSHAP Faithfulness & Multi-Sector Pareto Abatement Optimization (P1 Transit, P2 Solar, P3 Diet, P4 Compound Net-Zero)
+- **Exp G:** 7-Day Direct Multi-Horizon Forecast Temporal Backtesting across 5,600 forecast points (LightGBM vs. Persistence vs. 7-Day Rolling Mean; 8.88% MAE reduction, 94.96% empirical conformal coverage)
 - **Ablation A0–A5:** Component isolation proving marginal value of each architectural layer.
 
 ### **6. Run Lint, Format & Static Type Checks (Fail-Closed CI Standard)**
@@ -315,14 +318,14 @@ The CarbonQ dashboard (CarbonLab UI) features 10 specialized views:
 | Route Path | Module Name | Primary Purpose & Features |
 |---|---|---|
 | `/` | **Overview** | Executive summary, total gross emissions, PCAF Tier-2 coverage, cohort breakdown, and daily footprint breakdown. |
-| `/activities` | **Activities** | Dimensional activity logger (Transport, Electricity, Food, Waste, Consumables) with live unit conversion and missingness flags. |
+| `/activities` | **Activities** | Schema-driven activity logger (Transport, Electricity, Food, Waste, Consumables) with live unit conversion, deterministic server calculation preview, interactive ledger table, category filter, modal audit trail, editing with automatic recalculation, and soft delete. |
 | `/emissions` | **Emissions & Waterfalls** | Deep breakdown of $E_{\text{base}}$, $\hat{R}_{\text{proj}}$, Mondrian CQR intervals, and interactive TreeSHAP waterfall charts. |
 | `/insights` | **Insights & Anomaly Audit** | Outlier detection, temperature efficiency metrics, congestion idling penalties, and high-impact reduction recommendations. |
-| `/forecast` | **Forecast & Trends** | 30-day forward footprint projection with seasonal confidence bands and goal tracking. |
+| `/forecast` | **Forecast & Trends** | 7-Day forward footprint projection powered by `CarbonForecastEngine`, featuring numeric axes ($kg\text{ CO}_2e$ and dates), vertical "TODAY" origin divider, solid observed history line, dashed predicted projection line, 90% CQR conformal shaded ribbon, interactive tooltips, horizon table toggle, and 4 KPI summary cards. |
 | `/what-if` | **What-If Sandbox** | Real-time counterfactual simulator (e.g., substituting Petrol Car with Metro Rail) showing instant $\Delta E$ abatement. |
 | `/assistant` | **AI Assistant Audit** | Interactive chat assistant backed by AST/Regex zero-math verifier to explain receipt calculations without hallucinations. |
-| `/factors` | **Factor Registry** | Interactive catalog of 21 certified emission factors (CEA, ARAI, NIN IFCT, CMU) with provenance citations and SHA-256 hashes. |
-| `/research` | **Research Benchmarks** | Live view of empirical research experiments A–D comparing Direct ML vs. Bounded Hybrid architectures. |
+| `/factors` | **Factor Registry** | Interactive catalog of 23 certified statutory emission factors (CEA, ARAI, NIN IFCT, CMU) with provenance citations and SHA-256 hashes. |
+| `/research` | **Research Benchmarks** | Live view of empirical research experiments A–G comparing Direct ML vs. Bounded Hybrid architectures. |
 | `/settings` | **Settings & Governance** | System settings, data-quality controls, and governance configuration. |
 
 ---
@@ -331,7 +334,16 @@ The CarbonQ dashboard (CarbonLab UI) features 10 specialized views:
 
 | HTTP Method | Route Endpoint | Payload Summary | Description & Enforced Invariant |
 |---|---|---|---|
+| `POST` | `/api/v1/activities` | `{"user_id": "...", "category": "...", "activity_name": "...", "quantity": ..., "unit": "..."}` | Ingests single activity record, executes deterministic GUM calculation, binds factor provenance, and creates immutable audit log in PostgreSQL. |
+| `POST` | `/api/v1/activities/preview` | `{"category": "...", "activity_name": "...", "quantity": ..., "unit": "..."}` | Computes real-time deterministic preview of emissions ($kg\text{ CO}_2e$) and uncertainty without database mutation. |
+| `GET` | `/api/v1/activities` | Query params: `user_id`, `category`, `start_date`, `end_date`, `location`, `limit`, `offset` | Fetches filtered, paginated ledger of active activities with statutory factor lineage and audit metadata. |
+| `GET` | `/api/v1/activities/{id}` | Path param `id` | Inspects single activity record with complete calculation provenance, factor ID/version/source, and engine version. |
+| `PUT` | `/api/v1/activities/{id}` | `{"quantity": ..., "unit": "...", ...}` | Updates activity, triggers deterministic recalculation, records updated timestamp, and persists immutable delta audit log. |
+| `DELETE` | `/api/v1/activities/{id}` | Path param `id` | Soft deletes activity record (`is_deleted=True`, `deleted_at=now`), preserves historical audit history, and records deletion in audit trail. |
+| `GET` | `/api/v1/activities/{id}/audit` | Path param `id` | Retrieves complete immutable audit history log for an activity record including action types, previous values, and new values. |
 | `POST` | `/api/v1/activities/batch` | `{"user_id": "...", "activities": [...], "trip_vectors": [...]}` | Ingests dimensional activity records with automatic normalization; accepts edge-compressed trip vectors as `tier3_sensor_telemetry`. Empty/unknown input is an explicit 422, never a guessed zero. |
+| `GET` | `/api/v1/forecast/7-day` | Query params: `user_id`, `start_date` | Generates 7-day multi-horizon carbon forecast ($y_{t+1} \dots y_{t+7}$) with 90% CQR conformal prediction intervals ($lower \le point \le upper$). |
+| `GET` | `/api/v1/forecast/evaluation` | None | Retrieves empirical backtest evaluation report across 5,600 forecast points (MAE, RMSE, baseline comparisons, empirical coverage, freshness). |
 | `POST` | `/api/v1/emissions/calculate` | `{"user_id": "...", "calculation_date": "YYYY-MM-DD", "context": {"stratum": 1}}` | Executes end-to-end hybrid estimation, GUM error propagation, CQR 90% interval, and TreeSHAP waterfall decomposition. |
 | `GET` | `/api/v1/calculations/{id}` | Path param `id` | Fetches immutable calculation contract with pinned factor lineages and cryptographic receipt hash. |
 | `POST` | `/api/v1/calculations/{id}/replay` | Path param `id` | Deterministic replay engine verifying mathematical reproducibility down to $\Delta = 0.000000\text{ kg}$. |
@@ -340,7 +352,7 @@ The CarbonQ dashboard (CarbonLab UI) features 10 specialized views:
 | `POST` | `/api/v1/assistant/chat` | `{"calculation_id": "...", "user_message": "..."}` | Guardrailed conversational LLM auditor grounded in the immutable contract JSON. |
 | `GET` | `/api/v1/audit/provenance/{id}` | Path param `id` | Cryptographic Merkle provenance trail linking calculation to verified regulatory filings. |
 | `GET` | `/api/v1/audit/dossier/{batch_id}?format=json\|pdf` | Path param `batch_id` (calculation id, else user id) | Signed ISO 14064-3 assurance dossier: JSON-LD with Merkle proofs, or Section-6 PDF summary. |
-| `GET` | `/api/v1/factors` | None | Certified 21-factor registry catalog with versions, citations, uncertainty ratings, and the live marginal grid factor flag. |
+| `GET` | `/api/v1/factors` | None | Certified 23-factor registry catalog with versions, citations, uncertainty ratings, and the live marginal grid factor flag. |
 
 ---
 
@@ -394,4 +406,6 @@ templates in [`.github/ISSUE_TEMPLATE/`](.github/ISSUE_TEMPLATE/):
 | **#7** | **Quality Assurance / E2E** | `test(frontend): Playwright Browser E2E Test Suite for Dashboard, Calculations & Sandbox` | ✅ Done · `frontend/e2e/app.spec.ts` (7/7 passing tests) |
 | **#8** | **Scientific Benchmarks** | `feat(benchmarks): Empirical Experiments E (OOD Regimes) & F (TreeSHAP & Pareto Abatement)` | ✅ Done · `carbonq/benchmarks/exp_e_ood.py`, `exp_f_abatement.py` |
 | **#9** | **DevOps & Containers** | `ci(docker,ci): Multi-Stage Non-Root Production Dockerfiles & Fail-Closed CI Pipeline` | ✅ Done · `.github/workflows/ci.yml` (Zero `\|\| true`, 100% green) |
+| **#10** | **Activity Logging & Lifecycle** | `feat(activities): Schema-Driven Activity CRUD, Deterministic GUM Calculation, Idempotent Writes & Audit Trail` | ✅ Done · `carbonq/api/v1/activities.py`, `005_activity_lifecycle.py` |
+| **#11** | **Forecasting Engine & Backtesting** | `feat(forecasting): Direct Multi-Horizon 7-Day Forecast Engine, Conformal Calibration & Exp G Benchmark` | ✅ Done · `carbonq/models/forecast_engine.py`, `exp_g_forecast.py` |
 

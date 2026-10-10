@@ -1,18 +1,28 @@
 import { defineConfig } from '@playwright/test';
 import fs from 'fs';
 
-const defaultBrowserPath = fs.existsSync('/usr/bin/brave-browser')
-  ? '/usr/bin/brave-browser'
-  : undefined;
+let defaultBrowserPath: string | undefined = undefined;
+try {
+  if (fs.existsSync('/usr/bin/brave-browser')) {
+    const real = fs.realpathSync('/usr/bin/brave-browser');
+    if (fs.existsSync(real)) {
+      defaultBrowserPath = '/usr/bin/brave-browser';
+    }
+  }
+} catch {
+  defaultBrowserPath = undefined;
+}
+
 const executablePath = process.env.CHROMIUM_PATH || defaultBrowserPath;
+const port = process.env.PORT || '3005';
 
 export default defineConfig({
   testDir: './e2e',
-  timeout: 30000,
+  timeout: 45000,
   retries: 0,
   workers: 1,
   use: {
-    baseURL: 'http://localhost:3000',
+    baseURL: `http://localhost:${port}`,
     headless: true,
     launchOptions: {
       ...(executablePath ? { executablePath } : {}),
@@ -20,9 +30,9 @@ export default defineConfig({
     },
   },
   webServer: {
-    command: 'npm start',
-    url: 'http://localhost:3000',
-    reuseExistingServer: true,
-    timeout: 30000,
+    command: `npx next start -p ${port}`,
+    url: `http://localhost:${port}`,
+    reuseExistingServer: false,
+    timeout: 45000,
   },
 });

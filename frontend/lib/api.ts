@@ -7,11 +7,20 @@
  */
 
 import {
+  ActivityAuditLog,
   ActivityItemInput,
+  ActivityListResponse,
+  ActivityPreviewRequest,
+  ActivityPreviewResponse,
+  ActivityRecord,
+  ActivityUpdateRequest,
   AssistantChatResponse,
   CalculationContract,
   FactorRegistryResponse,
+  ForecastEvaluationResponse,
   OperationalContext,
+  SevenDayForecastResponse,
+  SingleActivityCreateRequest,
   WhatIfModification,
   WhatIfResponse,
 } from '../types/carbon';
@@ -133,4 +142,73 @@ export interface HealthResponse {
 
 export function fetchHealth(): Promise<HealthResponse> {
   return request<HealthResponse>('/health');
+}
+
+export function previewActivity(payload: ActivityPreviewRequest): Promise<ActivityPreviewResponse> {
+  return postJson<ActivityPreviewResponse>('/api/v1/activities/preview', payload);
+}
+
+export function createActivity(payload: SingleActivityCreateRequest): Promise<ActivityRecord> {
+  return postJson<ActivityRecord>('/api/v1/activities', payload);
+}
+
+export function fetchActivities(params?: {
+  user_id?: string;
+  start_date?: string;
+  end_date?: string;
+  category?: string;
+  include_deleted?: boolean;
+  limit?: number;
+  offset?: number;
+}): Promise<ActivityListResponse> {
+  const q = new URLSearchParams();
+  if (params?.user_id) q.set('user_id', params.user_id);
+  if (params?.start_date) q.set('start_date', params.start_date);
+  if (params?.end_date) q.set('end_date', params.end_date);
+  if (params?.category) q.set('category', params.category);
+  if (params?.include_deleted !== undefined) q.set('include_deleted', String(params.include_deleted));
+  if (params?.limit !== undefined) q.set('limit', String(params.limit));
+  if (params?.offset !== undefined) q.set('offset', String(params.offset));
+  const queryStr = q.toString() ? `?${q.toString()}` : '';
+  return request<ActivityListResponse>(`/api/v1/activities${queryStr}`);
+}
+
+export function updateActivity(
+  id: string,
+  payload: ActivityUpdateRequest,
+  userId?: string
+): Promise<ActivityRecord> {
+  const query = userId ? `?user_id=${encodeURIComponent(userId)}` : '';
+  return request<ActivityRecord>(`/api/v1/activities/${id}${query}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteActivity(
+  id: string,
+  userId?: string
+): Promise<{ status: string; message: string; id: string }> {
+  const query = userId ? `?user_id=${encodeURIComponent(userId)}` : '';
+  return request<{ status: string; message: string; id: string }>(`/api/v1/activities/${id}${query}`, {
+    method: 'DELETE',
+  });
+}
+
+export function fetchActivityAudit(
+  id: string,
+  userId?: string
+): Promise<ActivityAuditLog[]> {
+  const query = userId ? `?user_id=${encodeURIComponent(userId)}` : '';
+  return request<ActivityAuditLog[]>(`/api/v1/activities/${id}/audit${query}`);
+}
+
+export function fetchSevenDayForecast(userId?: string): Promise<SevenDayForecastResponse> {
+  const q = userId ? `?user_id=${encodeURIComponent(userId)}` : '';
+  return request<SevenDayForecastResponse>(`/api/v1/forecast/7-day${q}`);
+}
+
+export function fetchForecastEvaluation(): Promise<ForecastEvaluationResponse> {
+  return request<ForecastEvaluationResponse>('/api/v1/forecast/evaluation');
 }

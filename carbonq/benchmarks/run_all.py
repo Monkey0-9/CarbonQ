@@ -34,6 +34,7 @@ from carbonq.benchmarks.exp_c_splits import run_experiment_c  # noqa: E402
 from carbonq.benchmarks.exp_d_conformal import run_experiment_d  # noqa: E402
 from carbonq.benchmarks.exp_e_ood import run_experiment_e  # noqa: E402
 from carbonq.benchmarks.exp_f_abatement import run_experiment_f  # noqa: E402
+from carbonq.benchmarks.exp_g_forecast import run_experiment_g  # noqa: E402
 from carbonq.data_engine.external_loader import evaluate_on_external_benchmark  # noqa: E402
 from carbonq.data_engine.splits import get_participant_disjoint_split  # noqa: E402
 from carbonq.data_engine.synthetic_generator import generate_longitudinal_dataset  # noqa: E402
@@ -145,6 +146,10 @@ def main():
     )
     print()
 
+    print("Executing Experiment G: Multi-Horizon Forecasting & Temporal Backtesting...")
+    run_experiment_g()
+    print()
+
     elapsed = time.time() - t_start
     summary = {
         "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
@@ -158,6 +163,7 @@ def main():
             "exp_d",
             "exp_e",
             "exp_f",
+            "exp_g_forecast",
             "ablation_a0_a5",
             "external_validation",
         ],
@@ -172,6 +178,7 @@ def main():
             "results/ood_benchmark.json",
             "results/abatement.csv",
             "results/abatement.json",
+            "results/forecast_evaluation.json",
             "results/ablation.csv",
             "results/ablation.json",
             "results/ablation_metrics.json",

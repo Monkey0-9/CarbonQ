@@ -6,13 +6,14 @@ Implements CRUD, contract serialization, and tamper-evident audit logging.
 import hashlib
 import json
 from datetime import date, datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 from uuid import uuid4
 
 from sqlalchemy.orm import Session
 
 from carbonq.db.models import (
     Activity,
+    ActivityAuditLog,
     AuditLog,
     Calculation,
     CalculationInput,
@@ -67,9 +68,20 @@ class CarbonRepository:
     def record_activities(
         self, user_id: str, activity_date: date, activities: List[Dict[str, Any]]
     ) -> List[Activity]:
-        """Saves batch activities with normalized quantities."""
+        """Saves batch activities with normalized quantities, individual emissions, and audit log."""
         saved_records = []
         for act in activities:
+            idem_key = act.get("idempotency_key")
+            if idem_key:
+                existing = (
+                    self.db.query(Activity)
+                    .filter_by(user_id=user_id, idempotency_key=idem_key, is_deleted=False)
+                    .first()
+                )
+                if existing:
+                    saved_records.append(existing)
+                    continue
+
             rec = Activity(
                 user_id=user_id,
                 activity_date=activity_date,
@@ -81,11 +93,157 @@ class CarbonRepository:
                 normalized_unit=act["normalized_unit"],
                 factor_id=act["factor_id"],
                 quality_grade=act.get("quality_grade", "tier1_self_reported"),
+                location=act.get("location", "Bengaluru, IN"),
+                source=act.get("source", "sensor_telemetry"),
+                co2e_kg=float(act.get("co2e_kg", 0.0)),
+                uncertainty_kg=float(act.get("uncertainty_kg", 0.0)),
+                uncertainty_pct=float(act.get("uncertainty_pct", 0.0)),
+                factor_version=act.get("factor_version"),
+                factor_source=act.get("factor_source"),
+                calculation_engine_version=act.get("calculation_engine_version", "1.3.0"),
+                idempotency_key=idem_key,
+                is_deleted=False,
             )
             self.db.add(rec)
+            self.db.flush()
+
+            audit = ActivityAuditLog(
+                activity_id=rec.id,
+                user_id=user_id,
+                action="CREATED",
+                old_values=None,
+                new_values={
+                    "raw_quantity": rec.raw_quantity,
+                    "raw_unit": rec.raw_unit,
+                    "category": rec.category,
+                    "activity_type": rec.activity_type,
+                    "co2e_kg": rec.co2e_kg,
+                    "factor_id": rec.factor_id,
+                },
+                factor_id=rec.factor_id,
+                engine_version=rec.calculation_engine_version,
+            )
+            self.db.add(audit)
             saved_records.append(rec)
         self.db.commit()
         return saved_records
+
+    def get_activity(self, activity_id: str, user_id: str) -> Optional[Activity]:
+        """Fetches a specific activity record belonging to the user."""
+        return self.db.query(Activity).filter_by(id=activity_id, user_id=user_id).first()
+
+    def list_activities(
+        self,
+        user_id: str,
+        *,
+        start_date: Optional[date] = None,
+        end_date: Optional[date] = None,
+        category: Optional[str] = None,
+        include_deleted: bool = False,
+        limit: int = 100,
+        offset: int = 0,
+    ) -> Tuple[List[Activity], int]:
+        """Lists and filters activities for a user with total count."""
+        q = self.db.query(Activity).filter(Activity.user_id == user_id)
+        if not include_deleted:
+            q = q.filter(Activity.is_deleted.is_(False))
+        if start_date:
+            q = q.filter(Activity.activity_date >= start_date)
+        if end_date:
+            q = q.filter(Activity.activity_date <= end_date)
+        if category:
+            q = q.filter(Activity.category == category)
+        total = q.count()
+        records = (
+            q.order_by(Activity.activity_date.desc(), Activity.created_at.desc())
+            .offset(offset)
+            .limit(limit)
+            .all()
+        )
+        return records, total
+
+    def update_activity(
+        self,
+        activity_id: str,
+        user_id: str,
+        updates: Dict[str, Any],
+    ) -> Optional[Activity]:
+        """Updates activity fields, records audit delta, and updates timestamp."""
+        act = self.get_activity(activity_id, user_id)
+        if not act or act.is_deleted:
+            return None
+
+        old_vals = {
+            "raw_quantity": act.raw_quantity,
+            "raw_unit": act.raw_unit,
+            "category": act.category,
+            "activity_type": act.activity_type,
+            "co2e_kg": act.co2e_kg,
+            "uncertainty_kg": act.uncertainty_kg,
+            "factor_id": act.factor_id,
+            "location": act.location,
+            "source": act.source,
+        }
+
+        for k, v in updates.items():
+            if hasattr(act, k) and v is not None:
+                setattr(act, k, v)
+        act.updated_at = datetime.utcnow()
+
+        audit = ActivityAuditLog(
+            activity_id=act.id,
+            user_id=user_id,
+            action="UPDATED",
+            old_values=old_vals,
+            new_values={
+                "raw_quantity": act.raw_quantity,
+                "raw_unit": act.raw_unit,
+                "category": act.category,
+                "activity_type": act.activity_type,
+                "co2e_kg": act.co2e_kg,
+                "uncertainty_kg": act.uncertainty_kg,
+                "factor_id": act.factor_id,
+                "location": act.location,
+                "source": act.source,
+            },
+            factor_id=act.factor_id,
+            engine_version=act.calculation_engine_version,
+        )
+        self.db.add(audit)
+        self.db.commit()
+        self.db.refresh(act)
+        return act
+
+    def delete_activity(self, activity_id: str, user_id: str) -> bool:
+        """Soft-deletes (archives) an activity record and writes an audit event."""
+        act = self.get_activity(activity_id, user_id)
+        if not act or act.is_deleted:
+            return False
+        act.is_deleted = True
+        act.deleted_at = datetime.utcnow()
+        act.updated_at = datetime.utcnow()
+
+        audit = ActivityAuditLog(
+            activity_id=act.id,
+            user_id=user_id,
+            action="DELETED",
+            old_values={"is_deleted": False},
+            new_values={"is_deleted": True, "deleted_at": act.deleted_at.isoformat()},
+            factor_id=act.factor_id,
+            engine_version=act.calculation_engine_version,
+        )
+        self.db.add(audit)
+        self.db.commit()
+        return True
+
+    def get_activity_audit_logs(self, activity_id: str, user_id: str) -> List[ActivityAuditLog]:
+        """Returns chronological audit trail for a given activity."""
+        return (
+            self.db.query(ActivityAuditLog)
+            .filter_by(activity_id=activity_id, user_id=user_id)
+            .order_by(ActivityAuditLog.created_at.desc())
+            .all()
+        )
 
     def save_computation_contract(
         self,
