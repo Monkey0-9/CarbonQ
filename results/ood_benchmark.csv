@@ -1,0 +1,5 @@
+Evaluation Cohort / Regime,Sample Count,Mean Mahalanobis Score,In-Distribution (%),Near-OOD (%),Far-OOD (%),Mitigation Protocol
+Nominal Holdout (In-Distribution),4500,5.36,58.1%,35.1%,6.8%,Standard Metrological Ingestion
+Moderate Climate & Traffic Shift (Near-OOD),4500,5.79,44.3%,44.0%,11.7%,"Widen CQR Interval (+15%), Retain Point Estimate"
+Severe Heatwave & Gridlock Shock (Far-OOD),4500,8.65,0.0%,8.0%,92.0%,"Widen CQR Interval (+35%), Lower Confidence to 70%"
+Extreme Physical Telemetry Anomaly (Hard-OOD),500,15.0,0.0%,0.0%,100.0%,"Trigger FAR_OOD Alarm, Flag Physical Breach"

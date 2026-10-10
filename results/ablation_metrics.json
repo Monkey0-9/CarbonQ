@@ -5,5 +5,5 @@
   "unconstrained_violation_rate_pct": 0.0,
   "hybrid_violation_rate_pct": 0.0,
   "conformal_empirical_coverage_pct": 85.4,
-  "ood_flagged_test_rate_pct": 99.29
+  "ood_flagged_test_rate_pct": 41.91
 }

@@ -35,4 +35,7 @@ Thumbs.db
 .hypothesis/
 .playwright-mcp/
 .kilo/
+.serena/
+test-results/
+frontend/test-results/
 *.tsbuildinfo

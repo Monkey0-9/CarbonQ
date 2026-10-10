@@ -6,10 +6,11 @@ GET /api/v1/audit/provenance/{id}
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import JSONResponse, Response
 from sqlalchemy.orm import Session
-from carbonq.db.session import get_db
-from carbonq.db.repository import CarbonRepository
-from carbonq.db.models import AuditLog
+
 from carbonq.assurance.dossier import build_dossier, render_dossier_pdf
+from carbonq.db.models import AuditLog
+from carbonq.db.repository import CarbonRepository
+from carbonq.db.session import get_db
 
 router = APIRouter(prefix="/audit", tags=["Audit & Provenance"])
 
@@ -26,10 +27,15 @@ def get_audit_provenance(calculation_id: str, db: Session = Depends(get_db)):
     if not contract:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Calculation record '{calculation_id}' not found."
+            detail=f"Calculation record '{calculation_id}' not found.",
         )
 
-    audit_entry = db.query(AuditLog).filter_by(calculation_id=calculation_id).order_by(AuditLog.created_at.desc()).first()
+    audit_entry = (
+        db.query(AuditLog)
+        .filter_by(calculation_id=calculation_id)
+        .order_by(AuditLog.created_at.desc())
+        .first()
+    )
     comp_hash = audit_entry.computation_hash if audit_entry else "00000000000000000000000000000000"
 
     return {
@@ -46,14 +52,14 @@ def get_audit_provenance(calculation_id: str, db: Session = Depends(get_db)):
             "final_hybrid_co2e": contract.metrics.final_hybrid_co2e,
             "conformal_90_interval": [
                 contract.conformal_uncertainty.lower_bound,
-                contract.conformal_uncertainty.upper_bound
-            ]
+                contract.conformal_uncertainty.upper_bound,
+            ],
         },
         "metrics": contract.metrics.model_dump(),
         "factor_lineage": [p.model_dump() for p in contract.provenance],
         "provenance": [p.model_dump() for p in contract.provenance],
         "category_breakdown": {k: v.model_dump() for k, v in contract.category_breakdown.items()},
-        "top_drivers": [d.model_dump() for d in contract.shap_drivers]
+        "top_drivers": [d.model_dump() for d in contract.shap_drivers],
     }
 
 

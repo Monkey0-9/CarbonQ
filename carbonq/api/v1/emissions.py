@@ -30,7 +30,9 @@ get_models = _engine.get_models
 router = APIRouter(prefix="/emissions", tags=["Emissions"])
 
 
-@router.post("/calculate", response_model=ImmutableCarbonComputationContract, status_code=status.HTTP_200_OK)
+@router.post(
+    "/calculate", response_model=ImmutableCarbonComputationContract, status_code=status.HTTP_200_OK
+)
 @limiter.limit("30/minute")
 def calculate_daily_emissions(
     payload: CalculateEmissionsRequest,
@@ -63,8 +65,10 @@ def calculate_daily_emissions(
         try:
             act_date = datetime.strptime(payload.calculation_date, "%Y-%m-%d").date()
         except ValueError as exc:
-            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                                detail="Invalid calculation_date format (YYYY-MM-DD)") from exc
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Invalid calculation_date format (YYYY-MM-DD)",
+            ) from exc
         db_acts = db.query(Activity).filter_by(user_id=str(user.id), activity_date=act_date).all()
         act_list = [
             {
@@ -80,7 +84,7 @@ def calculate_daily_emissions(
         if not act_list:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail=f"No activity records found for user '{payload.user_id}' on {payload.calculation_date}. At least one activity is required."
+                detail=f"No activity records found for user '{payload.user_id}' on {payload.calculation_date}. At least one activity is required.",
             )
 
     ctx = payload.context.model_dump() if payload.context else None
@@ -93,5 +97,7 @@ def calculate_daily_emissions(
             db=db,
         )
     except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
+        ) from exc
     return result["contract"]

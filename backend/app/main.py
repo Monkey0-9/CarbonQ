@@ -5,8 +5,8 @@ trained LightGBM residual learning, Conformal Quantile Regression (CQR),
 and TreeSHAP feature attributions.
 """
 
-import sys
 import os
+import sys
 
 # Ensure repository root is on sys.path so carbonq package is fully discoverable
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))

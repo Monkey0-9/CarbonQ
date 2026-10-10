@@ -5,15 +5,15 @@ across missingness probabilities p in {0.10, 0.20, 0.30, 0.40, 0.50}.
 Target: Section 9 Missingness Benchmark Table.
 """
 
+from typing import List
+
 import numpy as np
 import pandas as pd
-from typing import Dict, Any, List
-from sklearn.impute import SimpleImputer
-from sklearn.experimental import enable_iterative_imputer
-from sklearn.impute import IterativeImputer
 from sklearn.ensemble import ExtraTreesRegressor
+from sklearn.experimental import enable_iterative_imputer  # noqa: F401
+from sklearn.impute import IterativeImputer, SimpleImputer
 
-from carbonq.data_engine.missingness_injector import inject_mar, ACTIVITY_COLUMNS
+from carbonq.data_engine.missingness_injector import ACTIVITY_COLUMNS, inject_mar
 from carbonq.models.carbon_autoencoder import CarbonImputer
 
 # Emission factors vector corresponding to ACTIVITY_COLUMNS
@@ -30,14 +30,14 @@ def compute_carbon_from_activities(act_matrix: np.ndarray, goods_co2e: np.ndarra
 def run_experiment_b(
     train_df: pd.DataFrame,
     test_df: pd.DataFrame,
-    missing_rates: List[float] = [0.10, 0.20, 0.30, 0.40, 0.50]
+    missing_rates: List[float] = [0.10, 0.20, 0.30, 0.40, 0.50],
 ) -> pd.DataFrame:
     """
     Executes Experiment B across the 5 missingness rates.
     """
     X_train_clean = train_df[ACTIVITY_COLUMNS].values
-    X_test_clean = test_df[ACTIVITY_COLUMNS].values
-    goods_test = (test_df["goods_items"].values * 8.5)
+    test_df[ACTIVITY_COLUMNS].values
+    goods_test = test_df["goods_items"].values * 8.5
     e_true_test = test_df["e_true"].values
 
     # Train Carbon-Weighted Imputer
@@ -66,7 +66,11 @@ def run_experiment_b(
         mae_mice = float(np.mean(np.abs(e_true_test - e_imp_mice)))
 
         # 3. MissForest (Iterative with ExtraTreesRegressor)
-        rf_imp = IterativeImputer(estimator=ExtraTreesRegressor(n_estimators=10, random_state=42), max_iter=3, random_state=42)
+        rf_imp = IterativeImputer(
+            estimator=ExtraTreesRegressor(n_estimators=10, random_state=42),
+            max_iter=3,
+            random_state=42,
+        )
         rf_imp.fit(X_train_clean[:1500])
         X_imp_rf = rf_imp.transform(X_test_missing)
         e_imp_rf = compute_carbon_from_activities(X_imp_rf, goods_test)
@@ -79,13 +83,15 @@ def run_experiment_b(
 
         reduction_vs_mice = ((mae_mice - mae_ours) / mae_mice * 100.0) if mae_mice > 0 else 0.0
 
-        results.append({
-            "Missingness Rate (p)": f"{int(p * 100)}% Missing",
-            "Mean Baseline MAE": f"{mae_mean:.2f} kg",
-            "Standard MICE MAE": f"{mae_mice:.2f} kg",
-            "MissForest MAE": f"{mae_rf:.2f} kg",
-            "Carbon-Weighted Imputer MAE": f"{mae_ours:.2f} kg",
-            "Error Reduction vs. MICE": f"-{reduction_vs_mice:.1f}%"
-        })
+        results.append(
+            {
+                "Missingness Rate (p)": f"{int(p * 100)}% Missing",
+                "Mean Baseline MAE": f"{mae_mean:.2f} kg",
+                "Standard MICE MAE": f"{mae_mice:.2f} kg",
+                "MissForest MAE": f"{mae_rf:.2f} kg",
+                "Carbon-Weighted Imputer MAE": f"{mae_ours:.2f} kg",
+                "Error Reduction vs. MICE": f"-{reduction_vs_mice:.1f}%",
+            }
+        )
 
     return pd.DataFrame(results)

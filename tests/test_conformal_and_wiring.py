@@ -7,18 +7,18 @@ Covers the regressions fixed during the completion pass:
 Target: ISO 14064-1 uncertainty reporting and deployment reproducibility.
 """
 
-import os
 import importlib
+import os
 
 import numpy as np
 import pytest
 
-from carbonq.models.cqr_uncertainty import ConformalQuantileCalibrator, MIN_GROUP_SIZE
-
+from carbonq.models.cqr_uncertainty import MIN_GROUP_SIZE, ConformalQuantileCalibrator
 
 # ---------------------------------------------------------------------------
 # Fixtures: small synthetic regression problem with known conformal behaviour
 # ---------------------------------------------------------------------------
+
 
 @pytest.fixture(scope="module")
 def synthetic_conformal_split():
@@ -48,14 +48,22 @@ def synthetic_conformal_split():
     X, y, groups = X[idx], y[idx], groups[idx]
     n_train = int(0.6 * len(y))
     n_calib = int(0.2 * len(y))
-    return (X[:n_train], y[:n_train],
-            X[n_train:n_train + n_calib], y[n_train:n_train + n_calib], groups[n_train:n_train + n_calib],
-            X[n_train + n_calib:], y[n_train + n_calib:], groups[n_train + n_calib:])
+    return (
+        X[:n_train],
+        y[:n_train],
+        X[n_train : n_train + n_calib],
+        y[n_train : n_train + n_calib],
+        groups[n_train : n_train + n_calib],
+        X[n_train + n_calib :],
+        y[n_train + n_calib :],
+        groups[n_train + n_calib :],
+    )
 
 
 # ---------------------------------------------------------------------------
 # Mondrian conformal calibration
 # ---------------------------------------------------------------------------
+
 
 def test_mondrian_calibration_produces_per_group_corrections(synthetic_conformal_split):
     """Mondrian calibration must emit a distinct correction per group."""
@@ -105,7 +113,9 @@ def test_mondrian_calibration_meets_coverage_per_group(synthetic_conformal_split
         lower, upper, _ = cqr.predict_interval(X_te, e_base, groups=g_te)
         for g in groups:
             mask = g_te == g
-            coverage[g].append(float(np.mean((e_true[mask] >= lower[mask]) & (e_true[mask] <= upper[mask]))))
+            coverage[g].append(
+                float(np.mean((e_true[mask] >= lower[mask]) & (e_true[mask] <= upper[mask])))
+            )
 
     for g in groups:
         mean_picp = float(np.mean(coverage[g]))
@@ -237,8 +247,16 @@ def test_legacy_checkpoint_without_groups_loads(tmp_path):
     model = lgb.LGBMRegressor(n_estimators=10, verbosity=-1).fit(X, y)
 
     path = str(tmp_path / "legacy.pkl")
-    joblib.dump({"alpha": 0.10, "lower_model": model, "upper_model": model,
-                 "q_correction": 0.5, "calibrated": True}, path)
+    joblib.dump(
+        {
+            "alpha": 0.10,
+            "lower_model": model,
+            "upper_model": model,
+            "q_correction": 0.5,
+            "calibrated": True,
+        },
+        path,
+    )
 
     loaded = ConformalQuantileCalibrator.load(path)
     assert loaded.group_corrections == {}
@@ -248,6 +266,7 @@ def test_legacy_checkpoint_without_groups_loads(tmp_path):
 # ---------------------------------------------------------------------------
 # Artifact path resolution (regression: silent fallback to heuristics)
 # ---------------------------------------------------------------------------
+
 
 def test_api_checkpoint_dir_resolves_to_real_checkpoints():
     """
@@ -278,7 +297,7 @@ def test_benchmark_dataset_path_resolves_to_repo_root():
     published numbers describe a different population than the shipped models.
     """
     repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    expected = os.path.join(repo_root, "data", "synthetic", "longitudinal_population.parquet")
+    os.path.join(repo_root, "data", "synthetic", "longitudinal_population.parquet")
 
     # Recompute the path exactly as run_all.py does.
     runner = os.path.join(repo_root, "carbonq", "benchmarks", "run_all.py")
@@ -293,6 +312,7 @@ def test_benchmark_dataset_path_resolves_to_repo_root():
 # API integration: Mondrian calibration is reachable end to end
 # ---------------------------------------------------------------------------
 
+
 def _calc_payload(stratum=None):
     ctx = {"ambient_temp_c": 34.0, "congestion_index": 1.35, "co_occupants": 1}
     if stratum is not None:
@@ -302,10 +322,18 @@ def _calc_payload(stratum=None):
         "calculation_date": "2026-10-02",
         "context": ctx,
         "activities": [
-            {"category": "transport", "activity_type": "car_petrol_compact",
-             "quantity": 22.0, "unit": "km"},
-            {"category": "electricity", "activity_type": "grid_power_net",
-             "quantity": 6.5, "unit": "kWh"},
+            {
+                "category": "transport",
+                "activity_type": "car_petrol_compact",
+                "quantity": 22.0,
+                "unit": "km",
+            },
+            {
+                "category": "electricity",
+                "activity_type": "grid_power_net",
+                "quantity": 6.5,
+                "unit": "kWh",
+            },
         ],
     }
 
@@ -313,6 +341,7 @@ def _calc_payload(stratum=None):
 def test_calculate_accepts_stratum_and_returns_valid_interval():
     """A supplied stratum must produce a well-formed conformal interval."""
     from fastapi.testclient import TestClient
+
     from carbonq.api.main import app
 
     client = TestClient(app)
@@ -330,6 +359,7 @@ def test_calculate_accepts_stratum_and_returns_valid_interval():
 def test_calculate_without_stratum_still_works():
     """Omitting the stratum must fall back to pooled calibration, not error."""
     from fastapi.testclient import TestClient
+
     from carbonq.api.main import app
 
     client = TestClient(app)
@@ -342,6 +372,7 @@ def test_calculate_without_stratum_still_works():
 def test_calculate_rejects_out_of_range_stratum():
     """An invalid stratum must be rejected by schema validation."""
     from fastapi.testclient import TestClient
+
     from carbonq.api.main import app
 
     client = TestClient(app)
@@ -356,6 +387,7 @@ def test_api_uses_trained_model_not_heuristic():
     proving the trained checkpoint path is active rather than the fallback.
     """
     from fastapi.testclient import TestClient
+
     from carbonq.api.main import app
 
     client = TestClient(app)
@@ -370,6 +402,7 @@ def test_api_uses_trained_model_not_heuristic():
 # ---------------------------------------------------------------------------
 # Deployment / environment wiring
 # ---------------------------------------------------------------------------
+
 
 def test_mock_ollama_flag_is_honoured(monkeypatch):
     """OLLAMA_ENABLED must actually be read, not just documented."""
@@ -395,10 +428,10 @@ def test_mock_ollama_drives_deterministic_fallback(monkeypatch):
 
     from carbonq.assistant import ollama_client
     from carbonq.schemas.contracts import (
-        ImmutableCarbonComputationContract,
-        ComputationMetrics,
         CategorySummary,
+        ComputationMetrics,
         ConformalUncertainty,
+        ImmutableCarbonComputationContract,
         ShapDriver,
     )
 
@@ -420,7 +453,9 @@ def test_mock_ollama_drives_deterministic_fallback(monkeypatch):
         ),
         category_breakdown={"transport": CategorySummary(co2e=3.06, percentage=31.4)},
         conformal_uncertainty=ConformalUncertainty(lower_bound=8.45, upper_bound=11.20),
-        shap_drivers=[ShapDriver(feature="congestion_index", attribution_kg=0.64, direction="positive")],
+        shap_drivers=[
+            ShapDriver(feature="congestion_index", attribution_kg=0.64, direction="positive")
+        ],
         provenance=[],
     )
 
@@ -435,6 +470,7 @@ def test_ollama_base_url_is_configurable(monkeypatch):
     """The daemon URL must be overridable for containerized deployments."""
     monkeypatch.setenv("OLLAMA_BASE_URL", "http://ollama:11434")
     from carbonq.assistant import ollama_client
+
     reloaded = importlib.reload(ollama_client)
     assert reloaded.OLLAMA_BASE_URL == "http://ollama:11434"
 
@@ -470,6 +506,7 @@ def test_requirements_include_postgres_driver():
 # ---------------------------------------------------------------------------
 # Regression: no surface may label a non-conformal band as "conformal"
 # ---------------------------------------------------------------------------
+
 
 def _repo_root():
     return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

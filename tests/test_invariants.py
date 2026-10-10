@@ -4,23 +4,19 @@ Target: ISO 14064-1, GHG Protocol Scope 3, and Scientific Audit Verification.
 Audience: JP Morgan Chase ESG, Apple, Amazon Sustainability, IBM Envizi.
 """
 
-import pytest
-import numpy as np
 import pandas as pd
-from carbonq.core.registry import registry
-from carbonq.core.normalization import normalize_quantity
-from carbonq.core.metrology_engine import calculate_activity_emission, calculate_baseline
-from carbonq.core.invariants import project_residual, compute_hybrid_emission, DELTA_MAX_PHYSICAL_DIVERGENCE
-from carbonq.data_engine.splits import get_participant_disjoint_split
+import pytest
+
 from carbonq.assistant.guardrail_verifier import verify_numerical_faithfulness
-from carbonq.assistant.circuit_breaker import generate_fallback_explanation
-from carbonq.schemas.contracts import (
-    ImmutableCarbonComputationContract,
-    ComputationMetrics,
-    CategorySummary,
-    ConformalUncertainty,
-    ShapDriver
+from carbonq.core.invariants import (
+    DELTA_MAX_PHYSICAL_DIVERGENCE,
+    compute_hybrid_emission,
+    project_residual,
 )
+from carbonq.core.metrology_engine import calculate_activity_emission, calculate_baseline
+from carbonq.core.normalization import normalize_quantity
+from carbonq.core.registry import registry
+from carbonq.data_engine.splits import get_participant_disjoint_split
 
 
 def test_scientific_invariant_zero_input():
@@ -32,7 +28,7 @@ def test_scientific_invariant_zero_input():
         "category": "transport",
         "activity_type": "car_petrol_compact",
         "raw_quantity": 0.0,
-        "raw_unit": "km"
+        "raw_unit": "km",
     }
     res = calculate_activity_emission(act)
     assert res["co2e_kg"] == 0.0
@@ -58,7 +54,7 @@ def test_scientific_invariant_negative_input_rejection():
         "category": "transport",
         "activity_type": "car_petrol_compact",
         "raw_quantity": -15.0,
-        "raw_unit": "km"
+        "raw_unit": "km",
     }
     with pytest.raises(ValueError):
         calculate_activity_emission(act_neg)
@@ -102,7 +98,9 @@ def test_participant_disjoint_leakage_guard():
             records.append({"persona_id": p, "day": d})
     df = pd.DataFrame(records)
 
-    train_df, val_df, test_df = get_participant_disjoint_split(df, train_personas_frac=0.80, val_personas_frac=0.10)
+    train_df, val_df, test_df = get_participant_disjoint_split(
+        df, train_personas_frac=0.80, val_personas_frac=0.10
+    )
 
     train_users = set(train_df["persona_id"].unique())
     val_users = set(val_df["persona_id"].unique())
@@ -123,7 +121,7 @@ def test_guardrail_adversarial_rejection():
         "calculation_date": "2026-10-02",
         "final_hybrid_co2e": 9.74,
         "baseline_co2e": 8.62,
-        "ml_residual_applied": 1.12
+        "ml_residual_applied": 1.12,
     }
 
     hallucinated_text = "Your emissions were calculated as 15.89 kg with an extra 42.1 kg penalty."

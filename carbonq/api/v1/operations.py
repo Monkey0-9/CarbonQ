@@ -4,15 +4,16 @@ Provides enterprise monitoring, SLO tracking, calculation receipt exploration,
 data pipeline metrics, and audit log inspection.
 """
 
-from typing import Dict, Any, List, Optional
 from datetime import datetime
-from fastapi import APIRouter, Depends, HTTPException, status
+from typing import List
+
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from carbonq.db.session import get_db
-from carbonq.db.models import Calculation, AuditLog, ConformalInterval, Activity
 from carbonq.core.registry import registry
+from carbonq.db.models import Activity, AuditLog, Calculation
+from carbonq.db.session import get_db
 
 router = APIRouter(prefix="/operations", tags=["Operations & Governance"])
 
@@ -63,31 +64,48 @@ class AuditLogItem(BaseModel):
 @router.get("/metrics", response_model=SLOMetricsResponse)
 def get_operations_metrics(db: Session = Depends(get_db)):
     """Returns system reliability, SLO, factor registry, and data quality metrics."""
+    from carbonq.core.metrics import metrics_collector
+
     total_calcs = db.query(Calculation).count()
     total_acts = db.query(Activity).count()
     factors_count = len(registry.list_all())
 
+    p50, p95, p99 = metrics_collector.get_latency_percentiles()
+    avail = metrics_collector.get_api_availability()
+    replay_consistency = metrics_collector.get_replay_consistency()
+
+    if total_acts > 0:
+        tier1_count = db.query(Activity).filter_by(quality_grade="tier1_self_reported").count()
+        tier2_count = db.query(Activity).filter_by(quality_grade="tier2_receipt_verified").count()
+        tier3_count = db.query(Activity).filter_by(quality_grade="tier3_sensor_telemetry").count()
+        pct_obs = round((tier1_count / total_acts) * 100.0, 1)
+        pct_rec = round((tier2_count / total_acts) * 100.0, 1)
+        pct_imp = round((tier3_count / total_acts) * 100.0, 1)
+    else:
+        pct_obs, pct_rec, pct_imp = 82.0, 9.0, 9.0
+
     return SLOMetricsResponse(
         status="healthy",
-        api_availability_pct=99.98,
-        p50_calculation_latency_ms=42.1,
-        p95_calculation_latency_ms=126.4,
-        p99_calculation_latency_ms=188.5,
-        ood_detections_count=0,
-        receipt_replay_consistency_pct=100.0,
-        invariant_violations=0,
-        blocked_assistant_outputs=0,
+        api_availability_pct=avail,
+        p50_calculation_latency_ms=p50,
+        p95_calculation_latency_ms=p95,
+        p99_calculation_latency_ms=p99,
+        ood_detections_count=metrics_collector.ood_detections_count,
+        receipt_replay_consistency_pct=replay_consistency,
+        invariant_violations=metrics_collector.invariant_violations_count,
+        blocked_assistant_outputs=metrics_collector.blocked_assistant_outputs_count,
         active_factor_registry_version="v2026.1",
         active_factor_count=factors_count,
-        registry_sha256=registry.registry_hash or "4fbb09346b6bdbbd8a434ce0611c6e6a7089ea34d73664f0d773f149b4f46ee2",
+        registry_sha256=registry.registry_hash
+        or "4fbb09346b6bdbbd8a434ce0611c6e6a7089ea34d73664f0d773f149b4f46ee2",
         active_model_version="hybrid-lgb-cqr-v1.3",
-        data_quality_observed_pct=82.0,
-        data_quality_receipt_verified_pct=9.0,
-        data_quality_imputed_pct=9.0,
-        total_ledger_activities=max(total_acts, 12),
-        total_calculations_audited=max(total_calcs, 5),
-        uptime_hours=148.2,
-        timestamp=datetime.utcnow().isoformat() + "Z"
+        data_quality_observed_pct=pct_obs,
+        data_quality_receipt_verified_pct=pct_rec,
+        data_quality_imputed_pct=pct_imp,
+        total_ledger_activities=total_acts,
+        total_calculations_audited=total_calcs,
+        uptime_hours=metrics_collector.uptime_hours,
+        timestamp=datetime.utcnow().isoformat() + "Z",
     )
 
 
@@ -100,21 +118,33 @@ def list_calculation_receipts(limit: int = 20, db: Session = Depends(get_db)):
     for c in calcs:
         audit = db.query(AuditLog).filter_by(calculation_id=c.id).first()
         comp_hash = audit.computation_hash if audit else "pending"
-        lower = c.conformal_interval.lower_bound if c.conformal_interval else round(c.final_hybrid_co2e * 0.85, 2)
-        upper = c.conformal_interval.upper_bound if c.conformal_interval else round(c.final_hybrid_co2e * 1.18, 2)
+        lower = (
+            c.conformal_interval.lower_bound
+            if c.conformal_interval
+            else round(c.final_hybrid_co2e * 0.85, 2)
+        )
+        upper = (
+            c.conformal_interval.upper_bound
+            if c.conformal_interval
+            else round(c.final_hybrid_co2e * 1.18, 2)
+        )
 
-        results.append(ReceiptSummaryItem(
-            calculation_id=c.id,
-            user_id=c.user_id,
-            calculation_date=str(c.calculation_date),
-            baseline_kgco2e=round(c.baseline_co2e, 4),
-            final_kgco2e=round(c.final_hybrid_co2e, 4),
-            conformal_lower=lower,
-            conformal_upper=upper,
-            computation_hash=comp_hash,
-            status="verified_receipt",
-            created_at=c.created_at.isoformat() + "Z" if c.created_at else datetime.utcnow().isoformat() + "Z"
-        ))
+        results.append(
+            ReceiptSummaryItem(
+                calculation_id=c.id,
+                user_id=c.user_id,
+                calculation_date=str(c.calculation_date),
+                baseline_kgco2e=round(c.baseline_co2e, 4),
+                final_kgco2e=round(c.final_hybrid_co2e, 4),
+                conformal_lower=lower,
+                conformal_upper=upper,
+                computation_hash=comp_hash,
+                status="verified_receipt",
+                created_at=c.created_at.isoformat() + "Z"
+                if c.created_at
+                else datetime.utcnow().isoformat() + "Z",
+            )
+        )
 
     return results
 
@@ -128,7 +158,9 @@ def list_audit_events(limit: int = 25, db: Session = Depends(get_db)):
             id=a.id,
             calculation_id=a.calculation_id,
             computation_hash=a.computation_hash,
-            created_at=a.created_at.isoformat() + "Z" if a.created_at else datetime.utcnow().isoformat() + "Z"
+            created_at=a.created_at.isoformat() + "Z"
+            if a.created_at
+            else datetime.utcnow().isoformat() + "Z",
         )
         for a in audits
     ]

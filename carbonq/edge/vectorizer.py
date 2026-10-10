@@ -1,4 +1,5 @@
 """Dead-reckoning trip vectorizer: GPS pings -> {km, avg velocity, idle}."""
+
 from __future__ import annotations
 
 import math
@@ -48,7 +49,9 @@ def vectorize_pings(pings: List[Dict[str, Any]]) -> TripVector:
         dt_s = float(cur["t"]) - float(prev["t"])
         if dt_s < 0:
             raise ValueError("Ping timestamps must be non-decreasing.")
-        seg_km = haversine_km(float(prev["lat"]), float(prev["lon"]), float(cur["lat"]), float(cur["lon"]))
+        seg_km = haversine_km(
+            float(prev["lat"]), float(prev["lon"]), float(cur["lat"]), float(cur["lon"])
+        )
         total_km += seg_km
         speed_kmh = (seg_km / dt_s * 3600.0) if dt_s > 0 else 0.0
         if speed_kmh < IDLE_SPEED_KMH:
@@ -56,4 +59,6 @@ def vectorize_pings(pings: List[Dict[str, Any]]) -> TripVector:
         prev = cur
     duration_h = (float(pings[-1]["t"]) - float(pings[0]["t"])) / 3600.0
     avg_velocity = (total_km / duration_h) if duration_h > 0 else 0.0
-    return TripVector(km=total_km, avg_velocity_kmh=avg_velocity, idle_minutes=idle_minutes, ping_count=len(pings))
+    return TripVector(
+        km=total_km, avg_velocity_kmh=avg_velocity, idle_minutes=idle_minutes, ping_count=len(pings)
+    )

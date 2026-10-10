@@ -1,0 +1,92 @@
+{
+  "shap_additive_efficiency_axiom": {
+    "audited_instances": 500,
+    "mean_efficiency_divergence_kg": 1.5697914566544304e-15,
+    "max_efficiency_divergence_kg": 5.773159728050814e-15,
+    "faithfulness_compliance_pct": 100.0
+  },
+  "top_attribution_drivers": [
+    {
+      "Rank": 1,
+      "Driver Name": "Grid Electricity Draw",
+      "Mean Absolute Impact (kg CO2e)": 0.2736
+    },
+    {
+      "Rank": 2,
+      "Driver Name": "Cooling Degree Days (AC Load)",
+      "Mean Absolute Impact (kg CO2e)": 0.2719
+    },
+    {
+      "Rank": 3,
+      "Driver Name": "Ambient Temperature",
+      "Mean Absolute Impact (kg CO2e)": 0.1336
+    },
+    {
+      "Rank": 4,
+      "Driver Name": "Deterministic Baseline Level",
+      "Mean Absolute Impact (kg CO2e)": 0.1106
+    },
+    {
+      "Rank": 5,
+      "Driver Name": "Petrol Vehicle Operational Distance",
+      "Mean Absolute Impact (kg CO2e)": 0.0823
+    }
+  ],
+  "pareto_abatement_packages": [
+    {
+      "Package": "Baseline Status Quo",
+      "Sectors": "Unmitigated ICE + Thermal Grid",
+      "Daily Footprint (kg)": 12.92,
+      "Abatement (kg/day)": 0.0,
+      "Abatement (%)": "0.0%",
+      "Daily INR Savings": 0.0,
+      "Abatement Efficiency (INR/kg)": "0.00",
+      "Feasibility": "Baseline",
+      "Pareto Status": "Anchor"
+    },
+    {
+      "Package": "P1: Urban Transit Modal Shift",
+      "Sectors": "Transport (Car -> Metro 18km)",
+      "Daily Footprint (kg)": 10.55,
+      "Abatement (kg/day)": 2.37,
+      "Abatement (%)": "25.4%",
+      "Daily INR Savings": 122.4,
+      "Abatement Efficiency (INR/kg)": "51.65",
+      "Feasibility": "High",
+      "Pareto Status": "Pareto Optimal"
+    },
+    {
+      "Package": "P2: Rooftop Solar Net Metering",
+      "Sectors": "Energy (5.5 kWh Solar Offset)",
+      "Daily Footprint (kg)": 8.98,
+      "Abatement (kg/day)": 3.94,
+      "Abatement (%)": "42.2%",
+      "Daily INR Savings": 35.75,
+      "Abatement Efficiency (INR/kg)": "9.07",
+      "Feasibility": "Medium",
+      "Pareto Status": "Pareto Optimal"
+    },
+    {
+      "Package": "P3: Dietary Footprint Transition",
+      "Sectors": "Diet (Mixed Non-Veg -> Lacto-Veg)",
+      "Daily Footprint (kg)": 11.67,
+      "Abatement (kg/day)": 1.25,
+      "Abatement (%)": "13.4%",
+      "Daily INR Savings": 45.0,
+      "Abatement Efficiency (INR/kg)": "36.00",
+      "Feasibility": "High",
+      "Pareto Status": "Pareto Optimal"
+    },
+    {
+      "Package": "P4: Compound Net-Zero Pathway",
+      "Sectors": "Transport + Solar + Diet Compound Shift",
+      "Daily Footprint (kg)": 6.07,
+      "Abatement (kg/day)": 6.85,
+      "Abatement (%)": "73.4%",
+      "Daily INR Savings": 203.15,
+      "Abatement Efficiency (INR/kg)": "29.66",
+      "Feasibility": "Medium",
+      "Pareto Status": "Pareto Frontier (Max)"
+    }
+  ]
+}

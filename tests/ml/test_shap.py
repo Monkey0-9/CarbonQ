@@ -1,4 +1,5 @@
 """SHAP additivity: sum(shap) + expected == model output (strict)."""
+
 import numpy as np
 
 from carbonq.core.calculation_engine import get_models

@@ -8,27 +8,49 @@ on:
 jobs:
   backend:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: carbonq
+          POSTGRES_PASSWORD: carbonq_test_password
+          POSTGRES_DB: carbonq_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Install
+      - name: Install dependencies
         run: |
           pip install -r requirements.txt
           pip install ruff mypy
       - name: Lint
-        run: ruff check carbonq backend scripts tests || true
+        run: ruff check carbonq backend scripts tests
       - name: Format check
-        run: ruff format --check carbonq backend scripts tests || true
+        run: ruff format --check carbonq backend scripts tests
       - name: Type check
-        run: mypy carbonq/core/config.py carbonq/core/calculation_engine.py || true
-      - name: Migrate (sqlite)
+        run: mypy carbonq/core/config.py carbonq/core/calculation_engine.py
+      - name: Migrate (SQLite)
         run: alembic upgrade head
       - name: Unit + integration + ML + security tests
-        run: pytest tests/ -q
+        run: pytest tests/ -v
       - name: Production guards
         run: python scripts/verify_production.py
+      - name: Research benchmarks
+        run: python carbonq/benchmarks/run_all.py
+      - name: Verify PostgreSQL migrations & critical path
+        env:
+          DATABASE_URL: postgresql+psycopg://carbonq:carbonq_test_password@localhost:5432/carbonq_test
+        run: |
+          alembic upgrade head
+          python scripts/verify_postgres.py
 
   frontend:
     runs-on: ubuntu-latest
@@ -37,11 +59,20 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
-      - run: npm ci
+      - name: Install dependencies
+        run: npm ci
         working-directory: frontend
-      - run: npx tsc -p tsconfig.json --noEmit
+      - name: Type check
+        run: npx tsc -p tsconfig.json --noEmit
         working-directory: frontend
-      - run: npm run build
+      - name: Build Next.js application
+        run: npm run build
+        working-directory: frontend
+      - name: Install Playwright Browsers
+        run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      - name: Browser E2E Tests
+        run: npm run test:e2e
         working-directory: frontend
 
   docker:

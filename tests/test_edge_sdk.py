@@ -1,4 +1,5 @@
 """Issue #4: edge SDK — vectorizer, masks, buffer, compression, server contract."""
+
 import json
 import math
 
@@ -11,7 +12,9 @@ from carbonq.edge.vectorizer import haversine_km, vectorize_pings
 
 def _bengaluru_commute(n: int = 120) -> list:
     # ~18.4 km northward commute, 1 ping / 30 s.
-    return [{"lat": 12.9716 + i * 0.00138, "lon": 77.5946, "t": 1700000000 + i * 30} for i in range(n)]
+    return [
+        {"lat": 12.9716 + i * 0.00138, "lon": 77.5946, "t": 1700000000 + i * 30} for i in range(n)
+    ]
 
 
 def test_haversine_bengaluru_scale():
@@ -30,10 +33,12 @@ def test_vectorizer_rejects_bad_input():
     with pytest.raises(ValueError):
         vectorize_pings([{"lat": 0.0, "lon": 0.0, "t": 0.0}])
     with pytest.raises(ValueError):
-        vectorize_pings([
-            {"lat": 12.9, "lon": 77.5, "t": 10.0},
-            {"lat": 12.91, "lon": 77.5, "t": 5.0},
-        ])
+        vectorize_pings(
+            [
+                {"lat": 12.9, "lon": 77.5, "t": 10.0},
+                {"lat": 12.91, "lon": 77.5, "t": 5.0},
+            ]
+        )
 
 
 def test_payload_compression_ge_65_percent():
@@ -83,7 +88,9 @@ def test_offline_buffer_zero_loss_on_disconnect():
 
 def test_batch_accepts_trip_vectors_end_to_end():
     import uuid
+
     from fastapi.testclient import TestClient
+
     from carbonq.api.main import app
     from carbonq.edge.vectorizer import vectorize_pings as vp
 

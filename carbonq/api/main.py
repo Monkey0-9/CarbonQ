@@ -25,7 +25,9 @@ logging.basicConfig(
     format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
 )
 
-WEB_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "web")
+WEB_DIR = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "web"
+)
 MAX_BODY_BYTES = 1_000_000
 
 
@@ -49,7 +51,7 @@ app = FastAPI(
     version="1.0.0",
     docs_url="/docs",
     redoc_url="/redoc",
-    lifespan=lifespan
+    lifespan=lifespan,
 )
 
 # CORS — environment-controlled origins. Never "*" with credentials.
@@ -83,9 +85,14 @@ async def _body_size_guard(request: Request, call_next):
         if length and int(length) > MAX_BODY_BYTES:
             return JSONResponse(
                 status_code=413,
-                content={"code": 413, "message": "Request body too large", "request_id": request.headers.get("X-Request-ID", "")},
+                content={
+                    "code": 413,
+                    "message": "Request body too large",
+                    "request_id": request.headers.get("X-Request-ID", ""),
+                },
             )
     return await call_next(request)
+
 
 # Mount static web directory
 if os.path.exists(WEB_DIR):
@@ -105,7 +112,7 @@ def serve_dashboard():
         "title": "CarbonQ Executive Overview & Scientific Research API",
         "version": "1.0.0",
         "status": "operational",
-        "docs": "/docs"
+        "docs": "/docs",
     }
 
 
@@ -123,7 +130,10 @@ def _check_database() -> dict:
 
 def _check_ollama() -> dict:
     if not settings.OLLAMA_ENABLED:
-        return {"status": "disabled", "detail": "OLLAMA_ENABLED=false (tests/development offline mode)"}
+        return {
+            "status": "disabled",
+            "detail": "OLLAMA_ENABLED=false (tests/development offline mode)",
+        }
     try:
         import httpx
 
@@ -170,16 +180,19 @@ def readiness_probe():
     if db["status"] != "healthy":
         return JSONResponse(
             status_code=503,
-            content={"status": "not_ready", "reason": "database_unavailable", "detail": db.get("error")}
+            content={
+                "status": "not_ready",
+                "reason": "database_unavailable",
+                "detail": db.get("error"),
+            },
         )
     if len(registry.factors) == 0:
         return JSONResponse(
-            status_code=503,
-            content={"status": "not_ready", "reason": "factor_registry_empty"}
+            status_code=503, content={"status": "not_ready", "reason": "factor_registry_empty"}
         )
     return {
         "status": "ready",
         "database": "connected",
         "factor_registry": f"{len(registry.factors)} factors loaded",
-        "model_version": settings.MODEL_VERSION
+        "model_version": settings.MODEL_VERSION,
     }

@@ -30,8 +30,8 @@
   {
     "Architecture Variant":"Direct XGBoost",
     "Loss Formulation":"Direct Gradient Boosting",
-    "Test MAE (kg CO2e)":0.578,
-    "Test RMSE":1.163,
+    "Test MAE (kg CO2e)":0.449,
+    "Test RMSE":0.599,
     "Out-of-Distribution Delta MAE":"+26.4%"
   },
   {

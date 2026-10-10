@@ -4,9 +4,9 @@ GET /api/v1/factors
 """
 
 from fastapi import APIRouter, status
-from typing import List, Dict, Any
-from carbonq.core.registry import registry
+
 from carbonq.core.dynamic_grid import get_default_provider
+from carbonq.core.registry import registry
 
 router = APIRouter(prefix="/factors", tags=["Factor Registry"])
 
@@ -22,7 +22,13 @@ def list_emission_factors():
     return {
         "registry_hash": registry.registry_hash,
         "total_factors": len(factors),
-        "standards": ["CEA India v22.0", "ARAI BS-VI 2024", "IFCT 2017", "MoEFCC / IPCC Tier-2", "CMU EIO-LCA"],
+        "standards": [
+            "CEA India v22.0",
+            "ARAI BS-VI 2024",
+            "IFCT 2017",
+            "MoEFCC / IPCC Tier-2",
+            "CMU EIO-LCA",
+        ],
         "factors": factors,
         "live_marginal_grid_factor": {
             "factor_kg_per_kwh": round(grid.factor, 4),

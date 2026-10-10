@@ -5,13 +5,13 @@ rigorous GHG Protocol Scope 3 metrology and certified emission factors.
 Audience: Enterprise ESG, Household Decarbonization, Compliance Auditing.
 """
 
-from typing import List, Dict, Any, Optional
-from carbonq.core.registry import registry
+from typing import Any, Dict, List, Optional
+
 from carbonq.core.normalization import normalize_quantity
+from carbonq.core.registry import registry
 from carbonq.schemas.contracts import (
     ActionableRecommendation,
     RecommendationPlanResponse,
-    ImmutableCarbonComputationContract
 )
 
 # Standard decarbonization transition templates
@@ -74,7 +74,7 @@ TRANSITION_CATALOG = [
         "feasibility": "High",
         "capex_tier": "Low",
         "inr_saving_per_unit": 4.0,
-    }
+    },
 ]
 
 FEASIBILITY_WEIGHTS = {"High": 3.0, "Medium": 2.0, "Low": 1.0}
@@ -83,7 +83,7 @@ FEASIBILITY_WEIGHTS = {"High": 3.0, "Medium": 2.0, "Low": 1.0}
 def generate_recommendations_from_activities(
     activities: List[Dict[str, Any]],
     current_daily_co2e: float,
-    calculation_id: Optional[str] = None
+    calculation_id: Optional[str] = None,
 ) -> RecommendationPlanResponse:
     """
     Evaluates current activities against transition catalog and generates
@@ -126,12 +126,20 @@ def generate_recommendations_from_activities(
                     continue
 
                 annual_reduction = daily_reduction * 365.0
-                reduction_pct = (daily_reduction / current_daily_co2e * 100.0) if current_daily_co2e > 0.0 else 0.0
+                reduction_pct = (
+                    (daily_reduction / current_daily_co2e * 100.0)
+                    if current_daily_co2e > 0.0
+                    else 0.0
+                )
                 annual_saving_inr = daily_reduction * template["inr_saving_per_unit"] * 365.0
 
                 feas_score = FEASIBILITY_WEIGHTS.get(template["feasibility"], 1.0)
                 # Composite Pareto ranking score
-                pareto_score = (daily_reduction * 5.0) + (feas_score * 2.0) + (1.0 if template["capex_tier"] in ["None", "Low"] else 0.5)
+                pareto_score = (
+                    (daily_reduction * 5.0)
+                    + (feas_score * 2.0)
+                    + (1.0 if template["capex_tier"] in ["None", "Low"] else 0.5)
+                )
 
                 citation = (
                     f"Baseline: {orig_factor['source_authority']} ({orig_factor['co2e_factor']} kg/{orig_factor['primary_unit']}) "
@@ -154,7 +162,7 @@ def generate_recommendations_from_activities(
                         estimated_capex_tier=template["capex_tier"],
                         estimated_annual_cost_saving_inr=round(annual_saving_inr, 2),
                         pareto_score=round(pareto_score, 3),
-                        provenance_citation=citation
+                        provenance_citation=citation,
                     )
                 )
                 seen_recommendation_ids.add(rec_id)
@@ -163,7 +171,11 @@ def generate_recommendations_from_activities(
     recommendations.sort(key=lambda r: r.pareto_score, reverse=True)
 
     total_potential_reduction = sum(r.daily_reduction_kg for r in recommendations)
-    total_potential_pct = (total_potential_reduction / current_daily_co2e * 100.0) if current_daily_co2e > 0.0 else 0.0
+    total_potential_pct = (
+        (total_potential_reduction / current_daily_co2e * 100.0)
+        if current_daily_co2e > 0.0
+        else 0.0
+    )
 
     return RecommendationPlanResponse(
         calculation_id=calculation_id,
@@ -171,5 +183,5 @@ def generate_recommendations_from_activities(
         current_annual_co2e=round(current_daily_co2e * 365.0, 2),
         recommendations=recommendations,
         total_potential_reduction_kg=round(total_potential_reduction, 4),
-        total_potential_reduction_pct=round(min(100.0, total_potential_pct), 2)
+        total_potential_reduction_pct=round(min(100.0, total_potential_pct), 2),
     )

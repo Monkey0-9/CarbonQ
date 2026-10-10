@@ -1,4 +1,5 @@
 """Authentication routes: register, login, token refresh, identity."""
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy.orm import Session
@@ -38,8 +39,13 @@ class TokenResponse(BaseModel):
 def register(payload: RegisterRequest, db: Session = Depends(get_db)):
     if db.query(User).filter_by(email=str(payload.email)).first():
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already registered")
-    user = User(email=str(payload.email), password_hash=hash_password(payload.password),
-                role="USER", home_region=payload.home_region, is_active=True)
+    user = User(
+        email=str(payload.email),
+        password_hash=hash_password(payload.password),
+        role="USER",
+        home_region=payload.home_region,
+        is_active=True,
+    )
     db.add(user)
     db.commit()
     db.refresh(user)
@@ -66,4 +72,9 @@ def me(identity: dict = Depends(require_identity), db: Session = Depends(get_db)
     user = get_user_record(db, str(identity["sub"]))
     if user is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
-    return {"user_id": str(user.id), "email": user.email, "role": user.role, "home_region": user.home_region}
+    return {
+        "user_id": str(user.id),
+        "email": user.email,
+        "role": user.role,
+        "home_region": user.home_region,
+    }

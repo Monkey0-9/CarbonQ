@@ -3,17 +3,17 @@ FastAPI Route: Batch Activity Ingestion
 POST /api/v1/activities/batch
 """
 
+from datetime import datetime
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
-from datetime import datetime
-from typing import Dict, Any, List
 
-from carbonq.db.session import get_db
-from carbonq.db.repository import CarbonRepository
-from carbonq.core.registry import registry
 from carbonq.core.normalization import normalize_quantity
+from carbonq.core.registry import registry
 from carbonq.core.security import require_identity, resolve_user_id
-from carbonq.schemas.contracts import BatchActivityRequest, TRIP_MODE_ACTIVITY
+from carbonq.db.repository import CarbonRepository
+from carbonq.db.session import get_db
+from carbonq.schemas.contracts import TRIP_MODE_ACTIVITY, BatchActivityRequest
 
 router = APIRouter(prefix="/activities", tags=["Activities"])
 
@@ -39,7 +39,7 @@ def batch_log_activities(
     except ValueError:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid activity_date format. Expected YYYY-MM-DD."
+            detail="Invalid activity_date format. Expected YYYY-MM-DD.",
         )
 
     normalized_records = []
@@ -52,24 +52,28 @@ def batch_log_activities(
             norm_qty, canon_unit, mult = normalize_quantity(vec.km, "km", target_unit)
         except ValueError as e:
             raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e))
-        normalized_records.append({
-            "category": category,
-            "activity_type": activity_type,
-            "raw_quantity": vec.km,
-            "raw_unit": "km",
-            "normalized_quantity": norm_qty,
-            "normalized_unit": canon_unit,
-            "factor_id": factor["id"],
-            "quality_grade": "tier3_sensor_telemetry"
-        })
-        vectors_accepted.append({
-            "mode": vec.mode,
-            "km": vec.km,
-            "normalized_quantity": norm_qty,
-            "normalized_unit": canon_unit,
-            "factor_id": factor["id"],
-            "missingness_mask": vec.missingness_mask,
-        })
+        normalized_records.append(
+            {
+                "category": category,
+                "activity_type": activity_type,
+                "raw_quantity": vec.km,
+                "raw_unit": "km",
+                "normalized_quantity": norm_qty,
+                "normalized_unit": canon_unit,
+                "factor_id": factor["id"],
+                "quality_grade": "tier3_sensor_telemetry",
+            }
+        )
+        vectors_accepted.append(
+            {
+                "mode": vec.mode,
+                "km": vec.km,
+                "normalized_quantity": norm_qty,
+                "normalized_unit": canon_unit,
+                "factor_id": factor["id"],
+                "missingness_mask": vec.missingness_mask,
+            }
+        )
     if not normalized_records and not payload.activities:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -91,16 +95,18 @@ def batch_log_activities(
         except ValueError as e:
             raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e))
 
-        normalized_records.append({
-            "category": item.category,
-            "activity_type": item.activity_type,
-            "raw_quantity": item.quantity,
-            "raw_unit": item.unit,
-            "normalized_quantity": norm_qty,
-            "normalized_unit": canon_unit,
-            "factor_id": factor["id"],
-            "quality_grade": item.quality_grade
-        })
+        normalized_records.append(
+            {
+                "category": item.category,
+                "activity_type": item.activity_type,
+                "raw_quantity": item.quantity,
+                "raw_unit": item.unit,
+                "normalized_quantity": norm_qty,
+                "normalized_unit": canon_unit,
+                "factor_id": factor["id"],
+                "quality_grade": item.quality_grade,
+            }
+        )
 
     saved = repo.record_activities(str(user.id), act_date, normalized_records)
 
@@ -118,7 +124,7 @@ def batch_log_activities(
                 "raw": f"{s.raw_quantity} {s.raw_unit}",
                 "normalized": f"{s.normalized_quantity} {s.normalized_unit}",
                 "factor_id": s.factor_id,
-                "quality_grade": s.quality_grade
+                "quality_grade": s.quality_grade,
             }
             for s in saved
         ],
@@ -127,8 +133,8 @@ def batch_log_activities(
                 "type": s.activity_type,
                 "normalized_quantity": round(s.normalized_quantity, 4),
                 "normalized_unit": s.normalized_unit,
-                "factor_id": s.factor_id
+                "factor_id": s.factor_id,
             }
             for s in saved
-        ]
+        ],
     }

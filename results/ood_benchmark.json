@@ -1,0 +1,30 @@
+{
+  "Nominal Holdout (In-Distribution)": {
+    "sample_count": 4500,
+    "mean_mahalanobis_score": 5.36,
+    "in_distribution_pct": 58.1,
+    "near_ood_pct": 35.1,
+    "far_ood_pct": 6.8
+  },
+  "Moderate Climate & Traffic Shift (Near-OOD)": {
+    "sample_count": 4500,
+    "mean_mahalanobis_score": 5.79,
+    "in_distribution_pct": 44.3,
+    "near_ood_pct": 44.0,
+    "far_ood_pct": 11.7
+  },
+  "Severe Heatwave & Gridlock Shock (Far-OOD)": {
+    "sample_count": 4500,
+    "mean_mahalanobis_score": 8.65,
+    "in_distribution_pct": 0.0,
+    "near_ood_pct": 8.0,
+    "far_ood_pct": 92.0
+  },
+  "Extreme Physical Telemetry Anomaly (Hard-OOD)": {
+    "sample_count": 500,
+    "mean_mahalanobis_score": 15.0,
+    "in_distribution_pct": 0.0,
+    "near_ood_pct": 0.0,
+    "far_ood_pct": 100.0
+  }
+}

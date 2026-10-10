@@ -6,13 +6,11 @@ Usage:
 """
 
 import logging
-from carbonq.db.session import engine, SessionLocal, seed_emission_factors
-from carbonq.db.models import Base
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s [%(levelname)s] %(message)s"
-)
+from carbonq.db.models import Base
+from carbonq.db.session import SessionLocal, engine, seed_emission_factors
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger(__name__)
 
 

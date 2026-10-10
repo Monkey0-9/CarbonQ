@@ -5,8 +5,8 @@ calendar anomalies (leap day), and fail-closed safety under adversarial inputs.
 Audience: Technology Risk, Red Team Auditing, Enterprise SRE.
 """
 
-import pytest
 from fastapi.testclient import TestClient
+
 from carbonq.api.main import app
 
 client = TestClient(app)
@@ -18,9 +18,19 @@ def test_rapid_burst_calculations():
         "user_id": "stress_user_burst",
         "calculation_date": "2026-05-15",
         "activities": [
-            {"category": "transport", "activity_type": "car_petrol_compact", "quantity": 12.5, "unit": "km"},
-            {"category": "electricity", "activity_type": "grid_power_net", "quantity": 4.2, "unit": "kWh"}
-        ]
+            {
+                "category": "transport",
+                "activity_type": "car_petrol_compact",
+                "quantity": 12.5,
+                "unit": "km",
+            },
+            {
+                "category": "electricity",
+                "activity_type": "grid_power_net",
+                "quantity": 4.2,
+                "unit": "kWh",
+            },
+        ],
     }
     results = []
     for _ in range(25):
@@ -40,8 +50,13 @@ def test_leap_year_and_boundary_dates():
             "user_id": "calendar_tester",
             "calculation_date": dt,
             "activities": [
-                {"category": "transport", "activity_type": "metro_rail", "quantity": 10.0, "unit": "km"}
-            ]
+                {
+                    "category": "transport",
+                    "activity_type": "metro_rail",
+                    "quantity": 10.0,
+                    "unit": "km",
+                }
+            ],
         }
         resp = client.post("/api/v1/emissions/calculate", json=payload)
         assert resp.status_code == 200
@@ -56,12 +71,22 @@ def test_extreme_operational_context():
         "context": {
             "ambient_temp_c": 52.0,  # Extreme heatwave
             "congestion_index": 5.0,  # Gridlock traffic
-            "co_occupants": 8
+            "co_occupants": 8,
         },
         "activities": [
-            {"category": "transport", "activity_type": "car_petrol_compact", "quantity": 25.0, "unit": "km"},
-            {"category": "electricity", "activity_type": "grid_power_net", "quantity": 10.0, "unit": "kWh"}
-        ]
+            {
+                "category": "transport",
+                "activity_type": "car_petrol_compact",
+                "quantity": 25.0,
+                "unit": "km",
+            },
+            {
+                "category": "electricity",
+                "activity_type": "grid_power_net",
+                "quantity": 10.0,
+                "unit": "kWh",
+            },
+        ],
     }
     resp = client.post("/api/v1/emissions/calculate", json=payload)
     assert resp.status_code == 200
@@ -74,19 +99,39 @@ def test_extreme_operational_context():
 def test_fail_closed_on_invalid_units_and_negatives():
     """Validates fail-closed 422 HTTP responses on illegal inputs."""
     # Negative quantity
-    resp1 = client.post("/api/v1/emissions/calculate", json={
-        "user_id": "malicious_user",
-        "calculation_date": "2026-06-01",
-        "activities": [{"category": "transport", "activity_type": "car_petrol_compact", "quantity": -50.0, "unit": "km"}]
-    })
+    resp1 = client.post(
+        "/api/v1/emissions/calculate",
+        json={
+            "user_id": "malicious_user",
+            "calculation_date": "2026-06-01",
+            "activities": [
+                {
+                    "category": "transport",
+                    "activity_type": "car_petrol_compact",
+                    "quantity": -50.0,
+                    "unit": "km",
+                }
+            ],
+        },
+    )
     assert resp1.status_code == 422
 
     # Unknown unit
-    resp2 = client.post("/api/v1/emissions/calculate", json={
-        "user_id": "malicious_user",
-        "calculation_date": "2026-06-01",
-        "activities": [{"category": "transport", "activity_type": "car_petrol_compact", "quantity": 50.0, "unit": "parsecs"}]
-    })
+    resp2 = client.post(
+        "/api/v1/emissions/calculate",
+        json={
+            "user_id": "malicious_user",
+            "calculation_date": "2026-06-01",
+            "activities": [
+                {
+                    "category": "transport",
+                    "activity_type": "car_petrol_compact",
+                    "quantity": 50.0,
+                    "unit": "parsecs",
+                }
+            ],
+        },
+    )
     assert resp2.status_code == 422
 
 

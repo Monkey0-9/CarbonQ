@@ -3,19 +3,19 @@ CarbonQ Enterprise Command-Line Interface (CLI)
 Provides rapid terminal commands for calculations, audit inspections, and benchmarks.
 """
 
-import os
-import sys
-import json
 import argparse
+import json
+import os
+
 import numpy as np
 import uvicorn
-from carbonq.core.registry import registry
-from carbonq.core.metrology_engine import calculate_baseline
-from carbonq.core.invariants import compute_hybrid_emission
-from carbonq.models.hybrid_residual import RESIDUAL_FEATURE_COLS
-from carbonq.models.cqr_uncertainty import ConformalQuantileCalibrator
-from carbonq.models.hybrid_residual import HybridResidualEngine
+
 from carbonq.benchmarks.run_all import main as run_benchmarks
+from carbonq.core.invariants import compute_hybrid_emission
+from carbonq.core.metrology_engine import calculate_baseline
+from carbonq.core.registry import registry
+from carbonq.models.cqr_uncertainty import ConformalQuantileCalibrator
+from carbonq.models.hybrid_residual import RESIDUAL_FEATURE_COLS, HybridResidualEngine
 from carbonq.train import run_training_pipeline
 
 CHECKPOINT_DIR = os.path.join(
@@ -66,15 +66,32 @@ def _conformal_interval(feature_vector, e_base):
 def cmd_calc(args):
     print("Evaluating sample daily footprint...")
     sample_acts = [
-        {"category": "transport", "activity_type": "car_petrol_compact", "raw_quantity": 25.0, "raw_unit": "km"},
-        {"category": "electricity", "activity_type": "grid_power_net", "raw_quantity": 6.5, "raw_unit": "kWh"},
-        {"category": "food", "activity_type": "diet_lacto_vegetarian", "raw_quantity": 1.0, "raw_unit": "day"}
+        {
+            "category": "transport",
+            "activity_type": "car_petrol_compact",
+            "raw_quantity": 25.0,
+            "raw_unit": "km",
+        },
+        {
+            "category": "electricity",
+            "activity_type": "grid_power_net",
+            "raw_quantity": 6.5,
+            "raw_unit": "kWh",
+        },
+        {
+            "category": "food",
+            "activity_type": "diet_lacto_vegetarian",
+            "raw_quantity": 1.0,
+            "raw_unit": "day",
+        },
     ]
     base = calculate_baseline(sample_acts)
     e_base = base["baseline_co2e"]
     hybrid_e, r_proj = compute_hybrid_emission(e_base, raw_residual=0.85, delta=0.35)
 
-    print(f"\nDeterministic Baseline (E_base): {e_base:.2f} kg CO2e (SE: ±{base['baseline_std_error']:.2f} kg)")
+    print(
+        f"\nDeterministic Baseline (E_base): {e_base:.2f} kg CO2e (SE: ±{base['baseline_std_error']:.2f} kg)"
+    )
     print(f"ML Contextual Adjustment:       {r_proj:+.2f} kg CO2e")
     print(f"Final Hybrid Emission:          {hybrid_e:.2f} kg CO2e")
 
@@ -120,7 +137,9 @@ def cmd_evaluate(args):
     """
     Displays the empirical research benchmarks and metrological audit tables.
     """
-    results_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "results")
+    results_dir = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "results"
+    )
     summary_path = os.path.join(results_dir, "benchmark_summary.json")
     if not os.path.exists(summary_path):
         print("No persisted benchmark results found. Executing master benchmark runner...")
@@ -133,17 +152,22 @@ def cmd_evaluate(args):
     with open(summary_path, "r", encoding="utf-8") as f:
         meta = json.load(f)
     print(f"Evaluation Timestamp: {meta.get('timestamp')}")
-    print(f"Dataset Size:         {meta.get('dataset_instances'):,} instances ({meta.get('personas')} personas)")
+    print(
+        f"Dataset Size:         {meta.get('dataset_instances'):,} instances ({meta.get('personas')} personas)"
+    )
     print(f"Runtime Duration:     {meta.get('duration_seconds')}s")
     print("=" * 70)
 
     import pandas as pd
+
     for fname, title in [
         ("models.csv", "Architecture Comparison (Exp A)"),
-        ("uncertainty.csv", "Mondrian Conformal Coverage (Exp D)"),
-        ("ablation.csv", "Component Ablation Progression (A0-A5)"),
         ("missing_data.csv", "Missingness Reconstruction (Exp B)"),
-        ("splits.csv", "Generalization Splits (Exp C)")
+        ("splits.csv", "Generalization Splits (Exp C)"),
+        ("uncertainty.csv", "Mondrian Conformal Coverage (Exp D)"),
+        ("ood_benchmark.csv", "Out-Of-Distribution Robustness (Exp E)"),
+        ("abatement.csv", "Pareto Abatement Optimization (Exp F)"),
+        ("ablation.csv", "Component Ablation Progression (A0-A5)"),
     ]:
         p = os.path.join(results_dir, fname)
         if os.path.exists(p):
@@ -156,7 +180,9 @@ def cmd_evaluate(args):
         with open(ext_p, "r", encoding="utf-8") as f:
             ext_data = json.load(f)
         print(f"\n--- External Real-World Validation ({ext_data.get('dataset')}) ---")
-        print(f"MAE: {ext_data.get('external_mae_kg')} kg CO2e | MAPE: {ext_data.get('external_mape_pct')}% | Status: {ext_data.get('status')}")
+        print(
+            f"MAE: {ext_data.get('external_mae_kg')} kg CO2e | MAPE: {ext_data.get('external_mape_pct')}% | Status: {ext_data.get('status')}"
+        )
     print("\n" + "=" * 70)
 
 

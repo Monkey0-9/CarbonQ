@@ -59,9 +59,7 @@ def test_demo_gateway_full_flow():
         w.status_code == 200
         and w.json()["scenario_emissions_kg"] < w.json()["current_emissions_kg"]
     )
-    a = c.post(
-        "/api/v1/assistant/chat", json={"calculation_id": cid, "user_message": "hi"}
-    )
+    a = c.post("/api/v1/assistant/chat", json={"calculation_id": cid, "user_message": "hi"})
     assert a.status_code == 200 and a.json()["guardrail_status"] in (
         "passed",
         "fallback",

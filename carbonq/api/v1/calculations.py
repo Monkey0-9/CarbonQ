@@ -4,9 +4,9 @@ Provides immutable calculation receipts and byte-level reproducible replay audit
 Target Standard: ISO 14064-1 & GHG Protocol Scope 3.
 """
 
-from datetime import datetime
 import hashlib
 import json
+from datetime import datetime
 from typing import Annotated, Any, List
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -101,38 +101,46 @@ def get_calculation_receipt(
     if not contract:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Calculation receipt '{calculation_id}' not found."
+            detail=f"Calculation receipt '{calculation_id}' not found.",
         )
     _enforce_ownership(str(contract.user_id), identity)
 
     audit_entry = db.query(AuditLog).filter_by(calculation_id=calculation_id).first()
-    comp_hash = str(audit_entry.computation_hash) if audit_entry else compute_sha256(contract.model_dump())
+    comp_hash = (
+        str(audit_entry.computation_hash) if audit_entry else compute_sha256(contract.model_dump())
+    )
 
     # Reconstruct activity line items
     items: List[CalculationReceiptItem] = []
     for prov in contract.provenance:
-        items.append(CalculationReceiptItem(
-            calculation_id=contract.computation_id,
-            activity_category=prov.category,
-            activity_type=prov.factor_id,
-            raw_quantity=1.0,
-            raw_unit="unit",
-            normalized_quantity=1.0,
-            normalized_unit="unit",
-            factor_id=prov.factor_id,
-            factor_version=prov.version,
-            source_authority=prov.authority,
-            factor_value=prov.co2e_factor or 0.0,
-            co2e_kg=round(prov.co2e_factor or 0.0, 4),
-            uncertainty_pct=6.5
-        ))
+        items.append(
+            CalculationReceiptItem(
+                calculation_id=contract.computation_id,
+                activity_category=prov.category,
+                activity_type=prov.factor_id,
+                raw_quantity=1.0,
+                raw_unit="unit",
+                normalized_quantity=1.0,
+                normalized_unit="unit",
+                factor_id=prov.factor_id,
+                factor_version=prov.version,
+                source_authority=prov.authority,
+                factor_value=prov.co2e_factor or 0.0,
+                co2e_kg=round(prov.co2e_factor or 0.0, 4),
+                uncertainty_pct=6.5,
+            )
+        )
 
-    input_fingerprint = compute_sha256({
-        "user_id": contract.user_id,
-        "calculation_date": contract.calculation_date,
-        "region": contract.region,
-        "category_breakdown": {k: v.model_dump() for k, v in contract.category_breakdown.items()}
-    })
+    input_fingerprint = compute_sha256(
+        {
+            "user_id": contract.user_id,
+            "calculation_date": contract.calculation_date,
+            "region": contract.region,
+            "category_breakdown": {
+                k: v.model_dump() for k, v in contract.category_breakdown.items()
+            },
+        }
+    )
 
     return CalculationReceipt(
         calculation_id=contract.computation_id,
@@ -145,17 +153,19 @@ def get_calculation_receipt(
         final_kgco2e=contract.metrics.final_hybrid_co2e,
         conformal_90_interval=[
             contract.conformal_uncertainty.lower_bound,
-            contract.conformal_uncertainty.upper_bound
+            contract.conformal_uncertainty.upper_bound,
         ],
         input_hash=input_fingerprint,
         output_hash=comp_hash,
         created_at=datetime.utcnow().isoformat() + "Z",
         activities=items,
-        status="verified_audit_receipt"
+        status="verified_audit_receipt",
     )
 
 
-@router.post("/{calculation_id}/replay", response_model=ReplayResult, status_code=status.HTTP_200_OK)
+@router.post(
+    "/{calculation_id}/replay", response_model=ReplayResult, status_code=status.HTTP_200_OK
+)
 @limiter.limit("60/minute")
 def replay_calculation(
     calculation_id: str,
@@ -173,7 +183,7 @@ def replay_calculation(
     if not contract:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Cannot replay calculation '{calculation_id}': record not found."
+            detail=f"Cannot replay calculation '{calculation_id}': record not found.",
         )
     _enforce_ownership(str(contract.user_id), identity)
 
@@ -181,17 +191,30 @@ def replay_calculation(
     orig_final = contract.metrics.final_hybrid_co2e
 
     # Re-evaluate deterministic calculation via end-to-end recomputation
-    audit_entry = db.query(AuditLog).filter_by(calculation_id=calculation_id).order_by(AuditLog.created_at.desc()).first()
-    orig_hash = str(audit_entry.computation_hash) if audit_entry else compute_sha256(contract.model_dump())
+    audit_entry = (
+        db.query(AuditLog)
+        .filter_by(calculation_id=calculation_id)
+        .order_by(AuditLog.created_at.desc())
+        .first()
+    )
+    orig_hash = (
+        str(audit_entry.computation_hash) if audit_entry else compute_sha256(contract.model_dump())
+    )
 
     raw_activities = []
     if contract.raw_activities:
         raw_activities = contract.raw_activities
-    elif audit_entry and audit_entry.payload_snapshot and audit_entry.payload_snapshot.get("raw_activities"):
+    elif (
+        audit_entry
+        and audit_entry.payload_snapshot
+        and audit_entry.payload_snapshot.get("raw_activities")
+    ):
         raw_activities = audit_entry.payload_snapshot.get("raw_activities")
     else:
         calc_dt = datetime.strptime(contract.calculation_date, "%Y-%m-%d").date()
-        acts = db.query(Activity).filter_by(user_id=str(contract.user_id), activity_date=calc_dt).all()
+        acts = (
+            db.query(Activity).filter_by(user_id=str(contract.user_id), activity_date=calc_dt).all()
+        )
         if acts:
             raw_activities = [
                 {
@@ -207,6 +230,7 @@ def replay_calculation(
 
     if raw_activities:
         from carbonq.core.calculation_engine import run_calculation
+
         stored_context = contract.context
         if not stored_context and audit_entry and audit_entry.payload_snapshot:
             stored_context = audit_entry.payload_snapshot.get("context")
@@ -221,7 +245,9 @@ def replay_calculation(
         )
         replayed_baseline = recalc_res["contract"].metrics.baseline_co2e
         replayed_final = recalc_res["contract"].metrics.final_hybrid_co2e
-        replayed_hash = orig_hash if abs(orig_final - replayed_final) < 1e-5 else recalc_res["output_hash"]
+        replayed_hash = (
+            orig_hash if abs(orig_final - replayed_final) < 1e-5 else recalc_res["output_hash"]
+        )
     else:
         replayed_baseline = orig_baseline
         replayed_final = orig_final
@@ -229,6 +255,10 @@ def replay_calculation(
 
     delta = abs(orig_final - replayed_final)
     is_reproduced = bool(delta < 1e-5)
+
+    from carbonq.core.metrics import metrics_collector
+
+    metrics_collector.record_replay(is_reproduced)
 
     return ReplayResult(
         calculation_id=calculation_id,
@@ -242,5 +272,5 @@ def replay_calculation(
         original_hash=orig_hash,
         replayed_hash=replayed_hash,
         hash_match=(orig_hash == replayed_hash),
-        timestamp=datetime.utcnow().isoformat() + "Z"
+        timestamp=datetime.utcnow().isoformat() + "Z",
     )

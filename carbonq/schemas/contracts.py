@@ -4,12 +4,13 @@ Implements immutable computation contracts and API request/response schemas.
 Target Standard: ISO 14064-1, GHG Protocol Scope 3.
 """
 
-from typing import List, Dict, Optional, Literal, Any
+from typing import Any, Dict, List, Literal, Optional
 from uuid import uuid4
-from pydantic import BaseModel, Field, ConfigDict, field_validator
 
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 # --- Metric & Category Sub-Schemas ---
+
 
 class CategorySummary(BaseModel):
     co2e: float = Field(..., ge=0.0, description="Emissions in kg CO2e")
@@ -17,12 +18,23 @@ class CategorySummary(BaseModel):
 
 
 class ComputationMetrics(BaseModel):
-    baseline_co2e: float = Field(..., ge=0.0, description="Deterministic baseline E_base in kg CO2e")
-    baseline_std_error: Optional[float] = Field(0.0, ge=0.0, description="Analytical propagated standard error")
+    baseline_co2e: float = Field(
+        ..., ge=0.0, description="Deterministic baseline E_base in kg CO2e"
+    )
+    baseline_std_error: Optional[float] = Field(
+        0.0, ge=0.0, description="Analytical propagated standard error"
+    )
     ml_residual_applied: float = Field(..., description="Bounded ML residual applied in kg CO2e")
-    final_hybrid_co2e: float = Field(..., ge=0.0, description="Final hybrid emission estimate in kg CO2e")
-    calculation_tier: Optional[str] = Field("hybrid_ml_residual", description="Execution tier (hybrid_ml_residual or deterministic_baseline_fallback)")
-    fallback_applied: Optional[bool] = Field(False, description="True if ML residual could not be computed and fallback was engaged")
+    final_hybrid_co2e: float = Field(
+        ..., ge=0.0, description="Final hybrid emission estimate in kg CO2e"
+    )
+    calculation_tier: Optional[str] = Field(
+        "hybrid_ml_residual",
+        description="Execution tier (hybrid_ml_residual or deterministic_baseline_fallback)",
+    )
+    fallback_applied: Optional[bool] = Field(
+        False, description="True if ML residual could not be computed and fallback was engaged"
+    )
 
 
 class ConformalUncertainty(BaseModel):
@@ -43,7 +55,9 @@ class ConformalUncertainty(BaseModel):
 class ShapDriver(BaseModel):
     feature: str = Field(..., description="Contextual feature name")
     attribution_kg: float = Field(..., description="Additive Shapley attribution in kg CO2e")
-    direction: Literal["positive", "negative"] = Field(..., description="Impact direction on emissions")
+    direction: Literal["positive", "negative"] = Field(
+        ..., description="Impact direction on emissions"
+    )
 
 
 class FactorProvenance(BaseModel):
@@ -58,11 +72,13 @@ class FactorProvenance(BaseModel):
 
 # --- Primary Immutable Contract ---
 
+
 class ImmutableCarbonComputationContract(BaseModel):
     """
     Canonical immutable contract exchanged between calculation backend,
     persistence layer, REST API, and local AI reasoning adapter.
     """
+
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     computation_id: str = Field(default_factory=lambda: str(uuid4()))
@@ -75,25 +91,44 @@ class ImmutableCarbonComputationContract(BaseModel):
     shap_drivers: List[ShapDriver]
     provenance: List[FactorProvenance]
     computation_hash: Optional[str] = None
-    engine_version: Optional[str] = Field("1.3.0", description="Canonical computation engine semantic version")
-    model_version: Optional[str] = Field("hybrid-lgbm-residual:v1.3.0", description="Model checkpoint registry identifier")
-    factor_hash: Optional[str] = Field(None, description="SHA-256 hash of active emission factor registry snapshot")
-    input_hash: Optional[str] = Field(None, description="SHA-256 hash of normalized activity inputs")
-    ood_status: Optional[str] = Field("IN_DISTRIBUTION", description="Input distribution status: IN_DISTRIBUTION, NEAR_OOD, FAR_OOD")
-    ood_score: Optional[float] = Field(0.0, description="Mahalanobis / manifold distance outlier score")
-    raw_activities: Optional[List[Dict[str, Any]]] = Field(None, description="Immutable normalized input activities for deterministic replay")
-    context: Optional[Dict[str, Any]] = Field(None, description="Operational and ambient context factors")
-
+    engine_version: Optional[str] = Field(
+        "1.3.0", description="Canonical computation engine semantic version"
+    )
+    model_version: Optional[str] = Field(
+        "hybrid-lgbm-residual:v1.3.0", description="Model checkpoint registry identifier"
+    )
+    factor_hash: Optional[str] = Field(
+        None, description="SHA-256 hash of active emission factor registry snapshot"
+    )
+    input_hash: Optional[str] = Field(
+        None, description="SHA-256 hash of normalized activity inputs"
+    )
+    ood_status: Optional[str] = Field(
+        "IN_DISTRIBUTION",
+        description="Input distribution status: IN_DISTRIBUTION, NEAR_OOD, FAR_OOD",
+    )
+    ood_score: Optional[float] = Field(
+        0.0, description="Mahalanobis / manifold distance outlier score"
+    )
+    raw_activities: Optional[List[Dict[str, Any]]] = Field(
+        None, description="Immutable normalized input activities for deterministic replay"
+    )
+    context: Optional[Dict[str, Any]] = Field(
+        None, description="Operational and ambient context factors"
+    )
 
 
 # --- Ingestion & Scenario Request/Response Schemas ---
+
 
 class ActivityItemInput(BaseModel):
     category: Literal["transport", "electricity", "food", "waste", "consumption"]
     activity_type: str
     quantity: float = Field(..., ge=0.0, description="Raw reported quantity")
     unit: str = Field(..., description="Reported unit (e.g. km, miles, kWh, kg, day, item)")
-    quality_grade: Literal["tier1_self_reported", "tier2_receipt_verified", "tier3_sensor_telemetry"] = "tier1_self_reported"
+    quality_grade: Literal[
+        "tier1_self_reported", "tier2_receipt_verified", "tier3_sensor_telemetry"
+    ] = "tier1_self_reported"
     factor_id: Optional[str] = None
 
 
@@ -139,7 +174,9 @@ class BatchActivityRequest(BaseModel):
 class OperationalContextInput(BaseModel):
     ambient_temp_c: float = Field(28.0, description="Ambient temperature in degrees Celsius")
     congestion_index: float = Field(1.0, ge=1.0, description="TomTom congestion ratio (>= 1.0)")
-    co_occupants: int = Field(1, ge=1, description="Number of vehicle occupants or household co-inhabitants")
+    co_occupants: int = Field(
+        1, ge=1, description="Number of vehicle occupants or household co-inhabitants"
+    )
     # Population stratum (1-4). Selecting the correct group lets the Mondrian
     # conformal calibrator return the sharpest interval with a valid per-group
     # coverage guarantee. Omit for the pooled calibration.
@@ -154,7 +191,9 @@ class OperationalContextInput(BaseModel):
 class CalculateEmissionsRequest(BaseModel):
     user_id: str
     calculation_date: str
-    context: Optional[OperationalContextInput] = Field(default_factory=OperationalContextInput)
+    context: Optional[OperationalContextInput] = Field(
+        default_factory=lambda: OperationalContextInput()
+    )
     activities: Optional[List[ActivityItemInput]] = None
 
 
@@ -189,7 +228,9 @@ class AssistantChatRequest(BaseModel):
 
 class AssistantChatResponse(BaseModel):
     response_text: str
-    guardrail_status: Literal["passed", "failed_hallucination_detected", "fallback", "fallback_engaged"]
+    guardrail_status: Literal[
+        "passed", "failed_hallucination_detected", "fallback", "fallback_engaged"
+    ]
     latency_seconds: float
     fallback_engaged: bool
     verified_numbers_count: int
@@ -253,4 +294,3 @@ class RecommendationPlanResponse(BaseModel):
     recommendations: List[ActionableRecommendation]
     total_potential_reduction_kg: float
     total_potential_reduction_pct: float
-

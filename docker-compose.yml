@@ -1,11 +1,11 @@
-
 services:
   postgres:
     image: postgres:16-alpine
     container_name: carbonq_postgres
+    restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-carbonq}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-CHANGE_ME}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-carbonq_secure_dev_pass_2026}
       POSTGRES_DB: ${POSTGRES_DB:-carbonq}
     ports:
       - "5432:5432"
@@ -16,7 +16,9 @@ services:
       interval: 5s
       timeout: 5s
       retries: 20
-      start_period: 15s
+      start_period: 10s
+    security_opt:
+      - no-new-privileges:true
 
   backend:
     image: carbonq:latest
@@ -24,41 +26,56 @@ services:
       context: .
       dockerfile: Dockerfile.backend
     container_name: carbonq_backend
+    restart: unless-stopped
     environment:
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-carbonq}:${POSTGRES_PASSWORD:-CHANGE_ME}@postgres:5432/${POSTGRES_DB:-carbonq}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-carbonq}:${POSTGRES_PASSWORD:-carbonq_secure_dev_pass_2026}@postgres:5432/${POSTGRES_DB:-carbonq}
       OLLAMA_BASE_URL: http://ollama:11434
       OLLAMA_ENABLED: "true"
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:3000}
       APP_ENV: ${APP_ENV:-development}
+      JWT_SECRET: ${JWT_SECRET:-dev_insecure_jwt_secret_token_123456789}
     ports:
       - "8000:8000"
     depends_on:
       postgres:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://127.0.0.1:8000/health/live || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     volumes:
       - ./data:/app/data
+    security_opt:
+      - no-new-privileges:true
 
   ollama:
     image: ollama/ollama:latest
     container_name: carbonq_ollama
+    restart: unless-stopped
     ports:
       - "11434:11434"
     volumes:
       - ollama_models:/root/.ollama
+    security_opt:
+      - no-new-privileges:true
 
   frontend:
     build:
       context: ./frontend
       dockerfile: Dockerfile
       args:
-        # NEXT_PUBLIC_* values are inlined into the client bundle at BUILD time,
-        # so they must be passed as a build arg, not a runtime environment var.
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
     container_name: carbonq_frontend
+    restart: unless-stopped
     ports:
       - "3000:3000"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
 
 volumes:
   pgdata:

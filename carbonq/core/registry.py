@@ -4,17 +4,18 @@ Provides immutable, versioned, cited emission factor lookups and lineage trackin
 Meets ISO 14064-1, GHG Protocol Scope 3, and PCAF Global Standard.
 """
 
-import os
-import json
 import hashlib
-from typing import Dict, Any, Optional, List
+import json
+import os
+from typing import Any, Dict, List, Optional
 
 
 class MetrologicalFactorRegistry:
     """Singleton/loader for all certified emission factors across domains."""
-    
+
     _instance = None
-    
+    _initialized: bool = False
+
     def __new__(cls, *args, **kwargs):
         if not cls._instance:
             cls._instance = super(MetrologicalFactorRegistry, cls).__new__(cls)
@@ -24,12 +25,12 @@ class MetrologicalFactorRegistry:
     def __init__(self, factors_dir: Optional[str] = None):
         if self._initialized:
             return
-        
+
         if factors_dir is None:
             # Default to repo data/factors path
             base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
             factors_dir = os.path.join(base_dir, "data", "factors")
-            
+
         self.factors_dir = factors_dir
         self.factors: Dict[str, Dict[str, Any]] = {}
         self.lookup_by_type: Dict[str, Dict[str, Any]] = {}
@@ -59,14 +60,14 @@ class MetrologicalFactorRegistry:
             for key, factor in data.get("factors", {}).items():
                 fid = factor["id"]
                 self.factors[fid] = factor
-                
+
                 # Index by category + subcategory
                 cat_key = f"{factor['category']}::{factor['subcategory']}".lower()
                 self.lookup_by_type[cat_key] = factor
-                
+
                 # Also index by key alone and subcategory alone
                 self.lookup_by_type[key.lower()] = factor
-                self.lookup_by_type[factor['subcategory'].lower()] = factor
+                self.lookup_by_type[factor["subcategory"].lower()] = factor
 
         # Register standard cross-domain aliases
         COMMON_ALIASES = {
@@ -84,7 +85,7 @@ class MetrologicalFactorRegistry:
             "two_wheeler": "two_wheeler_ice",
             "two_wheeler_ev": "two_wheeler_ev",
             "grid_power": "grid_power_net",
-            "grid": "grid_power_net"
+            "grid": "grid_power_net",
         }
         for alias, target in COMMON_ALIASES.items():
             target_factor = self.lookup_by_type.get(target.lower())
@@ -160,4 +161,3 @@ class MetrologicalFactorRegistry:
 
 # Global default accessor
 registry = MetrologicalFactorRegistry()
-

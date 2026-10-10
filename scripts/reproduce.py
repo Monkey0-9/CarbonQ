@@ -5,7 +5,11 @@ Usage: python scripts/reproduce.py [--full]
            artifacts/{metrics.json,evaluation.md}
   --full:  also retrain (slow) via scripts/train.py before evaluating.
 """
-import sys, os, json, hashlib
+
+import hashlib
+import json
+import os
+import sys
 from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -23,6 +27,7 @@ def main() -> None:
     full = "--full" in sys.argv
     if full:
         from carbonq.train import run_training_pipeline
+
         run_training_pipeline()
 
     from carbonq.core.config import get_settings
@@ -33,9 +38,11 @@ def main() -> None:
     artifacts = {
         "dataset": sha256_file(dataset) if os.path.exists(dataset) else "missing-regenerating",
         "hybrid_ckpt": sha256_file(os.path.join(ckpt, "hybrid_residual_lgb.pkl"))
-        if os.path.exists(os.path.join(ckpt, "hybrid_residual_lgb.pkl")) else "missing",
+        if os.path.exists(os.path.join(ckpt, "hybrid_residual_lgb.pkl"))
+        else "missing",
         "cqr_ckpt": sha256_file(os.path.join(ckpt, "cqr_calibrator.pkl"))
-        if os.path.exists(os.path.join(ckpt, "cqr_calibrator.pkl")) else "missing",
+        if os.path.exists(os.path.join(ckpt, "cqr_calibrator.pkl"))
+        else "missing",
     }
     conformal = evaluate()
     metrics = {

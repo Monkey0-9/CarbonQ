@@ -6,6 +6,7 @@ to support research-grade out-of-distribution and cross-geography validation.
 
 import os
 from typing import Any, Dict
+
 import numpy as np
 import pandas as pd
 
@@ -17,10 +18,7 @@ def get_external_data_dir() -> str:
 
 def load_uk_desnz_benchmark() -> pd.DataFrame:
     """Loads the empirical UK DESNZ household activity dataset."""
-    fpath = os.path.join(
-        get_external_data_dir(),
-        "uk_desnz_household_energy_transport_2023.csv"
-    )
+    fpath = os.path.join(get_external_data_dir(), "uk_desnz_household_energy_transport_2023.csv")
     if not os.path.exists(fpath):
         raise FileNotFoundError(f"External dataset missing: {fpath}")
     return pd.read_csv(fpath)
@@ -28,10 +26,7 @@ def load_uk_desnz_benchmark() -> pd.DataFrame:
 
 def load_us_epa_factors() -> pd.DataFrame:
     """Loads the US EPA 2024 GHG Emission Factors Hub benchmark."""
-    fpath = os.path.join(
-        get_external_data_dir(),
-        "us_epa_emissions_factors_hub_2024.csv"
-    )
+    fpath = os.path.join(get_external_data_dir(), "us_epa_emissions_factors_hub_2024.csv")
     if not os.path.exists(fpath):
         raise FileNotFoundError(f"External EPA dataset missing: {fpath}")
     return pd.read_csv(fpath)
@@ -51,26 +46,32 @@ def evaluate_on_external_benchmark() -> Dict[str, Any]:
     for _, row in df.iterrows():
         activities = []
         if row["electricity_kwh"] > 0:
-            activities.append({
-                "category": "electricity",
-                "activity_type": "grid_power_net",
-                "raw_quantity": float(row["electricity_kwh"]),
-                "raw_unit": "kWh"
-            })
+            activities.append(
+                {
+                    "category": "electricity",
+                    "activity_type": "grid_power_net",
+                    "raw_quantity": float(row["electricity_kwh"]),
+                    "raw_unit": "kWh",
+                }
+            )
         if row["car_km"] > 0:
-            activities.append({
-                "category": "transport",
-                "activity_type": "car_petrol_compact",
-                "raw_quantity": float(row["car_km"]),
-                "raw_unit": "km"
-            })
+            activities.append(
+                {
+                    "category": "transport",
+                    "activity_type": "car_petrol_compact",
+                    "raw_quantity": float(row["car_km"]),
+                    "raw_unit": "km",
+                }
+            )
         if row["transit_km"] > 0:
-            activities.append({
-                "category": "transport",
-                "activity_type": "metro_rail",
-                "raw_quantity": float(row["transit_km"]),
-                "raw_unit": "km"
-            })
+            activities.append(
+                {
+                    "category": "transport",
+                    "activity_type": "metro_rail",
+                    "raw_quantity": float(row["transit_km"]),
+                    "raw_unit": "km",
+                }
+            )
         if activities:
             res = calculate_baseline(activities)
             e_base = res["baseline_co2e"]
@@ -90,5 +91,5 @@ def evaluate_on_external_benchmark() -> Dict[str, Any]:
         "external_mae_kg": round(mae, 4),
         "external_rmse_kg": round(rmse, 4),
         "external_mape_pct": round(mape, 2),
-        "status": "validated_reproducible"
+        "status": "validated_reproducible",
     }

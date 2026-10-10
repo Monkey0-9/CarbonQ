@@ -1,4 +1,5 @@
 """Gateway middleware: request IDs, structured logging, security headers."""
+
 from __future__ import annotations
 
 import logging
@@ -20,12 +21,25 @@ class ObservabilityMiddleware(BaseHTTPMiddleware):
             response = await call_next(request)
             status_code = response.status_code
         except Exception:
-            logger.exception("request_id=%s %s %s failed", request_id, request.method, request.url.path)
+            from carbonq.core.metrics import metrics_collector
+
+            metrics_collector.record_request(500)
+            logger.exception(
+                "request_id=%s %s %s failed", request_id, request.method, request.url.path
+            )
             raise
+
+        from carbonq.core.metrics import metrics_collector
+
+        metrics_collector.record_request(status_code)
         latency_ms = round((time.perf_counter() - t0) * 1000, 2)
         logger.info(
             "request_id=%s method=%s path=%s status=%s latency_ms=%s",
-            request_id, request.method, request.url.path, status_code, latency_ms,
+            request_id,
+            request.method,
+            request.url.path,
+            status_code,
+            latency_ms,
         )
         response.headers["X-Request-ID"] = request_id
         response.headers["X-Content-Type-Options"] = "nosniff"

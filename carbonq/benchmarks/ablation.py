@@ -11,20 +11,20 @@ architectural component:
 """
 
 from typing import Any, Dict, Tuple
+
 import numpy as np
 import pandas as pd
 
 from carbonq.models.cqr_uncertainty import ConformalQuantileCalibrator
 from carbonq.models.hybrid_residual import (
-    HybridResidualEngine,
     RESIDUAL_FEATURE_COLS,
+    HybridResidualEngine,
 )
 from carbonq.models.ood_detector import default_ood_detector
 
 
 def run_ablation_study(
-    train_df: pd.DataFrame,
-    test_df: pd.DataFrame
+    train_df: pd.DataFrame, test_df: pd.DataFrame
 ) -> Tuple[pd.DataFrame, Dict[str, Any]]:
     """
     Executes the A0 through A5 ablation progression and returns comparative
@@ -54,16 +54,18 @@ def run_ablation_study(
     mae_a0 = float(np.mean(np.abs(y_test_true - e_test_base)))
     rmse_a0 = float(np.sqrt(np.mean(np.square(y_test_true - e_test_base))))
     neg_rate_a0 = float(np.mean(e_test_base < 0.0) * 100.0)
-    rows.append({
-        "Ablation Tier": "A0: Baseline Only",
-        "Pipeline Configuration": "E_base pure metrology",
-        "MAE (kg CO2e)": round(mae_a0, 3),
-        "RMSE": round(rmse_a0, 3),
-        "Physical Violations (%)": round(neg_rate_a0, 2),
-        "Coverage (90% target)": "N/A (No bounds)",
-        "OOD Awareness": "No",
-        "Explainability": "Factor Lookup Only",
-    })
+    rows.append(
+        {
+            "Ablation Tier": "A0: Baseline Only",
+            "Pipeline Configuration": "E_base pure metrology",
+            "MAE (kg CO2e)": round(mae_a0, 3),
+            "RMSE": round(rmse_a0, 3),
+            "Physical Violations (%)": round(neg_rate_a0, 2),
+            "Coverage (90% target)": "N/A (No bounds)",
+            "OOD Awareness": "No",
+            "Explainability": "Factor Lookup Only",
+        }
+    )
 
     # --- A1: Baseline + Unconstrained ML ---
     unconstrained_preds = np.maximum(0.0, e_test_base + raw_test_residuals)
@@ -73,76 +75,85 @@ def run_ablation_study(
     # Check physical violation rate against 35% threshold
     rel_dev_a1 = np.abs(raw_test_residuals) / (e_test_base + 1e-6)
     violation_rate_a1 = float(np.mean(rel_dev_a1 > 0.35) * 100.0)
-    rows.append({
-        "Ablation Tier": "A1: Baseline + ML (Unconstrained)",
-        "Pipeline Configuration": "E_base + raw_residual",
-        "MAE (kg CO2e)": round(mae_a1, 3),
-        "RMSE": round(rmse_a1, 3),
-        "Physical Violations (%)": round(violation_rate_a1, 2),
-        "Coverage (90% target)": "N/A (Point only)",
-        "OOD Awareness": "No",
-        "Explainability": "Raw Residual",
-    })
+    rows.append(
+        {
+            "Ablation Tier": "A1: Baseline + ML (Unconstrained)",
+            "Pipeline Configuration": "E_base + raw_residual",
+            "MAE (kg CO2e)": round(mae_a1, 3),
+            "RMSE": round(rmse_a1, 3),
+            "Physical Violations (%)": round(violation_rate_a1, 2),
+            "Coverage (90% target)": "N/A (Point only)",
+            "OOD Awareness": "No",
+            "Explainability": "Raw Residual",
+        }
+    )
 
     # --- A2: Baseline + ML + Physics Invariant Clamp ---
     pred_a2, _ = hybrid_engine.predict_hybrid(X_test, e_test_base)
     mae_a2 = float(np.mean(np.abs(y_test_true - pred_a2)))
     rmse_a2 = float(np.sqrt(np.mean(np.square(y_test_true - pred_a2))))
-    rows.append({
-        "Ablation Tier": "A2: Baseline + ML + Physics Clamp",
-        "Pipeline Configuration": "E_base + clamp(r, +/-35%)",
-        "MAE (kg CO2e)": round(mae_a2, 3),
-        "RMSE": round(rmse_a2, 3),
-        "Physical Violations (%)": 0.0,
-        "Coverage (90% target)": "N/A (Point only)",
-        "OOD Awareness": "Guaranteed bounded",
-        "Explainability": "Bounded Residual",
-    })
+    rows.append(
+        {
+            "Ablation Tier": "A2: Baseline + ML + Physics Clamp",
+            "Pipeline Configuration": "E_base + clamp(r, +/-35%)",
+            "MAE (kg CO2e)": round(mae_a2, 3),
+            "RMSE": round(rmse_a2, 3),
+            "Physical Violations (%)": 0.0,
+            "Coverage (90% target)": "N/A (Point only)",
+            "OOD Awareness": "Guaranteed bounded",
+            "Explainability": "Bounded Residual",
+        }
+    )
 
     # --- A3: Baseline + ML + Physics + CQR Uncertainty ---
     low_arr, up_arr, _ = cqr_engine.predict_interval(X_test, e_test_base)
     covered = (y_test_true >= low_arr) & (y_test_true <= up_arr)
     cov_a3 = float(np.mean(covered) * 100.0)
-    rows.append({
-        "Ablation Tier": "A3: + Mondrian CQR Bounds",
-        "Pipeline Configuration": "A2 + Conformal Quantile Regressor",
-        "MAE (kg CO2e)": round(mae_a2, 3),
-        "RMSE": round(rmse_a2, 3),
-        "Physical Violations (%)": 0.0,
-        "Coverage (90% target)": f"{cov_a3:.1f}%",
-        "OOD Awareness": "Interval dilation",
-        "Explainability": "Quantile Bounds",
-    })
+    rows.append(
+        {
+            "Ablation Tier": "A3: + Mondrian CQR Bounds",
+            "Pipeline Configuration": "A2 + Conformal Quantile Regressor",
+            "MAE (kg CO2e)": round(mae_a2, 3),
+            "RMSE": round(rmse_a2, 3),
+            "Physical Violations (%)": 0.0,
+            "Coverage (90% target)": f"{cov_a3:.1f}%",
+            "OOD Awareness": "Interval dilation",
+            "Explainability": "Quantile Bounds",
+        }
+    )
 
     # --- A4: Baseline + ML + Physics + CQR + TreeSHAP ---
-    rows.append({
-        "Ablation Tier": "A4: + TreeSHAP Attribution",
-        "Pipeline Configuration": "A3 + Additive Shapley attributions",
-        "MAE (kg CO2e)": round(mae_a2, 3),
-        "RMSE": round(rmse_a2, 3),
-        "Physical Violations (%)": 0.0,
-        "Coverage (90% target)": f"{cov_a3:.1f}%",
-        "OOD Awareness": "Feature attribution",
-        "Explainability": "Additive TreeSHAP Waterfall",
-    })
+    rows.append(
+        {
+            "Ablation Tier": "A4: + TreeSHAP Attribution",
+            "Pipeline Configuration": "A3 + Additive Shapley attributions",
+            "MAE (kg CO2e)": round(mae_a2, 3),
+            "RMSE": round(rmse_a2, 3),
+            "Physical Violations (%)": 0.0,
+            "Coverage (90% target)": f"{cov_a3:.1f}%",
+            "OOD Awareness": "Feature attribution",
+            "Explainability": "Additive TreeSHAP Waterfall",
+        }
+    )
 
     # --- A5: Full CarbonQ (A4 + OOD Detector) ---
     ood_detected_count = sum(
-        1 for i in range(len(X_test))
-        if default_ood_detector.score_features(
-            X_test[i:i + 1]
-        )[1] != "IN_DISTRIBUTION"
+        1
+        for i in range(len(X_test))
+        if default_ood_detector.score_features(X_test[i : i + 1])[1] != "IN_DISTRIBUTION"
     )
-    rows.append({
-        "Ablation Tier": "A5: Full CarbonQ (Production)",
-        "Pipeline Configuration": "A4 + Mahalanobis OOD Gating",
-        "MAE (kg CO2e)": round(mae_a2, 3),
-        "RMSE": round(rmse_a2, 3),
-        "Physical Violations (%)": 0.0,
-        "Coverage (90% target)": f"{cov_a3:.1f}%",
-        "OOD Awareness": "Active Mahalanobis Guard",
-        "Explainability": "Full Audit Dossier + SHAP",
-    })
+    rows.append(
+        {
+            "Ablation Tier": "A5: Full CarbonQ (Production)",
+            "Pipeline Configuration": "A4 + Mahalanobis OOD Gating",
+            "MAE (kg CO2e)": round(mae_a2, 3),
+            "RMSE": round(rmse_a2, 3),
+            "Physical Violations (%)": 0.0,
+            "Coverage (90% target)": f"{cov_a3:.1f}%",
+            "OOD Awareness": "Active Mahalanobis Guard",
+            "Explainability": "Full Audit Dossier + SHAP",
+        }
+    )
 
     df_ablation = pd.DataFrame(rows)
 

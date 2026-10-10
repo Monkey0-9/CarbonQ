@@ -1,4 +1,5 @@
 """Missingness masks in the Carbon-Weighted Autoencoder channel order."""
+
 from __future__ import annotations
 
 from typing import Dict, List
@@ -31,4 +32,6 @@ def to_imputer_row(values: Dict[str, float], mask: Dict[str, bool]) -> List[floa
     import math
 
     validated = validate_mask(mask)
-    return [float(values.get(col, math.nan)) if validated[col] else math.nan for col in ACTIVITY_COLUMNS]
+    return [
+        float(values.get(col, math.nan)) if validated[col] else math.nan for col in ACTIVITY_COLUMNS
+    ]

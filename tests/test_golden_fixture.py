@@ -7,6 +7,7 @@ Golden ledger:
 No 0.0 means, no synthetic anchors: every number below is derived, and every
 failure mode returns an explicit status instead of a fabricated zero.
 """
+
 import uuid
 
 from fastapi.testclient import TestClient
@@ -17,10 +18,18 @@ from carbonq.core.metrology_engine import calculate_baseline
 client = TestClient(app)
 
 GOLDEN_ACTIVITIES = [
-    {"category": "transport", "activity_type": "car_petrol_compact",
-     "raw_quantity": 18.0, "raw_unit": "km"},
-    {"category": "electricity", "activity_type": "grid_power_net",
-     "raw_quantity": 4.5, "raw_unit": "kWh"},
+    {
+        "category": "transport",
+        "activity_type": "car_petrol_compact",
+        "raw_quantity": 18.0,
+        "raw_unit": "km",
+    },
+    {
+        "category": "electricity",
+        "activity_type": "grid_power_net",
+        "raw_quantity": 4.5,
+        "raw_unit": "kWh",
+    },
 ]
 EXPECTED_BASELINE = round(18.0 * 0.142 + 4.5 * 0.716, 4)  # 5.778
 
@@ -36,20 +45,36 @@ def test_golden_baseline_matches_hand_computation():
 
 def test_golden_end_to_end_contract():
     user_id = f"golden-{uuid.uuid4().hex[:8]}"
-    batch = client.post("/api/v1/activities/batch", json={
-        "user_id": user_id,
-        "activity_date": "2026-10-05",
-        "activities": [
-            {"category": "transport", "activity_type": "car_petrol_compact",
-             "quantity": 18.0, "unit": "km"},
-            {"category": "electricity", "activity_type": "grid_power_net",
-             "quantity": 4.5, "unit": "kWh"},
-        ],
-    })
+    batch = client.post(
+        "/api/v1/activities/batch",
+        json={
+            "user_id": user_id,
+            "activity_date": "2026-10-05",
+            "activities": [
+                {
+                    "category": "transport",
+                    "activity_type": "car_petrol_compact",
+                    "quantity": 18.0,
+                    "unit": "km",
+                },
+                {
+                    "category": "electricity",
+                    "activity_type": "grid_power_net",
+                    "quantity": 4.5,
+                    "unit": "kWh",
+                },
+            ],
+        },
+    )
     assert batch.status_code == 201
-    calc = client.post("/api/v1/emissions/calculate", json={
-        "user_id": user_id, "calculation_date": "2026-10-05", "context": {},
-    })
+    calc = client.post(
+        "/api/v1/emissions/calculate",
+        json={
+            "user_id": user_id,
+            "calculation_date": "2026-10-05",
+            "context": {},
+        },
+    )
     assert calc.status_code == 200
     body = calc.json()
     assert abs(body["metrics"]["baseline_co2e"] - EXPECTED_BASELINE) < 1e-3
@@ -63,23 +88,46 @@ def test_golden_end_to_end_contract():
 
 def test_fail_closed_no_synthetic_numbers():
     # Unknown factor: explicit 422, never a guessed number.
-    bad = client.post("/api/v1/activities/batch", json={
-        "user_id": "golden-bad", "activity_date": "2026-10-05",
-        "activities": [{"category": "transport", "activity_type": "rocket_ship",
-                        "quantity": 5.0, "unit": "km"}],
-    })
+    bad = client.post(
+        "/api/v1/activities/batch",
+        json={
+            "user_id": "golden-bad",
+            "activity_date": "2026-10-05",
+            "activities": [
+                {
+                    "category": "transport",
+                    "activity_type": "rocket_ship",
+                    "quantity": 5.0,
+                    "unit": "km",
+                }
+            ],
+        },
+    )
     assert bad.status_code == 422
 
     # What-if without any resolvable baseline: explicit 422, never anchor 10.0.
-    whatif = client.post("/api/v1/scenarios/what-if", json={
-        "modifications": [{"original_type": "car_petrol_compact",
-                            "target_type": "metro_rail", "quantity": 18.0, "unit": "km"}],
-    })
+    whatif = client.post(
+        "/api/v1/scenarios/what-if",
+        json={
+            "modifications": [
+                {
+                    "original_type": "car_petrol_compact",
+                    "target_type": "metro_rail",
+                    "quantity": 18.0,
+                    "unit": "km",
+                }
+            ],
+        },
+    )
     assert whatif.status_code == 422
 
     # Empty batch: explicit 422, never Mean 0.0.
-    empty = client.post("/api/v1/activities/batch", json={
-        "user_id": "golden-empty", "activity_date": "2026-10-05",
-        "activities": [],
-    })
+    empty = client.post(
+        "/api/v1/activities/batch",
+        json={
+            "user_id": "golden-empty",
+            "activity_date": "2026-10-05",
+            "activities": [],
+        },
+    )
     assert empty.status_code == 422

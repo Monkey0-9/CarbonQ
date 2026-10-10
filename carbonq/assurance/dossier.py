@@ -17,7 +17,7 @@ import io
 import json
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Tuple
 
 from sqlalchemy.orm import Session
 
@@ -42,9 +42,7 @@ def merkle_root(leaves: List[str]) -> str:
     while len(level) > 1:
         if len(level) % 2 == 1:
             level.append(level[-1])
-        level = [
-            sha256_hex(level[i] + level[i + 1]) for i in range(0, len(level), 2)
-        ]
+        level = [sha256_hex(level[i] + level[i + 1]) for i in range(0, len(level), 2)]
     return level[0]
 
 
@@ -95,7 +93,10 @@ def build_dossier(db: Session, batch_id: str, signing_key: str = "dev") -> Dict[
         calculations = [single]
     else:
         calculations = (
-            db.query(Calculation).filter_by(user_id=batch_id).order_by(Calculation.calculation_date).all()
+            db.query(Calculation)
+            .filter_by(user_id=batch_id)
+            .order_by(Calculation.calculation_date)
+            .all()
         )
     if not calculations:
         raise KeyError(f"No calculations found for batch '{batch_id}'.")

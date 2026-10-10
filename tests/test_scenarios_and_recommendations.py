@@ -3,8 +3,8 @@ Unit & Integration Tests: Scenarios & Decarbonization Recommendations
 Tests counterfactual what-if, multi-sector compound interventions, and Pareto-ranked recommendations.
 """
 
-import pytest
 from fastapi.testclient import TestClient
+
 from carbonq.api.main import app
 
 client = TestClient(app)

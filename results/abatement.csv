@@ -1,0 +1,6 @@
+Package,Sectors,Daily Footprint (kg),Abatement (kg/day),Abatement (%),Daily INR Savings,Abatement Efficiency (INR/kg),Feasibility,Pareto Status
+Baseline Status Quo,Unmitigated ICE + Thermal Grid,12.92,0.0,0.0%,0.0,0.00,Baseline,Anchor
+P1: Urban Transit Modal Shift,Transport (Car -> Metro 18km),10.55,2.37,25.4%,122.4,51.65,High,Pareto Optimal
+P2: Rooftop Solar Net Metering,Energy (5.5 kWh Solar Offset),8.98,3.94,42.2%,35.75,9.07,Medium,Pareto Optimal
+P3: Dietary Footprint Transition,Diet (Mixed Non-Veg -> Lacto-Veg),11.67,1.25,13.4%,45.0,36.00,High,Pareto Optimal
+P4: Compound Net-Zero Pathway,Transport + Solar + Diet Compound Shift,6.07,6.85,73.4%,203.15,29.66,Medium,Pareto Frontier (Max)

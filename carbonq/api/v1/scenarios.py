@@ -5,21 +5,20 @@ POST /api/v1/scenarios/what-if
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
-from typing import List
 
-from carbonq.db.session import get_db
-from carbonq.db.repository import CarbonRepository
-from carbonq.core.registry import registry
 from carbonq.core.normalization import normalize_quantity
+from carbonq.core.recommendations import generate_recommendations_from_activities
+from carbonq.core.registry import registry
+from carbonq.db.repository import CarbonRepository
+from carbonq.db.session import get_db
 from carbonq.schemas.contracts import (
-    WhatIfRequest,
-    WhatIfResponse,
     CompoundScenarioRequest,
     CompoundScenarioResponse,
-    RecommendationRequest,
     RecommendationPlanResponse,
+    RecommendationRequest,
+    WhatIfRequest,
+    WhatIfResponse,
 )
-from carbonq.core.recommendations import generate_recommendations_from_activities
 
 router = APIRouter(prefix="/scenarios", tags=["Scenarios"])
 
@@ -77,7 +76,9 @@ def evaluate_what_if_scenario(payload: WhatIfRequest, db: Session = Depends(get_
 
     scenario_emissions = max(0.0, current_emissions + delta_sum)
     absolute_reduction = max(0.0, current_emissions - scenario_emissions)
-    pct_reduction = (absolute_reduction / current_emissions * 100.0) if current_emissions > 0.0 else 0.0
+    pct_reduction = (
+        (absolute_reduction / current_emissions * 100.0) if current_emissions > 0.0 else 0.0
+    )
 
     return WhatIfResponse(
         calculation_id=payload.calculation_id,
@@ -85,12 +86,18 @@ def evaluate_what_if_scenario(payload: WhatIfRequest, db: Session = Depends(get_
         scenario_emissions_kg=round(scenario_emissions, 4),
         absolute_reduction_kg=round(absolute_reduction, 4),
         percentage_reduction=round(pct_reduction, 2),
-        factor_provenance_citations=citations
+        factor_provenance_citations=citations,
     )
 
 
-@router.post("/compound-interventions", response_model=CompoundScenarioResponse, status_code=status.HTTP_200_OK)
-def evaluate_compound_interventions(payload: CompoundScenarioRequest, db: Session = Depends(get_db)):
+@router.post(
+    "/compound-interventions",
+    response_model=CompoundScenarioResponse,
+    status_code=status.HTTP_200_OK,
+)
+def evaluate_compound_interventions(
+    payload: CompoundScenarioRequest, db: Session = Depends(get_db)
+):
     """
     Evaluates compound multi-sector decarbonization interventions (Transport + Energy + Food + Waste).
     """
@@ -130,14 +137,16 @@ def evaluate_compound_interventions(payload: CompoundScenarioRequest, db: Sessio
         delta_total += delta
         abatement = max(0.0, -delta)
 
-        breakdown.append({
-            "intervention": item.intervention_name,
-            "category": item.category,
-            "original": f"{item.quantity} {unit} {item.original_type} ({orig_co2e:.3f} kg CO2e)",
-            "target": f"{item.quantity} {unit} {item.target_type} ({target_co2e:.3f} kg CO2e)",
-            "daily_reduction_kg": round(abatement, 4),
-            "annual_reduction_kg": round(abatement * 365.0, 2),
-        })
+        breakdown.append(
+            {
+                "intervention": item.intervention_name,
+                "category": item.category,
+                "original": f"{item.quantity} {unit} {item.original_type} ({orig_co2e:.3f} kg CO2e)",
+                "target": f"{item.quantity} {unit} {item.target_type} ({target_co2e:.3f} kg CO2e)",
+                "daily_reduction_kg": round(abatement, 4),
+                "annual_reduction_kg": round(abatement * 365.0, 2),
+            }
+        )
 
         citations.append(
             f"{orig_factor['source_authority']}: {orig_factor['co2e_factor']} -> {target_factor['source_authority']}: {target_factor['co2e_factor']}"
@@ -145,7 +154,9 @@ def evaluate_compound_interventions(payload: CompoundScenarioRequest, db: Sessio
 
     scenario_emissions = max(0.0, current_emissions + delta_total)
     total_reduction = max(0.0, current_emissions - scenario_emissions)
-    pct_reduction = (total_reduction / current_emissions * 100.0) if current_emissions > 0.0 else 0.0
+    pct_reduction = (
+        (total_reduction / current_emissions * 100.0) if current_emissions > 0.0 else 0.0
+    )
 
     return CompoundScenarioResponse(
         calculation_id=payload.calculation_id,
@@ -159,7 +170,9 @@ def evaluate_compound_interventions(payload: CompoundScenarioRequest, db: Sessio
     )
 
 
-@router.post("/recommendations", response_model=RecommendationPlanResponse, status_code=status.HTTP_200_OK)
+@router.post(
+    "/recommendations", response_model=RecommendationPlanResponse, status_code=status.HTTP_200_OK
+)
 def get_actionable_recommendations(payload: RecommendationRequest, db: Session = Depends(get_db)):
     """
     Generates Pareto-ranked decarbonization recommendations based on user activities.
@@ -190,6 +203,7 @@ def get_actionable_recommendations(payload: RecommendationRequest, db: Session =
         ]
         if current_emissions <= 0.0:
             from carbonq.core.metrology_engine import calculate_baseline
+
             base_calc = calculate_baseline(activities)
             current_emissions = base_calc["baseline_co2e"]
 
@@ -202,5 +216,5 @@ def get_actionable_recommendations(payload: RecommendationRequest, db: Session =
     return generate_recommendations_from_activities(
         activities=activities,
         current_daily_co2e=current_emissions,
-        calculation_id=payload.calculation_id
+        calculation_id=payload.calculation_id,
     )

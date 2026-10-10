@@ -56,9 +56,13 @@ def decode_token(token: str) -> dict:
     try:
         return jwt.decode(token, s.JWT_SECRET, algorithms=[s.JWT_ALGORITHM])
     except jwt.ExpiredSignatureError as exc:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token expired") from exc
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Token expired"
+        ) from exc
     except jwt.InvalidTokenError as exc:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token") from exc
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token"
+        ) from exc
 
 
 def get_current_identity(
@@ -74,7 +78,9 @@ def require_identity(identity: Optional[dict] = Depends(get_current_identity)) -
     if identity is None:
         if get_settings().APP_ENV == "development":
             return {"sub": "dev-anonymous", "role": "USER"}
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required"
+        )
     return identity
 
 
@@ -99,7 +105,9 @@ def resolve_user_id(claimed_user_id: Optional[str], identity: Optional[dict]) ->
             )
         return str(identity["sub"])
     if not claimed_user_id:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required"
+        )
     return claimed_user_id
 
 

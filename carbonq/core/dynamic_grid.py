@@ -14,9 +14,9 @@ default), the static factor is always returned with provenance="static".
 
 from __future__ import annotations
 
+import json
 import time
 import urllib.request
-import json
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional
 
@@ -138,7 +138,10 @@ class DynamicGridFactorProvider:
             payload = json.loads(resp.read().decode())
         records = payload.get("dispatch", payload if isinstance(payload, list) else [])
         dispatch = [
-            {"source": str(r.get("source", "other_renewable")), "power_mw": float(r.get("power_mw", 0.0))}
+            {
+                "source": str(r.get("source", "other_renewable")),
+                "power_mw": float(r.get("power_mw", 0.0)),
+            }
             for r in records
         ]
         if not dispatch:

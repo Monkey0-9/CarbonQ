@@ -4,14 +4,17 @@ Implements MCAR, MAR, and MNAR mechanisms for empirical imputation benchmarking.
 Target: Experiment B Missingness Protocols.
 """
 
+from typing import Tuple
+
 import numpy as np
 import pandas as pd
-from typing import Tuple, List
 
 ACTIVITY_COLUMNS = ["km_car", "km_metro", "km_2w", "kwh_elec", "food_co2e", "waste_kg"]
 
 
-def inject_mcar(df: pd.DataFrame, drop_prob: float, seed: int = 42) -> Tuple[pd.DataFrame, pd.DataFrame]:
+def inject_mcar(
+    df: pd.DataFrame, drop_prob: float, seed: int = 42
+) -> Tuple[pd.DataFrame, pd.DataFrame]:
     """
     Missing Completely at Random (MCAR):
     Uniform independent drop probability across activity channels.
@@ -29,7 +32,9 @@ def inject_mcar(df: pd.DataFrame, drop_prob: float, seed: int = 42) -> Tuple[pd.
     return df_masked, mask
 
 
-def inject_mar(df: pd.DataFrame, drop_prob: float, seed: int = 42) -> Tuple[pd.DataFrame, pd.DataFrame]:
+def inject_mar(
+    df: pd.DataFrame, drop_prob: float, seed: int = 42
+) -> Tuple[pd.DataFrame, pd.DataFrame]:
     """
     Missing at Random (MAR):
     Probability of missing dietary log depends on long travel (commute > 30 km).
@@ -59,7 +64,9 @@ def inject_mar(df: pd.DataFrame, drop_prob: float, seed: int = 42) -> Tuple[pd.D
     return df_masked, mask
 
 
-def inject_mnar(df: pd.DataFrame, drop_prob: float, seed: int = 42) -> Tuple[pd.DataFrame, pd.DataFrame]:
+def inject_mnar(
+    df: pd.DataFrame, drop_prob: float, seed: int = 42
+) -> Tuple[pd.DataFrame, pd.DataFrame]:
     """
     Missing Not at Random (MNAR):
     Users selectively omit high-emission activities (car trips omitted at 40% higher rate).

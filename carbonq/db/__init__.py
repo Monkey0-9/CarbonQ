@@ -1,17 +1,18 @@
 """CarbonQ DB Package"""
+
 from carbonq.db.models import (
-    Base,
-    User,
-    EmissionFactorModel,
     Activity,
+    AuditLog,
+    Base,
     Calculation,
     ConformalInterval,
+    EmissionFactorModel,
     ShapAttribution,
+    User,
     WhatIfScenario,
-    AuditLog
 )
-from carbonq.db.session import engine, SessionLocal, get_db, init_db, seed_emission_factors
 from carbonq.db.repository import CarbonRepository
+from carbonq.db.session import SessionLocal, engine, get_db, init_db, seed_emission_factors
 
 __all__ = [
     "Base",

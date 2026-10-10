@@ -4,16 +4,19 @@ Interfaces with local Ollama daemon (qwen2.5:7b / llama3.2:3b) with 3.5s timeout
 Target Standard: Enterprise ESG Audit Compliance.
 """
 
-import time
 import json
-import os
+import time
+
 import httpx
-from typing import Dict, Any, Optional
-from carbonq.schemas.contracts import ImmutableCarbonComputationContract, AssistantChatResponse
-from carbonq.assistant.system_prompt import AUDITOR_SYSTEM_PROMPT
-from carbonq.assistant.guardrail_verifier import verify_numerical_faithfulness, extract_numbers_from_json
+
 from carbonq.assistant.circuit_breaker import generate_fallback_explanation
+from carbonq.assistant.guardrail_verifier import (
+    extract_numbers_from_json,
+    verify_numerical_faithfulness,
+)
+from carbonq.assistant.system_prompt import AUDITOR_SYSTEM_PROMPT
 from carbonq.core.config import Settings
+from carbonq.schemas.contracts import AssistantChatResponse, ImmutableCarbonComputationContract
 
 # Fresh read at import so importlib.reload() picks up env overrides
 # (containerized deployments set OLLAMA_BASE_URL per environment).
@@ -40,16 +43,14 @@ class GuardrailedAssistantService:
         self,
         base_url: str = OLLAMA_BASE_URL,
         model: str = DEFAULT_MODEL,
-        timeout: float = MAX_TIMEOUT_SECONDS
+        timeout: float = MAX_TIMEOUT_SECONDS,
     ):
         self.base_url = base_url
         self.model = model
         self.timeout = timeout
 
     async def chat_explain(
-        self,
-        contract: ImmutableCarbonComputationContract,
-        user_message: str
+        self, contract: ImmutableCarbonComputationContract, user_message: str
     ) -> AssistantChatResponse:
         """
         Executes guardrailed reasoning call through Ollama with AST/Regex verification
@@ -60,8 +61,7 @@ class GuardrailedAssistantService:
         contract_json_str = json.dumps(contract_dict, indent=2)
 
         prompt = AUDITOR_SYSTEM_PROMPT.format(
-            injected_contract_json=contract_json_str,
-            user_message=user_message
+            injected_contract_json=contract_json_str, user_message=user_message
         )
 
         valid_grounded_numbers = sorted(list(extract_numbers_from_json(contract_dict)))
@@ -85,9 +85,9 @@ class GuardrailedAssistantService:
                             "stream": False,
                             "options": {
                                 "temperature": 0.1,  # Low temperature for factual compliance
-                                "num_predict": 256
-                            }
-                        }
+                                "num_predict": 256,
+                            },
+                        },
                     )
                     if res.status_code == 200:
                         data = res.json()
@@ -109,18 +109,19 @@ class GuardrailedAssistantService:
                 latency_seconds=elapsed,
                 fallback_engaged=True,
                 verified_numbers_count=len(valid_grounded_numbers),
-                grounded_numbers_sample=grounded_sample
+                grounded_numbers_sample=grounded_sample,
             )
 
         # 3. Pass through AST / Regex Numerical Guardrail Verifier
         is_valid, violations, emitted_nums = verify_numerical_faithfulness(
-            llm_output=raw_response_text,
-            context_dict=contract_dict,
-            tolerance=0.05
+            llm_output=raw_response_text, context_dict=contract_dict, tolerance=0.05
         )
 
         if not is_valid:
             # Hallucination detected! Intercept and suppress output
+            from carbonq.core.metrics import metrics_collector
+
+            metrics_collector.record_assistant_block()
             fallback_text = generate_fallback_explanation(contract)
             return AssistantChatResponse(
                 response_text=fallback_text,
@@ -128,7 +129,7 @@ class GuardrailedAssistantService:
                 latency_seconds=elapsed,
                 fallback_engaged=True,
                 verified_numbers_count=len(emitted_nums),
-                grounded_numbers_sample=grounded_sample
+                grounded_numbers_sample=grounded_sample,
             )
 
         # 4. Verified zero-hallucination response delivered to user
@@ -138,5 +139,5 @@ class GuardrailedAssistantService:
             latency_seconds=elapsed,
             fallback_engaged=False,
             verified_numbers_count=len(emitted_nums),
-            grounded_numbers_sample=grounded_sample
+            grounded_numbers_sample=grounded_sample,
         )

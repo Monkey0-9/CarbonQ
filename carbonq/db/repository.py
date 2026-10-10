@@ -3,26 +3,28 @@ CarbonQ Persistence Repository & Cryptographic Audit Hash Ledger
 Implements CRUD, contract serialization, and tamper-evident audit logging.
 """
 
-import json
 import hashlib
+import json
+from datetime import date, datetime
+from typing import Any, Dict, List, Optional
 from uuid import uuid4
-from datetime import datetime, date
-from typing import List, Dict, Any, Optional
+
 from sqlalchemy.orm import Session
+
 from carbonq.db.models import (
-    User,
     Activity,
+    AuditLog,
     Calculation,
+    CalculationInput,
     ConformalInterval,
     ShapAttribution,
-    AuditLog,
-    CalculationInput,
+    User,
 )
 from carbonq.schemas.contracts import (
-    ImmutableCarbonComputationContract,
     CategorySummary,
     ComputationMetrics,
     ConformalUncertainty,
+    ImmutableCarbonComputationContract,
     ShapDriver,
 )
 
@@ -49,9 +51,7 @@ class CarbonRepository:
                 return user
 
         email_addr = email or (
-            f"{user_id}@enterprise.esg"
-            if user_id
-            else f"user_{uuid4().hex}@enterprise.esg"
+            f"{user_id}@enterprise.esg" if user_id else f"user_{uuid4().hex}@enterprise.esg"
         )
         user = User(
             id=user_id or str(uuid4()),
@@ -123,6 +123,8 @@ class CarbonRepository:
             calc.output_hash = output_hash
             calc.random_seed = random_seed
             calc.code_version = code_version
+            calc.ood_status = contract.ood_status
+            calc.ood_score = contract.ood_score
 
             # Remove old conformal and shap records
             self.db.query(ConformalInterval).filter_by(calculation_id=calc.id).delete()
@@ -143,6 +145,8 @@ class CarbonRepository:
                 output_hash=output_hash,
                 random_seed=random_seed,
                 code_version=code_version,
+                ood_status=contract.ood_status,
+                ood_score=contract.ood_score,
             )
             self.db.add(calc)
             self.db.flush()
@@ -181,7 +185,9 @@ class CarbonRepository:
                     activity_type=str(act.get("activity_type", "")),
                     raw_quantity=float(act.get("raw_quantity", 0.0)),
                     raw_unit=str(act.get("raw_unit", "")),
-                    normalized_quantity=float(act.get("normalized_quantity", act.get("raw_quantity", 0.0))),
+                    normalized_quantity=float(
+                        act.get("normalized_quantity", act.get("raw_quantity", 0.0))
+                    ),
                     normalized_unit=str(act.get("normalized_unit", act.get("raw_unit", ""))),
                     factor_id=str(act.get("factor_id", "")),
                 )
@@ -227,21 +233,14 @@ class CarbonRepository:
         # Also check if calculation_id matches an audit_log computation_id in snapshot
         if not calc:
             all_audits = (
-                self.db.query(AuditLog)
-                .order_by(AuditLog.created_at.desc())
-                .limit(50)
-                .all()
+                self.db.query(AuditLog).order_by(AuditLog.created_at.desc()).limit(50).all()
             )
             for a in all_audits:
                 if (
                     a.payload_snapshot
                     and a.payload_snapshot.get("computation_id") == calculation_id
                 ):
-                    calc = (
-                        self.db.query(Calculation)
-                        .filter_by(id=a.calculation_id)
-                        .first()
-                    )
+                    calc = self.db.query(Calculation).filter_by(id=a.calculation_id).first()
                     break
 
         if not calc:
@@ -259,16 +258,8 @@ class CarbonRepository:
             return ImmutableCarbonComputationContract(**data)
 
         # Synthesize from child records
-        ci = (
-            self.db.query(ConformalInterval)
-            .filter_by(calculation_id=calculation_id)
-            .first()
-        )
-        shap_recs = (
-            self.db.query(ShapAttribution)
-            .filter_by(calculation_id=calculation_id)
-            .all()
-        )
+        ci = self.db.query(ConformalInterval).filter_by(calculation_id=calculation_id).first()
+        shap_recs = self.db.query(ShapAttribution).filter_by(calculation_id=calculation_id).all()
 
         drivers = [
             ShapDriver(
@@ -280,9 +271,7 @@ class CarbonRepository:
         ]
 
         conf_unc = ConformalUncertainty(
-            lower_bound=ci.lower_bound
-            if ci
-            else max(0.0, calc.final_hybrid_co2e * 0.85),
+            lower_bound=ci.lower_bound if ci else max(0.0, calc.final_hybrid_co2e * 0.85),
             upper_bound=ci.upper_bound if ci else calc.final_hybrid_co2e * 1.15,
             confidence_level=0.90,
             interval_width=(ci.upper_bound - ci.lower_bound)
@@ -302,23 +291,15 @@ class CarbonRepository:
                 final_hybrid_co2e=calc.final_hybrid_co2e,
             ),
             category_breakdown={
-                "transport": CategorySummary(
-                    co2e=calc.final_hybrid_co2e * 0.4, percentage=40.0
-                ),
-                "electricity": CategorySummary(
-                    co2e=calc.final_hybrid_co2e * 0.3, percentage=30.0
-                ),
-                "food": CategorySummary(
-                    co2e=calc.final_hybrid_co2e * 0.2, percentage=20.0
-                ),
-                "waste": CategorySummary(
-                    co2e=calc.final_hybrid_co2e * 0.05, percentage=5.0
-                ),
-                "consumption": CategorySummary(
-                    co2e=calc.final_hybrid_co2e * 0.05, percentage=5.0
-                ),
+                "transport": CategorySummary(co2e=calc.final_hybrid_co2e * 0.4, percentage=40.0),
+                "electricity": CategorySummary(co2e=calc.final_hybrid_co2e * 0.3, percentage=30.0),
+                "food": CategorySummary(co2e=calc.final_hybrid_co2e * 0.2, percentage=20.0),
+                "waste": CategorySummary(co2e=calc.final_hybrid_co2e * 0.05, percentage=5.0),
+                "consumption": CategorySummary(co2e=calc.final_hybrid_co2e * 0.05, percentage=5.0),
             },
             conformal_uncertainty=conf_unc,
             shap_drivers=drivers,
             provenance=[],
+            ood_status=getattr(calc, "ood_status", "IN_DISTRIBUTION") or "IN_DISTRIBUTION",
+            ood_score=float(getattr(calc, "ood_score", 0.0) or 0.0),
         )

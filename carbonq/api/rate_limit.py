@@ -1,4 +1,5 @@
 """Shared rate limiter (separate module to avoid gateway/router import cycles)."""
+
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 

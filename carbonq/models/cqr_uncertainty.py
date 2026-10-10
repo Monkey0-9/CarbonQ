@@ -18,18 +18,22 @@ marginally, which is the stronger and more auditable property for an
 enterprise ESG reporting system.
 """
 
-import os
 import math
+import os
+
 import joblib
 import numpy as np
+
 try:
     import lightgbm as lgb
+
     _LGBM_AVAILABLE = True
 except ImportError:
     lgb = None  # type: ignore[assignment]
     _LGBM_AVAILABLE = False
+from typing import Any, Dict, Optional, Sequence, Tuple
+
 from sklearn.ensemble import HistGradientBoostingRegressor
-from typing import Dict, Any, Optional, Sequence, Tuple
 
 # Smallest calibration group we will estimate a separate correction for.
 # Below this, the pooled (marginal) correction is used instead, because a
@@ -72,7 +76,7 @@ class ConformalQuantileCalibrator:
                 num_leaves=31,
                 n_estimators=200,
                 random_state=42,
-                verbosity=-1
+                verbosity=-1,
             )
         return HistGradientBoostingRegressor(
             loss="quantile",
@@ -130,10 +134,7 @@ class ConformalQuantileCalibrator:
         return np.maximum(pred_lower - y, y - pred_upper)
 
     def calibrate(
-        self,
-        X_calib: np.ndarray,
-        y_calib_res: np.ndarray,
-        groups: Optional[Sequence[Any]] = None
+        self, X_calib: np.ndarray, y_calib_res: np.ndarray, groups: Optional[Sequence[Any]] = None
     ) -> float:
         """
         Calibrates non-conformity scores on holdout validation set D_calib.
@@ -170,10 +171,7 @@ class ConformalQuantileCalibrator:
         return self.q_correction
 
     def predict_interval(
-        self,
-        X_test: np.ndarray,
-        e_base_vals: np.ndarray,
-        groups: Optional[Sequence[Any]] = None
+        self, X_test: np.ndarray, e_base_vals: np.ndarray, groups: Optional[Sequence[Any]] = None
     ) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
         """
         Predicts calibrated conformal uncertainty interval [E_lower, E_upper].
@@ -225,10 +223,7 @@ class ConformalQuantileCalibrator:
     # ------------------------------------------------------------------
 
     def evaluate_coverage(
-        self,
-        e_lower: np.ndarray,
-        e_upper: np.ndarray,
-        e_true: np.ndarray
+        self, e_lower: np.ndarray, e_upper: np.ndarray, e_true: np.ndarray
     ) -> Dict[str, float]:
         """
         Computes Prediction Interval Coverage Probability (PICP),
@@ -254,7 +249,7 @@ class ConformalQuantileCalibrator:
             "target_coverage_pct": (1.0 - self.alpha) * 100.0,
             "empirical_coverage_picp": round(picp, 2),
             "mean_interval_width_mpiw": round(mpiw, 4),
-            "winkler_score": round(mean_winkler, 4)
+            "winkler_score": round(mean_winkler, 4),
         }
 
     # ------------------------------------------------------------------
@@ -264,14 +259,17 @@ class ConformalQuantileCalibrator:
     def save(self, filepath: str) -> None:
         """Saves calibrated models and conformal corrections."""
         os.makedirs(os.path.dirname(filepath), exist_ok=True)
-        joblib.dump({
-            "alpha": self.alpha,
-            "lower_model": self.lower_model,
-            "upper_model": self.upper_model,
-            "q_correction": self.q_correction,
-            "group_corrections": self.group_corrections,
-            "calibrated": self.calibrated
-        }, filepath)
+        joblib.dump(
+            {
+                "alpha": self.alpha,
+                "lower_model": self.lower_model,
+                "upper_model": self.upper_model,
+                "q_correction": self.q_correction,
+                "group_corrections": self.group_corrections,
+                "calibrated": self.calibrated,
+            },
+            filepath,
+        )
 
     @classmethod
     def load(cls, filepath: str) -> "ConformalQuantileCalibrator":
@@ -333,7 +331,9 @@ class AdaptiveMondrianCalibrator:
         e_base_zeros = np.zeros(len(y_true))
         for g in np.unique(group_arr):
             mask = group_arr == g
-            lo, hi, _ = self.base.predict_interval(X[mask], e_base_zeros[mask], groups=[g] * int(mask.sum()))
+            lo, hi, _ = self.base.predict_interval(
+                X[mask], e_base_zeros[mask], groups=[g] * int(mask.sum())
+            )
             # Interval is on residuals here; coverage check against residual truth.
             covered = (y_true[mask] >= lo) & (y_true[mask] <= hi)
             err = 1.0 - float(np.mean(covered))
@@ -355,14 +355,17 @@ class AdaptiveMondrianCalibrator:
         os.makedirs(os.path.dirname(filepath) or ".", exist_ok=True)
         base_path = filepath + ".base.pkl"
         self.base.save(base_path)
-        joblib.dump({
-            "alpha": self.alpha,
-            "gamma": self.gamma,
-            "stratum_alphas": self.stratum_alphas,
-            "covered": self._covered,
-            "total": self._total,
-            "base_path": base_path,
-        }, filepath)
+        joblib.dump(
+            {
+                "alpha": self.alpha,
+                "gamma": self.gamma,
+                "stratum_alphas": self.stratum_alphas,
+                "covered": self._covered,
+                "total": self._total,
+                "base_path": base_path,
+            },
+            filepath,
+        )
 
     @classmethod
     def load(cls, filepath: str) -> "AdaptiveMondrianCalibrator":

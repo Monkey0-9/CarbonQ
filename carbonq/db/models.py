@@ -4,24 +4,27 @@ Defines PostgreSQL 16 / SQLite compatible persistence models.
 Target Standard: ISO 14064-1 & GHG Protocol Scope 3.
 """
 
-from datetime import datetime, date
+from datetime import date, datetime
 from uuid import uuid4
+
 from sqlalchemy import (
-    Column,
-    String,
-    Float,
+    JSON,
     Boolean,
+    Column,
     Date,
     DateTime,
+    Float,
     ForeignKey,
-    Text,
-    JSON,
     Index,
-    UniqueConstraint
+    String,
+    Text,
+    UniqueConstraint,
 )
-from sqlalchemy.orm import declarative_base, relationship
+from sqlalchemy.orm import DeclarativeBase, relationship
 
-Base = declarative_base()
+
+class Base(DeclarativeBase):
+    pass
 
 
 class User(Base):
@@ -57,16 +60,16 @@ class EmissionFactorModel(Base):
 
     activities = relationship("Activity", back_populates="emission_factor")
 
-    __table_args__ = (
-        Index("idx_factors_lookup", "category", "subcategory", "region", "version"),
-    )
+    __table_args__ = (Index("idx_factors_lookup", "category", "subcategory", "region", "version"),)
 
 
 class Activity(Base):
     __tablename__ = "activities"
 
     id = Column(String(36), primary_key=True, default=lambda: str(uuid4()))
-    user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = Column(
+        String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
     activity_date = Column(Date, nullable=False, index=True)
     category = Column(String(32), nullable=False)
     activity_type = Column(String(64), nullable=False)
@@ -81,16 +84,16 @@ class Activity(Base):
     user = relationship("User", back_populates="activities")
     emission_factor = relationship("EmissionFactorModel", back_populates="activities")
 
-    __table_args__ = (
-        Index("idx_user_activity_date", "user_id", "activity_date"),
-    )
+    __table_args__ = (Index("idx_user_activity_date", "user_id", "activity_date"),)
 
 
 class Calculation(Base):
     __tablename__ = "calculations"
 
     id = Column(String(36), primary_key=True, default=lambda: str(uuid4()))
-    user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = Column(
+        String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
     calculation_date = Column(Date, nullable=False, index=True)
     baseline_co2e = Column(Float, nullable=False)
     baseline_std_error = Column(Float, nullable=False, default=0.0)
@@ -104,24 +107,37 @@ class Calculation(Base):
     output_hash = Column(String(64), nullable=True)
     random_seed = Column(Float, nullable=True, default=42.0)
     code_version = Column(String(32), nullable=True, default="1.3.0")
+    ood_status = Column(String(32), nullable=True, default="IN_DISTRIBUTION")
+    ood_score = Column(Float, nullable=True, default=0.0)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 
     user = relationship("User", back_populates="calculations")
-    conformal_interval = relationship("ConformalInterval", back_populates="calculation", uselist=False, cascade="all, delete-orphan")
-    shap_attributions = relationship("ShapAttribution", back_populates="calculation", cascade="all, delete-orphan")
-    whatif_scenarios = relationship("WhatIfScenario", back_populates="calculation", cascade="all, delete-orphan")
-    audit_logs = relationship("AuditLog", back_populates="calculation", cascade="all, delete-orphan")
-
-    __table_args__ = (
-        UniqueConstraint("user_id", "calculation_date", name="uq_user_calc_date"),
+    conformal_interval = relationship(
+        "ConformalInterval",
+        back_populates="calculation",
+        uselist=False,
+        cascade="all, delete-orphan",
     )
+    shap_attributions = relationship(
+        "ShapAttribution", back_populates="calculation", cascade="all, delete-orphan"
+    )
+    whatif_scenarios = relationship(
+        "WhatIfScenario", back_populates="calculation", cascade="all, delete-orphan"
+    )
+    audit_logs = relationship(
+        "AuditLog", back_populates="calculation", cascade="all, delete-orphan"
+    )
+
+    __table_args__ = (UniqueConstraint("user_id", "calculation_date", name="uq_user_calc_date"),)
 
 
 class ConformalInterval(Base):
     __tablename__ = "conformal_intervals"
 
     id = Column(String(36), primary_key=True, default=lambda: str(uuid4()))
-    calculation_id = Column(String(36), ForeignKey("calculations.id", ondelete="CASCADE"), nullable=False, unique=True)
+    calculation_id = Column(
+        String(36), ForeignKey("calculations.id", ondelete="CASCADE"), nullable=False, unique=True
+    )
     significance_alpha = Column(Float, nullable=False, default=0.100)
     coverage_confidence = Column(Float, nullable=False, default=90.00)
     lower_bound = Column(Float, nullable=False)
@@ -136,7 +152,9 @@ class ShapAttribution(Base):
     __tablename__ = "shap_attributions"
 
     id = Column(String(36), primary_key=True, default=lambda: str(uuid4()))
-    calculation_id = Column(String(36), ForeignKey("calculations.id", ondelete="CASCADE"), nullable=False, index=True)
+    calculation_id = Column(
+        String(36), ForeignKey("calculations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
     feature_name = Column(String(128), nullable=False)
     feature_value = Column(Float, nullable=False)
     attribution_kg = Column(Float, nullable=False)
@@ -149,7 +167,9 @@ class WhatIfScenario(Base):
     __tablename__ = "whatif_scenarios"
 
     id = Column(String(36), primary_key=True, default=lambda: str(uuid4()))
-    calculation_id = Column(String(36), ForeignKey("calculations.id", ondelete="CASCADE"), nullable=False, index=True)
+    calculation_id = Column(
+        String(36), ForeignKey("calculations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
     scenario_name = Column(String(128), nullable=False)
     baseline_co2e = Column(Float, nullable=False)
     scenario_co2e = Column(Float, nullable=False)
@@ -164,7 +184,9 @@ class AuditLog(Base):
     __tablename__ = "audit_logs"
 
     id = Column(String(36), primary_key=True, default=lambda: str(uuid4()))
-    calculation_id = Column(String(36), ForeignKey("calculations.id", ondelete="CASCADE"), nullable=False, index=True)
+    calculation_id = Column(
+        String(36), ForeignKey("calculations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
     computation_hash = Column(String(64), nullable=False)
     payload_snapshot = Column(JSON, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
@@ -178,7 +200,9 @@ class CalculationInput(Base):
     __tablename__ = "calculation_inputs"
 
     id = Column(String(36), primary_key=True, default=lambda: str(uuid4()))
-    calculation_id = Column(String(36), ForeignKey("calculations.id", ondelete="CASCADE"), nullable=False, index=True)
+    calculation_id = Column(
+        String(36), ForeignKey("calculations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
     category = Column(String(32), nullable=False)
     activity_type = Column(String(64), nullable=False)
     raw_quantity = Column(Float, nullable=False)
@@ -195,7 +219,9 @@ class CalculationOutput(Base):
     __tablename__ = "calculation_outputs"
 
     id = Column(String(36), primary_key=True, default=lambda: str(uuid4()))
-    calculation_id = Column(String(36), ForeignKey("calculations.id", ondelete="CASCADE"), nullable=False, index=True)
+    calculation_id = Column(
+        String(36), ForeignKey("calculations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
     output_name = Column(String(64), nullable=False)
     output_value = Column(Float, nullable=False)
     output_unit = Column(String(32), nullable=False, default="kg_co2e")
@@ -227,7 +253,9 @@ class ModelPrediction(Base):
     __tablename__ = "model_predictions"
 
     id = Column(String(36), primary_key=True, default=lambda: str(uuid4()))
-    calculation_id = Column(String(36), ForeignKey("calculations.id", ondelete="CASCADE"), nullable=False, index=True)
+    calculation_id = Column(
+        String(36), ForeignKey("calculations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
     model_version_id = Column(String(64), ForeignKey("model_versions.id"), nullable=True)
     residual_raw = Column(Float, nullable=False, default=0.0)
     residual_bounded = Column(Float, nullable=False, default=0.0)
@@ -241,7 +269,9 @@ class UncertaintyInterval(Base):
     __tablename__ = "uncertainty_intervals"
 
     id = Column(String(36), primary_key=True, default=lambda: str(uuid4()))
-    calculation_id = Column(String(36), ForeignKey("calculations.id", ondelete="CASCADE"), nullable=False, index=True)
+    calculation_id = Column(
+        String(36), ForeignKey("calculations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
     method = Column(String(32), nullable=False, default="cqr-mondrian")
     lower_bound = Column(Float, nullable=False)
     upper_bound = Column(Float, nullable=False)
@@ -268,18 +298,29 @@ class AssistantSession(Base):
     __tablename__ = "assistant_sessions"
 
     id = Column(String(36), primary_key=True, default=lambda: str(uuid4()))
-    user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
-    calculation_id = Column(String(36), ForeignKey("calculations.id", ondelete="SET NULL"), nullable=True)
+    user_id = Column(
+        String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    calculation_id = Column(
+        String(36), ForeignKey("calculations.id", ondelete="SET NULL"), nullable=True
+    )
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 
-    messages = relationship("AssistantMessage", back_populates="session", cascade="all, delete-orphan")
+    messages = relationship(
+        "AssistantMessage", back_populates="session", cascade="all, delete-orphan"
+    )
 
 
 class AssistantMessage(Base):
     __tablename__ = "assistant_messages"
 
     id = Column(String(36), primary_key=True, default=lambda: str(uuid4()))
-    session_id = Column(String(36), ForeignKey("assistant_sessions.id", ondelete="CASCADE"), nullable=False, index=True)
+    session_id = Column(
+        String(36),
+        ForeignKey("assistant_sessions.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
     role = Column(String(16), nullable=False)  # user | assistant | verifier
     content = Column(Text, nullable=False)
     guardrail_status = Column(String(32), nullable=True)

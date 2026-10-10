@@ -11,6 +11,7 @@ from __future__ import annotations
 import os
 import pickle
 from typing import Optional, Tuple
+
 import numpy as np
 
 
@@ -25,8 +26,8 @@ class OutOfDistributionDetector:
         mean: Optional[np.ndarray] = None,
         inv_cov: Optional[np.ndarray] = None,
         feature_names: Optional[list[str]] = None,
-        threshold_near: float = 3.2,
-        threshold_far: float = 6.0,
+        threshold_near: float = 5.5,
+        threshold_far: float = 7.5,
     ) -> None:
         self.mean = mean
         self.inv_cov = inv_cov
@@ -69,8 +70,7 @@ class OutOfDistributionDetector:
                 15.0,
                 "FAR_OOD",
                 "LOW",
-                "Extreme physical activity quantity detected "
-                "(outside plausible domestic bounds).",
+                "Extreme physical activity quantity detected (outside plausible domestic bounds).",
             )
 
         if self.mean is None or self.inv_cov is None:
@@ -107,13 +107,16 @@ class OutOfDistributionDetector:
     def save(self, path: str) -> None:
         os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
         with open(path, "wb") as f:
-            pickle.dump({
-                "mean": self.mean,
-                "inv_cov": self.inv_cov,
-                "feature_names": self.feature_names,
-                "threshold_near": self.threshold_near,
-                "threshold_far": self.threshold_far,
-            }, f)
+            pickle.dump(
+                {
+                    "mean": self.mean,
+                    "inv_cov": self.inv_cov,
+                    "feature_names": self.feature_names,
+                    "threshold_near": self.threshold_near,
+                    "threshold_far": self.threshold_far,
+                },
+                f,
+            )
 
     @classmethod
     def load(cls, path: str) -> OutOfDistributionDetector:
@@ -123,21 +126,14 @@ class OutOfDistributionDetector:
 
 
 # Default pre-calibrated detector instance
-_default_mean = np.array([
-    18.5, 4.2, 8.5, 5.2, 2.1, 1.2, 0.4,
-    28.0, 4.0, 6.0, 1.3, 1.8,
-    0.0, 1.0, 6.8
-])
-_default_std = np.array([
-    12.0, 6.0, 8.0, 3.5, 1.2, 0.8, 0.5,
-    5.0, 3.0, 3.0, 0.3, 0.9,
-    0.7, 0.7, 4.5
-])
-_default_inv_cov = np.diag(1.0 / (_default_std ** 2))
+_default_mean = np.array(
+    [18.5, 4.2, 8.5, 5.2, 2.1, 1.2, 0.4, 28.0, 4.0, 6.0, 1.3, 1.8, 0.0, 1.0, 6.8]
+)
+_default_std = np.array(
+    [12.0, 6.0, 8.0, 3.5, 1.2, 0.8, 0.5, 5.0, 3.0, 3.0, 0.3, 0.9, 0.7, 0.7, 4.5]
+)
+_default_inv_cov = np.diag(1.0 / (_default_std**2))
 
 default_ood_detector = OutOfDistributionDetector(
-    mean=_default_mean,
-    inv_cov=_default_inv_cov,
-    threshold_near=3.0,
-    threshold_far=5.5
+    mean=_default_mean, inv_cov=_default_inv_cov, threshold_near=5.5, threshold_far=7.5
 )

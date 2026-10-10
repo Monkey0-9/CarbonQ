@@ -4,9 +4,7 @@ Guarantees 100% system availability with rule-based metrological summaries
 when LLMs encounter timeouts, VRAM exhaustion, disconnection, or guardrail rejections.
 """
 
-from typing import Dict, Any, Optional
 from carbonq.schemas.contracts import ImmutableCarbonComputationContract
-
 
 FALLBACK_TEMPLATE = (
     "Your estimated footprint for {calculation_date} is {final_hybrid_co2e} kg CO2e. "
@@ -29,7 +27,7 @@ def generate_fallback_explanation(contract: ImmutableCarbonComputationContract) 
 
     if contract.shap_drivers:
         top_driver_name = contract.shap_drivers[0].feature
-    
+
     # Check category breakdown
     highest_cat = None
     highest_co2e = -1.0
@@ -53,5 +51,5 @@ def generate_fallback_explanation(contract: ImmutableCarbonComputationContract) 
         lower_bound=f"{contract.conformal_uncertainty.lower_bound:.2f}",
         upper_bound=f"{contract.conformal_uncertainty.upper_bound:.2f}",
         top_driver_name=top_driver_name,
-        top_driver_pct=f"{top_driver_pct:.1f}"
+        top_driver_pct=f"{top_driver_pct:.1f}",
     )

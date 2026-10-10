@@ -24,9 +24,7 @@ if r.stdout.strip():
 
 # 3. Production guard rails
 os.environ["APP_ENV"] = "production"
-os.environ["DATABASE_URL"] = (
-    "postgresql+psycopg://carbonq:CHANGE_ME@localhost:5432/carbonq"
-)
+os.environ["DATABASE_URL"] = "postgresql+psycopg://carbonq:CHANGE_ME@localhost:5432/carbonq"
 try:
     from carbonq.core.config import Settings
 

@@ -4,9 +4,9 @@ Intercepts token stream from LLM and guarantees 100% numerical faithfulness.
 Enforces zero hallucination invariant.
 """
 
-import re
 import math
-from typing import Dict, Any, List, Set, Tuple
+import re
+from typing import Any, Dict, List, Set, Tuple
 
 # Conversational & calendar constants that are always permissible
 CONVERSATIONAL_CONSTANTS = {0.0, 1.0, 7.0, 24.0, 30.0, 90.0, 100.0, 365.0}
@@ -18,7 +18,7 @@ def extract_numbers_from_json(obj: Any) -> Set[float]:
     Recursively collects all numeric values (int and float) from a dictionary or list.
     """
     numbers = set()
-    
+
     if isinstance(obj, (int, float)):
         if not math.isnan(obj) and not math.isinf(obj):
             numbers.add(round(float(obj), 4))
@@ -57,18 +57,16 @@ def extract_numerical_tokens(text: str) -> List[float]:
 
 
 def verify_numerical_faithfulness(
-    llm_output: str,
-    context_dict: Dict[str, Any],
-    tolerance: float = 0.05
+    llm_output: str, context_dict: Dict[str, Any], tolerance: float = 0.05
 ) -> Tuple[bool, List[str], List[float]]:
     """
     Verifies that every single number mentioned in llm_output exists within context_dict.
-    
+
     Args:
         llm_output: Natural language string emitted by model
         context_dict: Canonical computation contract dictionary
         tolerance: Numerical match tolerance (default 0.05)
-        
+
     Returns:
         Tuple of (is_valid, list_of_violations, list_of_emitted_numbers)
     """
@@ -86,9 +84,9 @@ def verify_numerical_faithfulness(
             if abs(num - target) <= tolerance:
                 match_found = True
                 break
-        
+
         if not match_found:
             violations.append(f"Hallucinated or ungrounded numeric token detected: {num}")
 
-    is_valid = (len(violations) == 0)
+    is_valid = len(violations) == 0
     return is_valid, violations, emitted_numbers

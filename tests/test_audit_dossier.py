@@ -1,15 +1,16 @@
 """Issue #3: ISO 14064-3 dossier — Merkle proofs, tamper-evidence, JSON-LD + PDF."""
+
 import uuid
 
 from fastapi.testclient import TestClient
 
 from carbonq.api.main import app
 from carbonq.assurance.dossier import (
+    MerkleProofStep,
     leaf_hash,
     merkle_proof,
     merkle_root,
     verify_proof,
-    MerkleProofStep,
 )
 
 client = TestClient(app)
@@ -37,8 +38,18 @@ def _seed_calculation(user_id: str, act_date: str = "2026-10-03") -> str:
             "user_id": user_id,
             "activity_date": act_date,
             "activities": [
-                {"category": "transport", "activity_type": "car_petrol_compact", "quantity": 18.0, "unit": "km"},
-                {"category": "electricity", "activity_type": "grid_power_net", "quantity": 4.5, "unit": "kWh"},
+                {
+                    "category": "transport",
+                    "activity_type": "car_petrol_compact",
+                    "quantity": 18.0,
+                    "unit": "km",
+                },
+                {
+                    "category": "electricity",
+                    "activity_type": "grid_power_net",
+                    "quantity": 4.5,
+                    "unit": "kWh",
+                },
             ],
         },
     )
@@ -64,7 +75,9 @@ def test_dossier_json_and_pdf():
     assert any("ISO 14064-3" in s for s in dossier["standards"])
     # Every proof must verify against the root.
     for proof in dossier["merkle_proofs"]:
-        steps = [MerkleProofStep(sibling=s["sibling"], position=s["position"]) for s in proof["steps"]]
+        steps = [
+            MerkleProofStep(sibling=s["sibling"], position=s["position"]) for s in proof["steps"]
+        ]
         assert verify_proof(proof["leaf_hash"], steps, dossier["merkle_root"]) is True
 
     # User-level batch bundles the same calculation.

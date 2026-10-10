@@ -1,4 +1,5 @@
 """Offline SQLite buffer: zero-loss store-and-forward for trip vectors."""
+
 from __future__ import annotations
 
 import json

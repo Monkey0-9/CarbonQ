@@ -1,6 +1,15 @@
 """Global PyTest configuration and fixtures for CarbonQ test suite."""
+
 import pytest
+
 from carbonq.api.rate_limit import limiter
+from carbonq.db.session import init_db
+
+
+@pytest.fixture(scope="session", autouse=True)
+def setup_test_db():
+    """Initializes database schema and seeds emission factors for the test session."""
+    init_db()
 
 
 @pytest.fixture(autouse=True)

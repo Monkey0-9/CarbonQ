@@ -4,6 +4,7 @@ Verifies all FastAPI route contracts, data persistence, and calculations.
 """
 
 from fastapi.testclient import TestClient
+
 from carbonq.api.main import app
 
 client = TestClient(app)
@@ -48,16 +49,16 @@ def test_batch_activity_and_emission_calculation_flow():
                 "activity_type": "car_petrol_compact",
                 "quantity": 18.0,
                 "unit": "km",
-                "quality_grade": "tier1_self_reported"
+                "quality_grade": "tier1_self_reported",
             },
             {
                 "category": "electricity",
                 "activity_type": "grid_power_net",
                 "quantity": 4.5,
                 "unit": "kWh",
-                "quality_grade": "tier2_receipt_verified"
-            }
-        ]
+                "quality_grade": "tier2_receipt_verified",
+            },
+        ],
     }
     batch_res = client.post("/api/v1/activities/batch", json=batch_payload)
     assert batch_res.status_code == 201
@@ -69,11 +70,7 @@ def test_batch_activity_and_emission_calculation_flow():
     calc_payload = {
         "user_id": user_id,
         "calculation_date": act_date,
-        "context": {
-            "ambient_temp_c": 34.0,
-            "congestion_index": 1.35,
-            "co_occupants": 1
-        }
+        "context": {"ambient_temp_c": 34.0, "congestion_index": 1.35, "co_occupants": 1},
     }
     calc_res = client.post("/api/v1/emissions/calculate", json=calc_payload)
     assert calc_res.status_code == 200
@@ -101,9 +98,9 @@ def test_batch_activity_and_emission_calculation_flow():
                 "original_type": "car_petrol_compact",
                 "target_type": "metro_rail",
                 "quantity": 18.0,
-                "unit": "km"
+                "unit": "km",
             }
-        ]
+        ],
     }
     whatif_res = client.post("/api/v1/scenarios/what-if", json=whatif_payload)
     assert whatif_res.status_code == 200
@@ -115,7 +112,7 @@ def test_batch_activity_and_emission_calculation_flow():
     # 4. Guardrailed Assistant Chat
     chat_payload = {
         "calculation_id": comp_id,
-        "user_message": "Why are my emissions elevated today?"
+        "user_message": "Why are my emissions elevated today?",
     }
     chat_res = client.post("/api/v1/assistant/chat", json=chat_payload)
     assert chat_res.status_code == 200
@@ -175,4 +172,5 @@ def test_operations_endpoints():
 def test_database_initialization():
     """Validates standalone database schema and factor synchronization."""
     from carbonq.db.init_db import init_database
+
     init_database()

@@ -1,20 +1,21 @@
 """CarbonQ Schemas Package"""
+
 from carbonq.schemas.contracts import (
+    ActivityItemInput,
+    AssistantChatRequest,
+    AssistantChatResponse,
+    BatchActivityRequest,
+    CalculateEmissionsRequest,
     CategorySummary,
     ComputationMetrics,
     ConformalUncertainty,
-    ShapDriver,
     FactorProvenance,
     ImmutableCarbonComputationContract,
-    ActivityItemInput,
-    BatchActivityRequest,
     OperationalContextInput,
-    CalculateEmissionsRequest,
+    ShapDriver,
     WhatIfModification,
     WhatIfRequest,
     WhatIfResponse,
-    AssistantChatRequest,
-    AssistantChatResponse,
 )
 
 __all__ = [

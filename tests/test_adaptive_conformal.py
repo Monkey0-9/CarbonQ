@@ -1,13 +1,14 @@
 """Issue #2: AdaptiveMondrianCalibrator — clamp, drift recovery, serializability."""
+
 import os
 
 import numpy as np
 
 from carbonq.models.cqr_uncertainty import (
+    ACI_GAMMA_MAX,
+    ACI_GAMMA_MIN,
     AdaptiveMondrianCalibrator,
     ConformalQuantileCalibrator,
-    ACI_GAMMA_MIN,
-    ACI_GAMMA_MAX,
 )
 
 

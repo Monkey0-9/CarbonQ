@@ -3,14 +3,15 @@ CarbonQ Database Session & Engine Configuration
 Supports PostgreSQL 16 with automatic fallback to SQLite for local development and testing.
 """
 
-import os
+from datetime import date
 from typing import Generator
+
 from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker, Session
-from carbonq.db.models import Base, EmissionFactorModel, User
+from sqlalchemy.orm import Session, sessionmaker
+
 from carbonq.core.config import get_settings
 from carbonq.core.registry import registry
-from datetime import date
+from carbonq.db.models import Base, EmissionFactorModel
 
 settings = get_settings()
 DATABASE_URL = settings.DATABASE_URL
@@ -19,11 +20,7 @@ connect_args = {}
 if DATABASE_URL.startswith("sqlite"):
     connect_args = {"check_same_thread": False}
 
-engine = create_engine(
-    DATABASE_URL,
-    connect_args=connect_args,
-    pool_pre_ping=True
-)
+engine = create_engine(DATABASE_URL, connect_args=connect_args, pool_pre_ping=True)
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
@@ -55,7 +52,7 @@ def seed_emission_factors(db: Session) -> None:
                 source_authority=f["source_authority"],
                 version=f["version"],
                 valid_from=v_from,
-                valid_to=None
+                valid_to=None,
             )
             db.add(model_entry)
     db.commit()

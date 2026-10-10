@@ -3,6 +3,7 @@ Invariant Test Suite: Metrology Core, Mass Conservation & Thermodynamic Safety
 """
 
 import pytest
+
 from carbonq.core.invariants import compute_hybrid_emission, project_residual
 from carbonq.core.metrology_engine import (
     calculate_activity_emission,
@@ -58,7 +59,7 @@ def test_zero_input_zero_carbon_invariant():
         "activity_type": "car_petrol_compact",
         "raw_quantity": 0.0,
         "raw_unit": "km",
-        "quality_grade": "tier1_self_reported"
+        "quality_grade": "tier1_self_reported",
     }
     res = calculate_activity_emission(act)
     assert res["co2e_kg"] == 0.0
@@ -89,9 +90,7 @@ def test_thermodynamic_bounding_layer():
     r_proj_neg = project_residual(-100.0, base_co2e, delta=0.35)
     assert round(r_proj_neg, 4) == -3.5
 
-    hybrid_e_neg, bounded_r_neg = compute_hybrid_emission(
-        base_co2e, -100.0
-    )
+    hybrid_e_neg, bounded_r_neg = compute_hybrid_emission(base_co2e, -100.0)
     assert round(hybrid_e_neg, 4) == 6.5
     assert round(bounded_r_neg, 4) == -3.5
 
@@ -104,15 +103,15 @@ def test_baseline_calculation_and_error_propagation():
             "activity_type": "car_petrol_compact",
             "raw_quantity": 20.0,
             "raw_unit": "km",
-            "quality_grade": "tier1_self_reported"
+            "quality_grade": "tier1_self_reported",
         },
         {
             "category": "electricity",
             "activity_type": "grid_power_net",
             "raw_quantity": 5.0,
             "raw_unit": "kWh",
-            "quality_grade": "tier2_receipt_verified"
-        }
+            "quality_grade": "tier2_receipt_verified",
+        },
     ]
     res = calculate_baseline(activities)
     assert res["baseline_co2e"] > 0.0

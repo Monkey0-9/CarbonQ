@@ -1,10 +1,9 @@
 """Issue #1: DynamicGridFactorProvider — formula, TTL cache, fail-closed fallback."""
-import time
 
 from carbonq.core.dynamic_grid import (
+    STATIC_CEA_FACTOR,
     DynamicGridFactorProvider,
     marginal_intensity,
-    STATIC_CEA_FACTOR,
 )
 
 
@@ -59,6 +58,7 @@ def test_unreachable_feed_falls_back_with_flag():
 
 def test_factors_endpoint_surfaces_live_flag():
     from fastapi.testclient import TestClient
+
     from carbonq.api.main import app
 
     client = TestClient(app)
