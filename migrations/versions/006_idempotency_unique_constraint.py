@@ -9,36 +9,39 @@ branch_labels = None
 depends_on = None
 
 from alembic import op
+import sqlalchemy as sa
 
 
 def upgrade() -> None:
-    # 1. Drop existing non-unique index if present
-    try:
+    bind = op.get_bind()
+    inspector = sa.inspect(bind)
+    existing_indexes = {ix["name"] for ix in inspector.get_indexes("activities")}
+    if "idx_activity_idempotency" in existing_indexes:
         op.drop_index("idx_activity_idempotency", table_name="activities")
-    except Exception:
-        pass
 
-    # 2. Add unique constraint across user_id and idempotency_key
-    with op.batch_alter_table("activities") as batch_op:
-        try:
+    existing_constraints = {
+        uc["name"] for uc in inspector.get_unique_constraints("activities")
+    }
+    if "uq_user_idempotency_key" not in existing_constraints:
+        with op.batch_alter_table("activities") as batch_op:
             batch_op.create_unique_constraint(
                 "uq_user_idempotency_key",
                 ["user_id", "idempotency_key"],
             )
-        except Exception:
-            pass
 
 
 def downgrade() -> None:
+    bind = op.get_bind()
+    inspector = sa.inspect(bind)
+    existing_constraints = {
+        uc["name"] for uc in inspector.get_unique_constraints("activities")
+    }
     with op.batch_alter_table("activities") as batch_op:
-        try:
+        if "uq_user_idempotency_key" in existing_constraints:
             batch_op.drop_constraint("uq_user_idempotency_key", type_="unique")
-        except Exception:
-            pass
-        try:
+        existing_indexes = {ix["name"] for ix in inspector.get_indexes("activities")}
+        if "idx_activity_idempotency" not in existing_indexes:
             batch_op.create_index(
                 "idx_activity_idempotency",
                 ["user_id", "idempotency_key"],
             )
-        except Exception:
-            pass

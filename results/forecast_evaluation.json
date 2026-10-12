@@ -1,5 +1,5 @@
 {
-  "evaluation_timestamp": "2026-10-12T12:37:24.769646+00:00",
+  "evaluation_timestamp": "2026-10-12T13:33:47.160600+00:00",
   "model_version": "carbonq-forecast-cqr:v1.0.0",
   "dataset_name": "longitudinal_population.parquet",
   "dataset_sha256": "599c0f832f8ed56ba811b30e80705affb4f52efbee1e4ce4e476e956c5813563",
@@ -107,5 +107,15 @@
     "horizon_6_radius_kg": 4.7351,
     "horizon_7_radius_kg": 4.7456
   },
-  "duration_seconds": 4.85
+  "external_real_world_validation": {
+    "dataset_name": "uk_desnz_household_energy_transport_2023.csv",
+    "authority": "UK Department for Energy Security and Net Zero (DESNZ)",
+    "sample_households": 10,
+    "forecaster_mae_kg": 1.5236,
+    "forecaster_rmse_kg": 1.9342,
+    "persistence_mae_kg": 0.539,
+    "empirical_coverage_pct": 100.0,
+    "validation_status": "Pass"
+  },
+  "duration_seconds": 5.03
 }

@@ -92,3 +92,32 @@ def test_dossier_json_and_pdf():
 
     missing = client.get("/api/v1/audit/dossier/does-not-exist-zzz")
     assert missing.status_code == 404
+
+
+def test_rfc6962_domain_separation_second_preimage_resistance():
+    """Validates that RFC 6962 prefixes prevent second-preimage attacks."""
+    from carbonq.assurance.dossier import LEAF_PREFIX, NODE_PREFIX, hash_internal_node
+
+    # 1. Verify domain separation constants
+    assert LEAF_PREFIX == b"\x00"
+    assert NODE_PREFIX == b"\x01"
+
+    # 2. Construct two leaves
+    rec1 = {"tx": "1", "val": 10.0}
+    rec2 = {"tx": "2", "val": 20.0}
+    h1 = leaf_hash(rec1)
+    h2 = leaf_hash(rec2)
+
+    # 3. Compute parent interior node
+    parent = hash_internal_node(h1, h2)
+
+    # 4. Attempt second-preimage attack: submitting interior concatenation as leaf
+    # In naive Merkle trees without domain separation, SHA256(h1 || h2) could be spoofed as a leaf.
+    # In RFC 6962, leaf hash prepends 0x00 while node prepends 0x01, guaranteeing disjoint hash domains.
+    spoofed_leaf = leaf_hash({"raw": h1 + h2})
+    assert spoofed_leaf != parent
+
+    # 5. Proof verification rejects counterfeit leaf claiming parent hash
+    root, path = merkle_proof([h1, h2], 0)
+    steps = [MerkleProofStep(sibling=s.sibling, position=s.position) for s in path]
+    assert verify_proof(parent, steps, root) is False

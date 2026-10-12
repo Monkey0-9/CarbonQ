@@ -75,11 +75,18 @@ def get_current_identity(
 
 
 def require_identity(identity: Optional[dict] = Depends(get_current_identity)) -> dict:
+    env = get_settings().APP_ENV
     if identity is None:
-        if get_settings().APP_ENV == "development":
+        if env == "development":
             return {"sub": "dev-anonymous", "role": "USER"}
         raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required"
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required: bearer token missing",
+        )
+    if env != "development" and identity.get("sub") == "dev-anonymous":
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Development anonymous identity forbidden in non-development environments",
         )
     return identity
 
@@ -96,7 +103,25 @@ def require_role(*roles: str):
 
 
 def resolve_user_id(claimed_user_id: Optional[str], identity: Optional[dict]) -> str:
-    """Server-side identity wins. Anonymous dev callers may pass a user_id."""
+    """Server-side identity wins. Anonymous dev callers may pass a user_id only in development."""
+    env = get_settings().APP_ENV
+    if env != "development":
+        if identity is None or identity.get("sub") == "dev-anonymous":
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Authentication required: anonymous access forbidden in non-development environments",
+            )
+        if (
+            claimed_user_id
+            and claimed_user_id != identity["sub"]
+            and identity.get("role") != "ADMIN"
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="user_id does not match authenticated identity",
+            )
+        return str(identity["sub"])
+
     if identity is not None and identity.get("sub") != "dev-anonymous":
         if claimed_user_id and claimed_user_id != identity["sub"]:
             raise HTTPException(
@@ -104,15 +129,8 @@ def resolve_user_id(claimed_user_id: Optional[str], identity: Optional[dict]) ->
                 detail="user_id does not match authenticated identity",
             )
         return str(identity["sub"])
-    if get_settings().APP_ENV != "development":
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Authentication required in non-development environments",
-        )
     if not claimed_user_id:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required"
-        )
+        return "dev-anonymous"
     return claimed_user_id
 
 

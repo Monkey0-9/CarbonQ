@@ -182,6 +182,7 @@ def run_calculation(
     region: str = "IN-NAT",
     random_seed: int = 42,
     db: Optional[Session] = None,
+    computation_id: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Execute the full 13-stage pipeline and return contract parts."""
     import time
@@ -266,11 +267,11 @@ def run_calculation(
         )
         for p in base_res["provenance"]
     ]
-    contract = ImmutableCarbonComputationContract(
-        user_id=user_id,
-        calculation_date=calculation_date,
-        region=region,
-        metrics=ComputationMetrics(
+    contract_kwargs: Dict[str, Any] = {
+        "user_id": user_id,
+        "calculation_date": calculation_date,
+        "region": region,
+        "metrics": ComputationMetrics(
             baseline_co2e=e_base,
             baseline_std_error=se_base,
             ml_residual_applied=ml_residual_applied,
@@ -278,8 +279,8 @@ def run_calculation(
             calculation_tier=calc_tier,
             fallback_applied=fallback_applied,
         ),
-        category_breakdown=cat_summary,
-        conformal_uncertainty=ConformalUncertainty(
+        "category_breakdown": cat_summary,
+        "conformal_uncertainty": ConformalUncertainty(
             lower_bound=max(0.0, round(lower_b * (0.85 if ood_status == "FAR_OOD" else 1.0), 4)),
             upper_bound=round(
                 upper_b
@@ -304,17 +305,20 @@ def run_calculation(
                 4,
             ),
         ),
-        shap_drivers=shap_drivers,
-        provenance=prov_list,
-        engine_version=ENGINE_VERSION,
-        model_version=MODEL_VERSION,
-        factor_hash=factor_hash,
-        input_hash=input_hash,
-        ood_status=ood_status,
-        ood_score=round(float(ood_score), 2),
-        raw_activities=clean,
-        context=context,
-    )
+        "shap_drivers": shap_drivers,
+        "provenance": prov_list,
+        "engine_version": ENGINE_VERSION,
+        "model_version": MODEL_VERSION,
+        "factor_hash": factor_hash,
+        "input_hash": input_hash,
+        "ood_status": ood_status,
+        "ood_score": round(float(ood_score), 2),
+        "raw_activities": clean,
+        "context": context,
+    }
+    if computation_id is not None:
+        contract_kwargs["computation_id"] = computation_id
+    contract = ImmutableCarbonComputationContract(**contract_kwargs)
     output_hash = sha256_of(contract.model_dump())
 
     saved_id = None

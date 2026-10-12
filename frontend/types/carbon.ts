@@ -230,7 +230,7 @@ export interface ForecastHistoricalPoint {
   co2e: number;
   data_quality: 'observed' | 'imputed_mean' | 'reference_prior';
   is_imputed: boolean;
-  observed_co2e?: number;
+  observed_co2e?: number | null;
 }
 
 export interface ForecastPoint {
@@ -253,6 +253,8 @@ export interface SevenDayForecastResponse {
   data_source: string;
   cumulative_projected_co2e: number;
   cold_start_warning?: boolean;
+  prior_version?: string;
+  prior_citation?: string;
   history_coverage_pct?: number;
   historical: ForecastHistoricalPoint[];
   forecast: ForecastPoint[];

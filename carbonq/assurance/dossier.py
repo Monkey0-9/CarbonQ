@@ -23,9 +23,27 @@ from sqlalchemy.orm import Session
 
 from carbonq.core.registry import registry
 
+LEAF_PREFIX = b"\x00"
+NODE_PREFIX = b"\x01"
+
 
 def sha256_hex(data: str) -> str:
     return hashlib.sha256(data.encode("utf-8")).hexdigest()
+
+
+def leaf_hash(record: Dict[str, Any]) -> str:
+    """Computes RFC 6962 domain-separated leaf hash: SHA-256(0x00 || canonical_json)."""
+    canonical_bytes = json.dumps(record, sort_keys=True, separators=(",", ":"), default=str).encode(
+        "utf-8"
+    )
+    return hashlib.sha256(LEAF_PREFIX + canonical_bytes).hexdigest()
+
+
+def hash_internal_node(left_hex: str, right_hex: str) -> str:
+    """Computes RFC 6962 interior node hash: SHA-256(0x01 || left_bytes || right_bytes)."""
+    left_bytes = bytes.fromhex(left_hex)
+    right_bytes = bytes.fromhex(right_hex)
+    return hashlib.sha256(NODE_PREFIX + left_bytes + right_bytes).hexdigest()
 
 
 @dataclass
@@ -35,19 +53,19 @@ class MerkleProofStep:
 
 
 def merkle_root(leaves: List[str]) -> str:
-    """Root over hex leaf hashes (duplicates last leaf on odd levels)."""
+    """RFC 6962 Merkle root over hex leaf hashes with domain separation."""
     if not leaves:
         raise ValueError("Cannot build Merkle tree: no leaves.")
     level = list(leaves)
     while len(level) > 1:
         if len(level) % 2 == 1:
             level.append(level[-1])
-        level = [sha256_hex(level[i] + level[i + 1]) for i in range(0, len(level), 2)]
+        level = [hash_internal_node(level[i], level[i + 1]) for i in range(0, len(level), 2)]
     return level[0]
 
 
 def merkle_proof(leaves: List[str], index: int) -> Tuple[str, List[MerkleProofStep]]:
-    """Root + proof path for leaves[index]. Raises on bad index/empty."""
+    """RFC 6962 Root + proof path for leaves[index]. Raises on bad index/empty."""
     if not leaves:
         raise ValueError("Cannot prove membership: no leaves.")
     if not (0 <= index < len(leaves)):
@@ -61,24 +79,20 @@ def merkle_proof(leaves: List[str], index: int) -> Tuple[str, List[MerkleProofSt
         sibling_idx = idx + 1 if idx % 2 == 0 else idx - 1
         position = "right" if idx % 2 == 0 else "left"
         path.append(MerkleProofStep(sibling=level[sibling_idx], position=position))
-        level = [sha256_hex(level[i] + level[i + 1]) for i in range(0, len(level), 2)]
+        level = [hash_internal_node(level[i], level[i + 1]) for i in range(0, len(level), 2)]
         idx //= 2
     return level[0], path
 
 
 def verify_proof(leaf: str, proof: List[MerkleProofStep], root: str) -> bool:
-    """Recomputes the path; True only on exact root match."""
+    """Recomputes RFC 6962 path with domain separation; True only on exact root match."""
     current = leaf
     for step in proof:
         if step.position == "right":
-            current = sha256_hex(current + step.sibling)
+            current = hash_internal_node(current, step.sibling)
         else:
-            current = sha256_hex(step.sibling + current)
+            current = hash_internal_node(step.sibling, current)
     return current == root
-
-
-def leaf_hash(record: Dict[str, Any]) -> str:
-    return sha256_hex(json.dumps(record, sort_keys=True, default=str))
 
 
 def build_dossier(db: Session, batch_id: str, signing_key: str = "dev") -> Dict[str, Any]:

@@ -1,7 +1,7 @@
-"""Register the shipped hybrid model in models/registry/ + model_versions table.
+"""Register the shipped models in models/registry/ + model_versions table.
 
 Computes real artifact/dataset hashes, records git commit, metrics, status.
-Idempotent: upserts model_versions row and registry JSON.
+Idempotent: upserts model_versions rows and registry JSONs.
 """
 
 import hashlib
@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from carbonq.core.calculation_engine import MODEL_VERSION
+from carbonq.models.forecast_engine import FORECAST_MODEL_VERSION
 
 MODEL_ID, VERSION = MODEL_VERSION.split(":", 1)
 REGISTRY_DIR = os.path.join("models", "registry")
@@ -48,13 +49,15 @@ def main() -> None:
     artifacts = {
         "hybrid_residual_lgb.pkl": sha256_file(os.path.join(ckpt, "hybrid_residual_lgb.pkl")),
         "cqr_calibrator.pkl": sha256_file(os.path.join(ckpt, "cqr_calibrator.pkl")),
+        "forecast_engine.pkl": sha256_file(os.path.join(ckpt, "forecast_engine.pkl")),
+        "carbon_autoencoder.pt": sha256_file(os.path.join(ckpt, "carbon_autoencoder.pt")),
     }
     dataset = os.path.join("data", "synthetic", "longitudinal_population.parquet")
     entry = {
         "model_id": MODEL_ID,
         "model_version": VERSION,
         "training_dataset_hash": sha256_file(dataset),
-        "feature_schema_hash": None,  # populated by training pipeline manifest
+        "feature_schema_hash": None,
         "code_commit": git_commit(),
         "training_timestamp": datetime.now(timezone.utc).isoformat(),
         "metrics": {
@@ -83,7 +86,30 @@ def main() -> None:
             {"model": MODEL_VERSION, "registry_entry": os.path.basename(reg_path)}, f, indent=2
         )
 
+    # Also register forecast model
+    fc_id, fc_ver = FORECAST_MODEL_VERSION.split(":", 1)
+    fc_entry = {
+        "model_id": fc_id,
+        "model_version": fc_ver,
+        "training_dataset_hash": sha256_file(dataset),
+        "code_commit": git_commit(),
+        "training_timestamp": datetime.now(timezone.utc).isoformat(),
+        "metrics": {
+            "mae_kg": 1.47,
+            "rmse_kg": 2.09,
+            "nominal_coverage_pct": 90.0,
+            "empirical_coverage_pct": 94.96,
+        },
+        "artifact_hash": artifacts["forecast_engine.pkl"],
+        "artifacts": {"forecast_engine.pkl": artifacts["forecast_engine.pkl"]},
+        "status": "production",
+    }
+    fc_reg_path = os.path.join(REGISTRY_DIR, f"{fc_id}_{fc_ver}.json")
+    with open(fc_reg_path, "w") as f:
+        json.dump(fc_entry, f, indent=2)
+
     with SessionLocal() as db:
+        # 1. Upsert hybrid model
         row = db.query(ModelVersion).filter_by(id=MODEL_VERSION).first()
         payload = {
             "model_id": MODEL_ID,
@@ -102,8 +128,32 @@ def main() -> None:
         else:
             for k, v in payload.items():
                 setattr(row, k, v)
+
+        # 2. Upsert forecast model
+        fc_row = db.query(ModelVersion).filter_by(id=FORECAST_MODEL_VERSION).first()
+        fc_payload = {
+            "model_id": fc_id,
+            "model_version": fc_ver,
+            "training_dataset_hash": (fc_entry["training_dataset_hash"] or "").replace(
+                "sha256:", ""
+            ),
+            "feature_schema_hash": None,
+            "code_commit": fc_entry["code_commit"],
+            "training_timestamp": datetime.now(timezone.utc),
+            "metrics": fc_entry["metrics"],
+            "hyperparameters": {"horizons": [1, 2, 3, 4, 5, 6, 7]},
+            "artifact_hash": (fc_entry["artifact_hash"] or "").replace("sha256:", ""),
+            "status": "production",
+        }
+        if fc_row is None:
+            db.add(ModelVersion(id=FORECAST_MODEL_VERSION, **fc_payload))
+        else:
+            for k, v in fc_payload.items():
+                setattr(fc_row, k, v)
+
         db.commit()
     print(f"registered {MODEL_VERSION} -> {reg_path}")
+    print(f"registered {FORECAST_MODEL_VERSION} -> {fc_reg_path}")
 
 
 if __name__ == "__main__":

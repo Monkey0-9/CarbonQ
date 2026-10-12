@@ -164,3 +164,55 @@ def test_security_headers_and_request_id():
     assert r.status_code == 200
     assert r.headers.get("X-Request-ID")
     assert r.headers.get("X-Content-Type-Options") == "nosniff"
+
+
+def test_operations_receipts_and_audit_events_tenant_isolation():
+    """Proves that operational receipts and audit trail enforce tenant isolation."""
+    user_a = _register("sec_ops_a")
+    user_b = _register("sec_ops_b")
+
+    # User A creates calculation
+    calc_a = client.post(
+        "/api/v1/emissions/calculate",
+        json={
+            "user_id": user_a["user_id"],
+            "calculation_date": "2026-10-04",
+            "activities": [VALID_ACT],
+        },
+        headers={"Authorization": f"Bearer {user_a['access_token']}"},
+    )
+    assert calc_a.status_code == 200
+    cid_a = calc_a.json()["computation_id"]
+
+    # User B creates calculation
+    calc_b = client.post(
+        "/api/v1/emissions/calculate",
+        json={
+            "user_id": user_b["user_id"],
+            "calculation_date": "2026-10-04",
+            "activities": [VALID_ACT],
+        },
+        headers={"Authorization": f"Bearer {user_b['access_token']}"},
+    )
+    assert calc_b.status_code == 200
+    cid_b = calc_b.json()["computation_id"]
+
+    # User B lists receipts: must see cid_b, but CANNOT see cid_a
+    receipts_b = client.get(
+        "/api/v1/operations/receipts",
+        headers={"Authorization": f"Bearer {user_b['access_token']}"},
+    )
+    assert receipts_b.status_code == 200
+    b_receipt_cids = [r["calculation_id"] for r in receipts_b.json()]
+    assert cid_b in b_receipt_cids
+    assert cid_a not in b_receipt_cids
+
+    # User B lists audit events: must see cid_b, but CANNOT see cid_a
+    audits_b = client.get(
+        "/api/v1/operations/audit-events",
+        headers={"Authorization": f"Bearer {user_b['access_token']}"},
+    )
+    assert audits_b.status_code == 200
+    b_audit_cids = [a["calculation_id"] for a in audits_b.json()]
+    assert cid_b in b_audit_cids
+    assert cid_a not in b_audit_cids

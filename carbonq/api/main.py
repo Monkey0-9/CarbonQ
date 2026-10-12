@@ -1,3 +1,5 @@
+import hashlib
+import json
 import logging
 import os
 import time
@@ -146,6 +148,31 @@ def _check_ollama() -> dict:
         return {"status": "unreachable", "detail": str(exc)}
 
 
+def _check_model_integrity() -> dict:
+    prod_current = os.path.join("models", "production", "current.json")
+    if not os.path.exists(prod_current):
+        return {"status": "unverified", "detail": "current.json missing"}
+    try:
+        with open(prod_current, "r") as f:
+            meta = json.load(f)
+        reg_entry = os.path.join("models", "registry", meta.get("registry_entry", ""))
+        if not os.path.exists(reg_entry):
+            return {"status": "unverified", "detail": "registry entry missing"}
+        with open(reg_entry, "r") as f:
+            reg_meta = json.load(f)
+        expected_hash = reg_meta.get("artifact_hash", "").replace("sha256:", "")
+        ckpt_path = os.path.join(settings.MODEL_PATH, "hybrid_residual_lgb.pkl")
+        if not os.path.exists(ckpt_path):
+            return {"status": "missing_artifact", "detail": "hybrid_residual_lgb.pkl missing"}
+        with open(ckpt_path, "rb") as f:
+            actual_hash = hashlib.sha256(f.read()).hexdigest()
+        if expected_hash and actual_hash != expected_hash:
+            return {"status": "hash_mismatch", "expected": expected_hash, "actual": actual_hash}
+        return {"status": "verified", "hash": actual_hash}
+    except Exception as exc:
+        return {"status": "error", "detail": str(exc)}
+
+
 @app.get("/health", tags=["Health & Status"])
 def health_check():
     db = _check_database()
@@ -161,6 +188,7 @@ def health_check():
         "model": {
             "status": "loaded" if model_ready else "fallback_mode",
             "version": settings.MODEL_VERSION,
+            "integrity": _check_model_integrity(),
         },
         "factor_registry": {
             "status": "healthy",
@@ -208,10 +236,22 @@ def readiness_probe():
             },
         )
 
+    integrity = _check_model_integrity()
+    if integrity["status"] == "hash_mismatch" and settings.APP_ENV == "production":
+        return JSONResponse(
+            status_code=503,
+            content={
+                "status": "not_ready",
+                "reason": "model_artifact_tampered_or_diverged",
+                "detail": integrity,
+            },
+        )
+
     return {
         "status": "ready",
         "database": "connected",
         "factor_registry": f"{len(registry.factors)} factors loaded",
         "model_status": "loaded" if model_ready else "baseline_fallback",
         "model_version": settings.MODEL_VERSION,
+        "model_integrity": integrity.get("status", "unknown"),
     }

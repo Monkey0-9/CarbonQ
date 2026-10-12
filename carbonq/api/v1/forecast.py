@@ -109,7 +109,10 @@ def get_seven_day_forecast(
     history_coverage_pct = round((observed_days_count / len(past_dates)) * 100.0, 1)
 
     # Reference prior pattern for urban profile if cold start
-    reference_prior = [6.85, 7.12, 6.45, 7.80, 8.10, 5.95, 6.70]
+    from carbonq.models.forecast_priors import get_default_prior_profile
+
+    prior_profile = get_default_prior_profile()
+    reference_prior = prior_profile.get_7day_prior(start_dow=past_dates[0].isoweekday())
 
     for idx, d in enumerate(past_dates):
         d_str = d.isoformat()
@@ -117,15 +120,18 @@ def get_seven_day_forecast(
             val = round(daily_map[d_str], 4)
             quality = "observed"
             is_imp = False
+            obs_val: Optional[float] = val
         elif has_real_history:
             # Impute with average of observed days
             val = round(float(sum(daily_map.values()) / max(len(daily_map), 1)), 4)
             quality = "imputed_mean"
             is_imp = True
+            obs_val = None  # Strictly None for imputed data
         else:
             val = reference_prior[idx % len(reference_prior)]
             quality = "reference_prior"
             is_imp = True
+            obs_val = None  # Strictly None for cold-start prior data
 
         emissions_values.append(val)
         historical_series.append(
@@ -134,7 +140,7 @@ def get_seven_day_forecast(
                 co2e=val,
                 data_quality=quality,
                 is_imputed=is_imp,
-                observed_co2e=val,
+                observed_co2e=obs_val,
             )
         )
 
@@ -176,6 +182,8 @@ def get_seven_day_forecast(
         data_source=data_source,
         cumulative_projected_co2e=total_projected_co2e,
         cold_start_warning=cold_start_warning,
+        prior_version=prior_profile.version if cold_start_warning else None,
+        prior_citation=prior_profile.citation if cold_start_warning else None,
         history_coverage_pct=history_coverage_pct,
         historical=historical_series,
         forecast=forecast_series,

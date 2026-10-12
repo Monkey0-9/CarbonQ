@@ -423,6 +423,8 @@ class SevenDayForecastResponse(BaseModel):
     data_source: str
     cumulative_projected_co2e: float
     cold_start_warning: bool = False
+    prior_version: Optional[str] = None
+    prior_citation: Optional[str] = None
     history_coverage_pct: float = 100.0
     historical: List[ForecastHistoricalPoint]
     forecast: List[ForecastPoint]

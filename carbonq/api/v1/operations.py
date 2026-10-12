@@ -13,6 +13,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from carbonq.core.registry import registry
+from carbonq.core.security import require_identity
 from carbonq.db.models import Activity, AuditLog, Calculation
 from carbonq.db.session import get_db
 
@@ -36,7 +37,8 @@ class SLOMetricsResponse(BaseModel):
     active_model_version: str
     data_quality_observed_pct: float
     data_quality_receipt_verified_pct: float
-    data_quality_imputed_pct: float
+    data_quality_sensor_telemetry_pct: float = 0.0
+    data_quality_imputed_pct: float = 0.0
     total_ledger_activities: int
     total_calculations_audited: int
     uptime_hours: float
@@ -69,7 +71,7 @@ def get_operations_metrics(db: Session = Depends(get_db)):
     from carbonq.core.metrics import metrics_collector
 
     total_calcs = db.query(Calculation).count()
-    total_acts = db.query(Activity).count()
+    total_acts = db.query(Activity).filter_by(is_deleted=False).count()
     factors_count = len(registry.list_all())
 
     p50, p95, p99 = metrics_collector.get_latency_percentiles()
@@ -77,14 +79,27 @@ def get_operations_metrics(db: Session = Depends(get_db)):
     replay_consistency = metrics_collector.get_replay_consistency()
 
     if total_acts > 0:
-        tier1_count = db.query(Activity).filter_by(quality_grade="tier1_self_reported").count()
-        tier2_count = db.query(Activity).filter_by(quality_grade="tier2_receipt_verified").count()
-        tier3_count = db.query(Activity).filter_by(quality_grade="tier3_sensor_telemetry").count()
+        tier1_count = (
+            db.query(Activity)
+            .filter_by(quality_grade="tier1_self_reported", is_deleted=False)
+            .count()
+        )
+        tier2_count = (
+            db.query(Activity)
+            .filter_by(quality_grade="tier2_receipt_verified", is_deleted=False)
+            .count()
+        )
+        tier3_count = (
+            db.query(Activity)
+            .filter_by(quality_grade="tier3_sensor_telemetry", is_deleted=False)
+            .count()
+        )
         pct_obs = round((tier1_count / total_acts) * 100.0, 1)
         pct_rec = round((tier2_count / total_acts) * 100.0, 1)
-        pct_imp = round((tier3_count / total_acts) * 100.0, 1)
+        pct_sens = round((tier3_count / total_acts) * 100.0, 1)
+        pct_imp = 0.0  # Activities stored in ledger are authentic primary data
     else:
-        pct_obs, pct_rec, pct_imp = 0.0, 0.0, 0.0
+        pct_obs, pct_rec, pct_sens, pct_imp = 0.0, 0.0, 0.0, 0.0
 
     # Derive operational status from database connectivity and error budget
     db_alive = True
@@ -106,13 +121,14 @@ def get_operations_metrics(db: Session = Depends(get_db)):
         receipt_replay_consistency_pct=replay_consistency,
         invariant_violations=metrics_collector.invariant_violations_count,
         blocked_assistant_outputs=metrics_collector.blocked_assistant_outputs_count,
-        active_factor_registry_version="v2026.1",
+        active_factor_registry_version=registry.version or "v2026.1",
         active_factor_count=factors_count,
         registry_sha256=registry.registry_hash
         or "0000000000000000000000000000000000000000000000000000000000000000",
-        active_model_version="hybrid-lgb-cqr-v1.3",
+        active_model_version="hybrid-lgbm-residual:v1.3.0",
         data_quality_observed_pct=pct_obs,
         data_quality_receipt_verified_pct=pct_rec,
+        data_quality_sensor_telemetry_pct=pct_sens,
         data_quality_imputed_pct=pct_imp,
         total_ledger_activities=total_acts,
         total_calculations_audited=total_calcs,
@@ -122,9 +138,19 @@ def get_operations_metrics(db: Session = Depends(get_db)):
 
 
 @router.get("/receipts", response_model=List[ReceiptSummaryItem])
-def list_calculation_receipts(limit: int = 20, db: Session = Depends(get_db)):
-    """Returns recent calculation receipts for audit exploration and replay."""
-    calcs = db.query(Calculation).order_by(Calculation.created_at.desc()).limit(limit).all()
+def list_calculation_receipts(
+    limit: int = 20,
+    db: Session = Depends(get_db),
+    identity: dict = Depends(require_identity),
+):
+    """Returns recent calculation receipts with strict tenant isolation."""
+    user_id = identity.get("sub")
+    role = identity.get("role", "USER")
+    query = db.query(Calculation)
+    if role not in ("ADMIN", "AUDITOR"):
+        query = query.filter(Calculation.user_id == user_id)
+
+    calcs = query.order_by(Calculation.created_at.desc()).limit(limit).all()
     results = []
 
     for c in calcs:
@@ -162,9 +188,21 @@ def list_calculation_receipts(limit: int = 20, db: Session = Depends(get_db)):
 
 
 @router.get("/audit-events", response_model=List[AuditLogItem])
-def list_audit_events(limit: int = 25, db: Session = Depends(get_db)):
-    """Returns cryptographic audit log trail from immutable ledger."""
-    audits = db.query(AuditLog).order_by(AuditLog.created_at.desc()).limit(limit).all()
+def list_audit_events(
+    limit: int = 25,
+    db: Session = Depends(get_db),
+    identity: dict = Depends(require_identity),
+):
+    """Returns cryptographic audit log trail with strict tenant isolation."""
+    user_id = identity.get("sub")
+    role = identity.get("role", "USER")
+    query = db.query(AuditLog)
+    if role not in ("ADMIN", "AUDITOR"):
+        query = query.join(Calculation, AuditLog.calculation_id == Calculation.id).filter(
+            Calculation.user_id == user_id
+        )
+
+    audits = query.order_by(AuditLog.created_at.desc()).limit(limit).all()
     return [
         AuditLogItem(
             id=a.id,

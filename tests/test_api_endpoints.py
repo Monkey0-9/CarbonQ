@@ -135,13 +135,21 @@ def test_batch_activity_and_emission_calculation_flow():
     assert r_data["calculation_id"] == comp_id
     assert r_data["final_kgco2e"] > 0.0
     assert len(r_data["output_hash"]) == 64
+    assert len(r_data["activities"]) > 0
+    first_item = r_data["activities"][0]
+    assert first_item["raw_quantity"] == 18.0
+    assert first_item["raw_unit"] == "km"
+    assert first_item["factor_value"] > 0.0
+    assert first_item["co2e_kg"] > 0.0
 
     replay_res = client.post(f"/api/v1/calculations/{comp_id}/replay")
     assert replay_res.status_code == 200
     rep_data = replay_res.json()
     assert rep_data["reproduced"] is True
+    assert rep_data["hash_match"] is True
     assert rep_data["arithmetic_delta_kgco2e"] == 0.0
     assert rep_data["status"] == "deterministic_replay_verified"
+    assert rep_data["replayed_hash"] == r_data["output_hash"]
 
 
 def test_operations_endpoints():
@@ -155,6 +163,8 @@ def test_operations_endpoints():
     assert m_data["receipt_replay_consistency_pct"] == 100.0
     assert m_data["invariant_violations"] == 0
     assert m_data["active_factor_count"] >= 15
+    assert m_data["active_factor_registry_version"] == "v2026.1"
+    assert m_data["active_model_version"] == "hybrid-lgbm-residual:v1.3.0"
 
     # 2. Receipts list
     r_res = client.get("/api/v1/operations/receipts")
@@ -167,6 +177,34 @@ def test_operations_endpoints():
     assert a_res.status_code == 200
     a_list = a_res.json()
     assert isinstance(a_list, list)
+
+
+def test_forecast_provenance_and_cold_start_priors():
+    """Validates that cold-start forecast uses versioned priors and strictly separates observed vs imputed."""
+    res = client.get("/api/v1/forecast/7-day?user_id=cold_start_test_user")
+    assert res.status_code == 200
+    data = res.json()
+    assert data["cold_start_warning"] is True
+    assert data["prior_version"] == "v2026.1_in_urban_tier1"
+    assert "CEA" in str(data["prior_citation"])
+    # All historical points in cold start are imputed, so observed_co2e must be strictly None
+    for pt in data["historical"]:
+        assert pt["is_imputed"] is True
+        assert pt["data_quality"] == "reference_prior"
+        assert pt["observed_co2e"] is None
+        assert pt["co2e"] > 0.0
+
+
+def test_forecast_evaluation_endpoint():
+    """Validates that GET /api/v1/forecast/evaluation returns verified empirical external validation."""
+    res = client.get("/api/v1/forecast/evaluation")
+    assert res.status_code == 200
+    data = res.json()
+    assert "external_real_world_validation" in data
+    ext = data["external_real_world_validation"]
+    assert ext["dataset_name"] == "uk_desnz_household_energy_transport_2023.csv"
+    assert ext["forecaster_mae_kg"] > 0.0
+    assert ext["empirical_coverage_pct"] >= 80.0
 
 
 def test_database_initialization():

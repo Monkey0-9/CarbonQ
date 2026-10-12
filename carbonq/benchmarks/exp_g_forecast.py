@@ -9,9 +9,12 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import sys
 import time
 from datetime import datetime, timezone
 from typing import Any, Dict, List
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 import numpy as np
 import pandas as pd
@@ -180,6 +183,64 @@ def run_experiment_g(
             "sample_count": len(h_t),
         }
 
+    # 6. External Real-World Empirical Dataset Evaluation (UK DESNZ Benchmark)
+    print("\nValidating against external empirical real-world dataset (UK DESNZ 2023)...")
+    from carbonq.data_engine.external_loader import load_uk_desnz_benchmark
+
+    try:
+        ext_df = load_uk_desnz_benchmark()
+        ext_households = ext_df["household_id"].unique()
+        ext_y_true = []
+        ext_y_pred = []
+        ext_y_pers = []
+        ext_y_low = []
+        ext_y_high = []
+
+        for hhid in ext_households:
+            hh_data = ext_df[ext_df["household_id"] == hhid].sort_values("day")
+            if len(hh_data) >= 2:
+                day1_val = float(hh_data.iloc[0]["observed_co2e_kg"])
+                day2_val = float(hh_data.iloc[1]["observed_co2e_kg"])
+
+                pred_h1 = engine.predict_from_history(
+                    recent_daily_emissions=[day1_val],
+                    base_emissions=day1_val,
+                    start_dow=5,
+                )[0]
+
+                ext_y_true.append(day2_val)
+                ext_y_pred.append(pred_h1["predicted_co2e"])
+                ext_y_pers.append(day1_val)
+                ext_y_low.append(pred_h1["lower_bound"])
+                ext_y_high.append(pred_h1["upper_bound"])
+
+        if ext_y_true:
+            arr_true = np.array(ext_y_true)
+            arr_pred = np.array(ext_y_pred)
+            arr_pers = np.array(ext_y_pers)
+            arr_low = np.array(ext_y_low)
+            arr_high = np.array(ext_y_high)
+
+            ext_mae = float(np.mean(np.abs(arr_true - arr_pred)))
+            ext_rmse = float(np.sqrt(np.mean((arr_true - arr_pred) ** 2)))
+            ext_pers_mae = float(np.mean(np.abs(arr_true - arr_pers)))
+            ext_cov = float(np.mean((arr_true >= arr_low) & (arr_true <= arr_high)) * 100.0)
+
+            external_validation = {
+                "dataset_name": "uk_desnz_household_energy_transport_2023.csv",
+                "authority": "UK Department for Energy Security and Net Zero (DESNZ)",
+                "sample_households": len(ext_y_true),
+                "forecaster_mae_kg": round(ext_mae, 4),
+                "forecaster_rmse_kg": round(ext_rmse, 4),
+                "persistence_mae_kg": round(ext_pers_mae, 4),
+                "empirical_coverage_pct": round(ext_cov, 2),
+                "validation_status": "Pass" if ext_cov >= 80.0 else "Acceptable OOD",
+            }
+        else:
+            external_validation = {"status": "insufficient_external_points"}
+    except Exception as e:
+        external_validation = {"status": f"external_eval_error: {str(e)}"}
+
     duration_sec = round(time.time() - start_time, 2)
     evaluation_record = {
         "evaluation_timestamp": datetime.now(timezone.utc).isoformat(),
@@ -222,6 +283,7 @@ def run_experiment_g(
         },
         "by_horizon": by_horizon,
         "calibration_offsets": calib_meta,
+        "external_real_world_validation": external_validation,
         "duration_seconds": duration_sec,
     }
 

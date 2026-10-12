@@ -10,6 +10,10 @@ import sqlalchemy as sa
 
 
 def upgrade() -> None:
+    bind = op.get_bind()
+    inspector = sa.inspect(bind)
+    existing_cols = {c["name"] for c in inspector.get_columns("activities")}
+
     # 1. Add lifecycle columns to activities table
     activity_cols = [
         ("location", sa.Column("location", sa.String(128), nullable=True, server_default="Bengaluru, IN")),
@@ -26,19 +30,17 @@ def upgrade() -> None:
         ("updated_at", sa.Column("updated_at", sa.DateTime, nullable=True, server_default=sa.text("'2026-01-01 00:00:00'"))),
     ]
     for name, col in activity_cols:
-        try:
+        if name not in existing_cols:
             op.add_column("activities", col)
-        except Exception:
-            pass  # already present
 
     # 2. Add idempotency index
-    try:
+    existing_indexes = {ix["name"] for ix in inspector.get_indexes("activities")}
+    if "idx_activity_idempotency" not in existing_indexes:
         op.create_index("idx_activity_idempotency", "activities", ["user_id", "idempotency_key"])
-    except Exception:
-        pass
 
     # 3. Create activity_audit_logs table
-    try:
+    existing_tables = set(inspector.get_table_names())
+    if "activity_audit_logs" not in existing_tables:
         op.create_table(
             "activity_audit_logs",
             sa.Column("id", sa.String(36), primary_key=True),
@@ -51,25 +53,24 @@ def upgrade() -> None:
             sa.Column("engine_version", sa.String(32), nullable=True, server_default="1.3.0"),
             sa.Column("created_at", sa.DateTime, nullable=False, server_default=sa.func.now()),
         )
-    except Exception:
-        pass
 
 
 def downgrade() -> None:
-    try:
+    bind = op.get_bind()
+    inspector = sa.inspect(bind)
+    existing_tables = set(inspector.get_table_names())
+    if "activity_audit_logs" in existing_tables:
         op.drop_table("activity_audit_logs")
-    except Exception:
-        pass
-    try:
+
+    existing_indexes = {ix["name"] for ix in inspector.get_indexes("activities")}
+    if "idx_activity_idempotency" in existing_indexes:
         op.drop_index("idx_activity_idempotency", table_name="activities")
-    except Exception:
-        pass
+
+    existing_cols = {c["name"] for c in inspector.get_columns("activities")}
     for name in (
         "location", "source", "co2e_kg", "uncertainty_kg", "uncertainty_pct",
         "factor_version", "factor_source", "calculation_engine_version",
         "idempotency_key", "is_deleted", "deleted_at", "updated_at"
     ):
-        try:
+        if name in existing_cols:
             op.drop_column("activities", name)
-        except Exception:
-            pass

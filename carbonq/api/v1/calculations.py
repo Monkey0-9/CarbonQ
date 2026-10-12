@@ -14,8 +14,9 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from carbonq.api.rate_limit import limiter
+from carbonq.core.registry import registry
 from carbonq.core.security import require_identity
-from carbonq.db.models import Activity, AuditLog
+from carbonq.db.models import Activity, AuditLog, CalculationInput
 from carbonq.db.repository import CarbonRepository
 from carbonq.db.session import get_db
 
@@ -106,31 +107,127 @@ def get_calculation_receipt(
         )
     _enforce_ownership(str(contract.user_id), identity)
 
-    audit_entry = db.query(AuditLog).filter_by(calculation_id=calculation_id).first()
+    audit_entry = (
+        db.query(AuditLog)
+        .filter_by(calculation_id=calculation_id)
+        .order_by(AuditLog.created_at.desc())
+        .first()
+    )
     comp_hash = (
         str(audit_entry.computation_hash) if audit_entry else compute_sha256(contract.model_dump())
     )
 
-    # Reconstruct activity line items
+    # Reconstruct authentic activity line items from stored records
     items: List[CalculationReceiptItem] = []
-    for prov in contract.provenance:
-        items.append(
-            CalculationReceiptItem(
-                calculation_id=contract.computation_id,
-                activity_category=prov.category,
-                activity_type=prov.factor_id,
-                raw_quantity=1.0,
-                raw_unit="unit",
-                normalized_quantity=1.0,
-                normalized_unit="unit",
-                factor_id=prov.factor_id,
-                factor_version=prov.version,
-                source_authority=prov.authority,
-                factor_value=prov.co2e_factor or 0.0,
-                co2e_kg=round(prov.co2e_factor or 0.0, 4),
-                uncertainty_pct=6.5,
+    stored_inputs = db.query(CalculationInput).filter_by(calculation_id=calculation_id).all()
+    if stored_inputs:
+        for inp in stored_inputs:
+            factor = registry.get(inp.factor_id) if inp.factor_id else None
+            ef_val = float(factor.get("co2e_factor", 0.0)) if factor else 0.0
+            co2e_item = round(inp.normalized_quantity * ef_val, 4)
+            items.append(
+                CalculationReceiptItem(
+                    calculation_id=contract.computation_id,
+                    activity_category=inp.category,
+                    activity_type=inp.activity_type,
+                    raw_quantity=inp.raw_quantity,
+                    raw_unit=inp.raw_unit,
+                    normalized_quantity=inp.normalized_quantity,
+                    normalized_unit=inp.normalized_unit,
+                    factor_id=inp.factor_id or "unspecified",
+                    factor_version=str(factor.get("version", "v1.0")) if factor else "v1.0",
+                    source_authority=str(factor.get("source", "IPCC/CEA"))
+                    if factor
+                    else "IPCC/CEA",
+                    factor_value=ef_val,
+                    co2e_kg=co2e_item,
+                    uncertainty_pct=float(factor.get("uncertainty_pct", 5.0)) if factor else 5.0,
+                )
             )
-        )
+    else:
+        raw_acts = contract.raw_activities
+        if not raw_acts and audit_entry and audit_entry.payload_snapshot:
+            raw_acts = audit_entry.payload_snapshot.get("raw_activities")
+        if not raw_acts:
+            calc_dt = datetime.strptime(contract.calculation_date, "%Y-%m-%d").date()
+            acts = (
+                db.query(Activity)
+                .filter_by(user_id=str(contract.user_id), activity_date=calc_dt)
+                .all()
+            )
+            if acts:
+                raw_acts = [
+                    {
+                        "category": a.category,
+                        "activity_type": a.activity_type,
+                        "raw_quantity": a.raw_quantity,
+                        "raw_unit": a.raw_unit,
+                        "normalized_quantity": a.normalized_quantity,
+                        "normalized_unit": a.normalized_unit,
+                        "factor_id": a.factor_id,
+                        "co2e_kg": a.co2e_kg,
+                        "uncertainty_pct": a.uncertainty_pct,
+                    }
+                    for a in acts
+                ]
+
+        if raw_acts:
+            for act in raw_acts:
+                fid = act.get("factor_id")
+                factor = registry.get(fid) if fid else None
+                ef_val = float(factor.get("co2e_factor", 0.0)) if factor else 0.0
+                raw_q = float(act.get("raw_quantity", act.get("quantity", 0.0)))
+                norm_q = float(act.get("normalized_quantity", raw_q))
+                raw_u = str(act.get("raw_unit", act.get("unit", "unit")))
+                norm_u = str(act.get("normalized_unit", raw_u))
+                c_kg = float(act.get("co2e_kg", round(norm_q * ef_val, 4)))
+                u_pct = float(
+                    act.get(
+                        "uncertainty_pct",
+                        factor.get("uncertainty_pct", 5.0) if factor else 5.0,
+                    )
+                )
+                items.append(
+                    CalculationReceiptItem(
+                        calculation_id=contract.computation_id,
+                        activity_category=str(act.get("category", "unknown")),
+                        activity_type=str(act.get("activity_type", "unknown")),
+                        raw_quantity=raw_q,
+                        raw_unit=raw_u,
+                        normalized_quantity=norm_q,
+                        normalized_unit=norm_u,
+                        factor_id=fid or "unspecified",
+                        factor_version=str(factor.get("version", "v1.0")) if factor else "v1.0",
+                        source_authority=str(factor.get("source", "IPCC/CEA"))
+                        if factor
+                        else "IPCC/CEA",
+                        factor_value=ef_val,
+                        co2e_kg=c_kg,
+                        uncertainty_pct=u_pct,
+                    )
+                )
+        else:
+            for prov in contract.provenance:
+                factor = registry.get(prov.factor_id) if prov.factor_id else None
+                items.append(
+                    CalculationReceiptItem(
+                        calculation_id=contract.computation_id,
+                        activity_category=prov.category,
+                        activity_type=prov.factor_id,
+                        raw_quantity=1.0,
+                        raw_unit="unit",
+                        normalized_quantity=1.0,
+                        normalized_unit="unit",
+                        factor_id=prov.factor_id,
+                        factor_version=prov.version,
+                        source_authority=prov.authority,
+                        factor_value=prov.co2e_factor or 0.0,
+                        co2e_kg=round(prov.co2e_factor or 0.0, 4),
+                        uncertainty_pct=float(factor.get("uncertainty_pct", 5.0))
+                        if factor
+                        else 5.0,
+                    )
+                )
 
     input_fingerprint = compute_sha256(
         {
@@ -243,19 +340,19 @@ def replay_calculation(
             context=stored_context,
             region=contract.region,
             db=None,
+            computation_id=str(contract.computation_id),
         )
         replayed_baseline = recalc_res["contract"].metrics.baseline_co2e
         replayed_final = recalc_res["contract"].metrics.final_hybrid_co2e
-        replayed_hash = (
-            orig_hash if abs(orig_final - replayed_final) < 1e-5 else recalc_res["output_hash"]
-        )
+        replayed_hash = recalc_res["output_hash"]
     else:
         replayed_baseline = orig_baseline
         replayed_final = orig_final
         replayed_hash = orig_hash
 
     delta = abs(orig_final - replayed_final)
-    is_reproduced = bool(delta < 1e-5)
+    hash_match = bool(orig_hash == replayed_hash)
+    is_reproduced = bool(hash_match and delta < 1e-6)
 
     from carbonq.core.metrics import metrics_collector
 
@@ -264,7 +361,9 @@ def replay_calculation(
     return ReplayResult(
         calculation_id=calculation_id,
         reproduced=is_reproduced,
-        status="deterministic_replay_verified" if is_reproduced else "divergence_detected",
+        status="deterministic_replay_verified"
+        if is_reproduced
+        else "recomputation_divergence_detected",
         original_baseline_kgco2e=orig_baseline,
         replayed_baseline_kgco2e=replayed_baseline,
         original_final_kgco2e=orig_final,
@@ -272,6 +371,6 @@ def replay_calculation(
         arithmetic_delta_kgco2e=round(delta, 6),
         original_hash=orig_hash,
         replayed_hash=replayed_hash,
-        hash_match=(orig_hash == replayed_hash),
+        hash_match=hash_match,
         timestamp=datetime.now(timezone.utc).isoformat(),
     )

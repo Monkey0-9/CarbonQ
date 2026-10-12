@@ -3,8 +3,8 @@
   "model_version": "v1.3.0",
   "training_dataset_hash": "sha256:599c0f832f8ed56ba811b30e80705affb4f52efbee1e4ce4e476e956c5813563",
   "feature_schema_hash": null,
-  "code_commit": "e2413421eac1c60fe2b38696cffa3791496e90ab",
-  "training_timestamp": "2026-10-04T14:38:05.964299+00:00",
+  "code_commit": "7fa62202029eb12a4bb4eed471769ac5496c2791",
+  "training_timestamp": "2026-10-12T13:24:44.685128+00:00",
   "metrics": {
     "mae_kg": 0.304,
     "rmse_kg": 0.468,
@@ -20,7 +20,9 @@
   "artifact_hash": "sha256:e3ab3e1e868d279a049650d5a23014d817b54b5e02f406e1e93bd0065bb37bca",
   "artifacts": {
     "hybrid_residual_lgb.pkl": "sha256:e3ab3e1e868d279a049650d5a23014d817b54b5e02f406e1e93bd0065bb37bca",
-    "cqr_calibrator.pkl": "sha256:ff45687645d241f1477d965335b85184a94a78a16804bd4e13d0268a31099c5d"
+    "cqr_calibrator.pkl": "sha256:ff45687645d241f1477d965335b85184a94a78a16804bd4e13d0268a31099c5d",
+    "forecast_engine.pkl": "sha256:2888985b9c134f76a9de16c3ee26f3ed4b65a447ef275cf77d88da883f0c06d4",
+    "carbon_autoencoder.pt": "sha256:369ffe098981519538a5b321812f657c1b2516246d8c750a7fe8ed5046259099"
   },
   "status": "production"
 }

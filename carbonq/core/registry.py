@@ -35,6 +35,7 @@ class MetrologicalFactorRegistry:
         self.factors: Dict[str, Dict[str, Any]] = {}
         self.lookup_by_type: Dict[str, Dict[str, Any]] = {}
         self.registry_hash: str = ""
+        self.version: str = "v2026.1"
         self.load_registry()
         self._initialized = True
 
@@ -100,6 +101,14 @@ class MetrologicalFactorRegistry:
             factor["hash"] = hashlib.sha256(f_bytes).hexdigest()
 
         self.registry_hash = hasher.hexdigest()
+
+    def get(
+        self, factor_id: Optional[str], default: Optional[Dict[str, Any]] = None
+    ) -> Optional[Dict[str, Any]]:
+        """Safe lookup by exact ID returning default if not present."""
+        if not factor_id:
+            return default
+        return self.factors.get(factor_id, default)
 
     def get_factor(self, factor_id: str) -> Dict[str, Any]:
         """Retrieves factor by exact ID."""
