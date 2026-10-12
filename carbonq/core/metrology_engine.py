@@ -34,6 +34,10 @@ def calculate_activity_emission(activity: Dict[str, Any]) -> Dict[str, Any]:
         Dict with normalized quantity, factor info, co2e, and variance
     """
     raw_qty = float(activity["raw_quantity"])
+    if not math.isfinite(raw_qty) or math.isnan(raw_qty):
+        raise ValueError(
+            f"Physical Invariant Violated: raw_quantity must be a finite number ({raw_qty})"
+        )
     if raw_qty < 0.0:
         raise ValueError(
             f"Physical Invariant Violated: raw_quantity cannot be negative ({raw_qty})"

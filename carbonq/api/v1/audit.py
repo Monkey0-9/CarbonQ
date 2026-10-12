@@ -8,7 +8,8 @@ from fastapi.responses import JSONResponse, Response
 from sqlalchemy.orm import Session
 
 from carbonq.assurance.dossier import build_dossier, render_dossier_pdf
-from carbonq.db.models import AuditLog
+from carbonq.core.security import require_identity
+from carbonq.db.models import AuditLog, Calculation
 from carbonq.db.repository import CarbonRepository
 from carbonq.db.session import get_db
 
@@ -16,10 +17,15 @@ router = APIRouter(prefix="/audit", tags=["Audit & Provenance"])
 
 
 @router.get("/provenance/{calculation_id}", status_code=status.HTTP_200_OK)
-def get_audit_provenance(calculation_id: str, db: Session = Depends(get_db)):
+def get_audit_provenance(
+    calculation_id: str,
+    db: Session = Depends(get_db),
+    identity: dict = Depends(require_identity),
+):
     """
     Exports complete factor lineage ledger, cryptographic SHA-256 audit hash,
     and GHG Protocol compliance record for third-party institutional audits.
+    Enforces strict tenant isolation: only the calculation owner or an auditor may access.
     """
     repo = CarbonRepository(db)
     contract = repo.get_computation_contract(calculation_id)
@@ -29,6 +35,15 @@ def get_audit_provenance(calculation_id: str, db: Session = Depends(get_db)):
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Calculation record '{calculation_id}' not found.",
         )
+
+    caller_id = str(identity.get("sub", ""))
+    caller_role = str(identity.get("role", "USER"))
+    if caller_id != "dev-anonymous" and caller_role not in ("ADMIN", "AUDITOR"):
+        if caller_id != str(contract.user_id):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Access denied: calculation record belongs to another user",
+            )
 
     audit_entry = (
         db.query(AuditLog)
@@ -68,12 +83,27 @@ def get_audit_dossier(
     batch_id: str,
     format: str = Query("json", pattern="^(json|pdf)$"),
     db: Session = Depends(get_db),
+    identity: dict = Depends(require_identity),
 ):
     """
     ISO 14064-3 assurance dossier: signed JSON-LD with Merkle proofs
     (format=json), or Section-6 style PDF summary (format=pdf).
     batch_id resolves to a calculation id, else to all of a user's calculations.
+    Enforces strict tenant isolation: only the owner or an auditor may access.
     """
+    caller_id = str(identity.get("sub", ""))
+    caller_role = str(identity.get("role", "USER"))
+
+    single = db.query(Calculation).filter_by(id=batch_id).first()
+    owner_user_id = str(single.user_id) if single else batch_id
+
+    if caller_id != "dev-anonymous" and caller_role not in ("ADMIN", "AUDITOR"):
+        if caller_id != owner_user_id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Access denied: assurance dossier belongs to another user",
+            )
+
     try:
         dossier = build_dossier(db, batch_id)
     except KeyError as exc:

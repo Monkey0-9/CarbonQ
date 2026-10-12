@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from carbonq.api.rate_limit import limiter
 from carbonq.assistant.ollama_client import GuardrailedAssistantService
+from carbonq.core.security import require_identity
 from carbonq.db.models import AssistantMessage, AssistantSession
 from carbonq.db.repository import CarbonRepository
 from carbonq.db.session import get_db
@@ -20,7 +21,10 @@ assistant_service = GuardrailedAssistantService()
 @router.post("/chat", response_model=AssistantChatResponse, status_code=status.HTTP_200_OK)
 @limiter.limit("20/minute")
 async def chat_with_auditor(
-    payload: AssistantChatRequest, request: Request, db: Session = Depends(get_db)
+    payload: AssistantChatRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    identity: dict = Depends(require_identity),
 ):
     """
     Interacts with the Lead Carbon Metrology Auditor model.
@@ -38,6 +42,15 @@ async def chat_with_auditor(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Calculation contract not found. Please provide a valid calculation_id or contract payload.",
         )
+
+    caller_id = str(identity.get("sub", ""))
+    caller_role = str(identity.get("role", "USER"))
+    if caller_id != "dev-anonymous" and caller_role not in ("ADMIN", "AUDITOR"):
+        if caller_id != str(contract.user_id):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Access denied: calculation contract belongs to another user",
+            )
 
     response = await assistant_service.chat_explain(contract, payload.user_message)
 

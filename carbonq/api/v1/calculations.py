@@ -6,7 +6,7 @@ Target Standard: ISO 14064-1 & GHG Protocol Scope 3.
 
 import hashlib
 import json
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Annotated, Any, List
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -14,7 +14,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from carbonq.api.rate_limit import limiter
-from carbonq.core.security import get_current_identity
+from carbonq.core.security import require_identity
 from carbonq.db.models import Activity, AuditLog
 from carbonq.db.repository import CarbonRepository
 from carbonq.db.session import get_db
@@ -75,21 +75,22 @@ def compute_sha256(data: Any) -> str:
     return hashlib.sha256(s.encode("utf-8")).hexdigest()
 
 
-def _enforce_ownership(contract_user_id: str, identity: dict | None) -> None:
-    if identity is None or identity.get("sub") in (None, "dev-anonymous"):
-        return  # development legacy path; production requires a token (see require_identity)
-    if contract_user_id != identity["sub"]:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Calculation does not belong to the authenticated user",
-        )
+def _enforce_ownership(contract_user_id: str, identity: dict) -> None:
+    caller_id = str(identity.get("sub", ""))
+    caller_role = str(identity.get("role", "USER"))
+    if caller_id != "dev-anonymous" and caller_role not in ("ADMIN", "AUDITOR"):
+        if contract_user_id != caller_id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Calculation does not belong to the authenticated user",
+            )
 
 
 @router.get("/{calculation_id}", response_model=CalculationReceipt, status_code=status.HTTP_200_OK)
 def get_calculation_receipt(
     calculation_id: str,
     db: Annotated[Session, Depends(get_db)],
-    identity: Annotated[dict | None, Depends(get_current_identity)],
+    identity: Annotated[dict, Depends(require_identity)],
 ):
     """
     Retrieves an immutable calculation receipt with full factor provenance,
@@ -157,7 +158,7 @@ def get_calculation_receipt(
         ],
         input_hash=input_fingerprint,
         output_hash=comp_hash,
-        created_at=datetime.utcnow().isoformat() + "Z",
+        created_at=datetime.now(timezone.utc).isoformat(),
         activities=items,
         status="verified_audit_receipt",
     )
@@ -171,7 +172,7 @@ def replay_calculation(
     calculation_id: str,
     request: Request,
     db: Annotated[Session, Depends(get_db)],
-    identity: Annotated[dict | None, Depends(get_current_identity)],
+    identity: Annotated[dict, Depends(require_identity)],
 ):
     """
     Replays a calculation from stored inputs, factor registry, and engine version.
@@ -272,5 +273,5 @@ def replay_calculation(
         original_hash=orig_hash,
         replayed_hash=replayed_hash,
         hash_match=(orig_hash == replayed_hash),
-        timestamp=datetime.utcnow().isoformat() + "Z",
+        timestamp=datetime.now(timezone.utc).isoformat(),
     )

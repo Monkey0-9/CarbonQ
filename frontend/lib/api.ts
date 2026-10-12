@@ -52,16 +52,34 @@ function detailToMessage(body: unknown, fallback: string): string {
   return fallback;
 }
 
+let authToken: string | null = null;
+
+export function setAuthToken(token: string | null): void {
+  authToken = token;
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
+  const authHeaders: Record<string, string> = {};
+  if (authToken) {
+    authHeaders['Authorization'] = `Bearer ${authToken}`;
+  } else if (typeof window !== 'undefined') {
+    const stored = window.localStorage.getItem('carbonq_token');
+    if (stored) authHeaders['Authorization'] = `Bearer ${stored}`;
+  }
 
   let response: Response;
   try {
     response = await fetch(`${API_BASE}${path}`, {
       ...init,
       signal: controller.signal,
-      headers: { Accept: 'application/json', ...(init?.headers ?? {}) },
+      headers: {
+        Accept: 'application/json',
+        ...authHeaders,
+        ...(init?.headers ?? {}),
+      },
       cache: 'no-store',
     });
   } catch (cause) {
@@ -211,4 +229,12 @@ export function fetchSevenDayForecast(userId?: string): Promise<SevenDayForecast
 
 export function fetchForecastEvaluation(): Promise<ForecastEvaluationResponse> {
   return request<ForecastEvaluationResponse>('/api/v1/forecast/evaluation');
+}
+
+export function fetchAuditProvenance(calculationId: string): Promise<Record<string, unknown>> {
+  return request<Record<string, unknown>>(`/api/v1/audit/provenance/${calculationId}`);
+}
+
+export function fetchAuditDossier(batchId: string): Promise<Record<string, unknown>> {
+  return request<Record<string, unknown>>(`/api/v1/audit/dossier/${batchId}`);
 }

@@ -85,6 +85,54 @@ def test_calculation_receipt_unauthorized_user_is_403():
     assert replay_owner.status_code == 200
     assert replay_owner.json()["reproduced"] is True
 
+    # Cross-tenant dossier isolation check
+    dossier_intruder = client.get(
+        f"/api/v1/audit/dossier/{cid}",
+        headers={"Authorization": f"Bearer {intruder['access_token']}"},
+    )
+    assert dossier_intruder.status_code == 403
+
+    # Cross-tenant provenance isolation check
+    prov_intruder = client.get(
+        f"/api/v1/audit/provenance/{cid}",
+        headers={"Authorization": f"Bearer {intruder['access_token']}"},
+    )
+    assert prov_intruder.status_code == 403
+
+    # Cross-tenant what-if isolation check
+    whatif_intruder = client.post(
+        "/api/v1/scenarios/what-if",
+        json={
+            "calculation_id": cid,
+            "modifications": [
+                {
+                    "original_category": "transport",
+                    "original_type": "car_petrol_compact",
+                    "target_type": "metro_rail",
+                    "quantity": 10.0,
+                    "unit": "km",
+                }
+            ],
+        },
+        headers={"Authorization": f"Bearer {intruder['access_token']}"},
+    )
+    assert whatif_intruder.status_code == 403
+
+    # Cross-tenant assistant chat isolation check
+    chat_intruder = client.post(
+        "/api/v1/assistant/chat",
+        json={"calculation_id": cid, "user_message": "Tell me about this footprint"},
+        headers={"Authorization": f"Bearer {intruder['access_token']}"},
+    )
+    assert chat_intruder.status_code == 403
+
+    # Corrupted / invalid bearer token is 401
+    bad_token = client.get(
+        f"/api/v1/calculations/{cid}",
+        headers={"Authorization": "Bearer invalid.corrupted.token.signature"},
+    )
+    assert bad_token.status_code == 401
+
 
 def test_missing_calculation_is_404():
     r = client.get("/api/v1/calculations/does-not-exist")

@@ -59,12 +59,14 @@ class Settings(BaseSettings):
             "carbonq:carbonq" in self.DATABASE_URL
             or "CHANGE_ME" in self.DATABASE_URL
             or self.JWT_SECRET.startswith("CHANGE_ME")
+            or len(self.JWT_SECRET) < 32
+            or not self.DATABASE_URL.startswith("postgresql")
             or self.ALLOWED_ORIGINS.strip() in ("*", "")
         )
         if bad_defaults:
             raise RuntimeError(
-                "Refusing to boot production with placeholder DATABASE_URL, "
-                "JWT_SECRET, or wildcard ALLOWED_ORIGINS."
+                "Refusing to boot production with placeholder or SQLite DATABASE_URL, "
+                "JWT_SECRET shorter than 32 characters, or wildcard ALLOWED_ORIGINS."
             )
 
 

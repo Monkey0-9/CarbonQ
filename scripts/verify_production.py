@@ -36,6 +36,22 @@ finally:
     del os.environ["APP_ENV"]
     del os.environ["DATABASE_URL"]
 
+# 4. Production guard rails: SQLite rejected
+os.environ["APP_ENV"] = "production"
+os.environ["DATABASE_URL"] = "sqlite:///./carbonq_prod.db"
+os.environ["JWT_SECRET"] = "a" * 32
+try:
+    from carbonq.core.config import Settings
+
+    Settings()
+    failures.append("production SQLite DATABASE_URL did not fail closed")
+except RuntimeError:
+    pass
+finally:
+    del os.environ["APP_ENV"]
+    del os.environ["DATABASE_URL"]
+    del os.environ["JWT_SECRET"]
+
 if failures:
     print("PRODUCTION CHECKS FAILED:")
     for f in failures:

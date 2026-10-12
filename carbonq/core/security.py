@@ -104,6 +104,11 @@ def resolve_user_id(claimed_user_id: Optional[str], identity: Optional[dict]) ->
                 detail="user_id does not match authenticated identity",
             )
         return str(identity["sub"])
+    if get_settings().APP_ENV != "development":
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required in non-development environments",
+        )
     if not claimed_user_id:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required"

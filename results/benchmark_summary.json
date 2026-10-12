@@ -1,8 +1,8 @@
 {
-  "timestamp": "2026-10-10T04:56:37Z",
+  "timestamp": "2026-10-12T12:37:24Z",
   "dataset_instances": 45000,
   "personas": 250,
-  "duration_seconds": 20.67,
+  "duration_seconds": 17.62,
   "experiments_completed": [
     "exp_a",
     "exp_b",

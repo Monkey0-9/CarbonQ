@@ -4,11 +4,12 @@ Provides enterprise monitoring, SLO tracking, calculation receipt exploration,
 data pipeline metrics, and audit log inspection.
 """
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import List
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from carbonq.core.registry import registry
@@ -21,9 +22,10 @@ router = APIRouter(prefix="/operations", tags=["Operations & Governance"])
 class SLOMetricsResponse(BaseModel):
     status: str
     api_availability_pct: float
-    p50_calculation_latency_ms: float = 42.1
-    p95_calculation_latency_ms: float
-    p99_calculation_latency_ms: float = 188.5
+    p50_calculation_latency_ms: float = 0.0
+    p95_calculation_latency_ms: float = 0.0
+    p99_calculation_latency_ms: float = 0.0
+    latency_sample_count: int = 0
     ood_detections_count: int = 0
     receipt_replay_consistency_pct: float
     invariant_violations: int
@@ -82,14 +84,24 @@ def get_operations_metrics(db: Session = Depends(get_db)):
         pct_rec = round((tier2_count / total_acts) * 100.0, 1)
         pct_imp = round((tier3_count / total_acts) * 100.0, 1)
     else:
-        pct_obs, pct_rec, pct_imp = 82.0, 9.0, 9.0
+        pct_obs, pct_rec, pct_imp = 0.0, 0.0, 0.0
+
+    # Derive operational status from database connectivity and error budget
+    db_alive = True
+    try:
+        db.execute(text("SELECT 1"))
+    except Exception:
+        db_alive = False
+
+    op_status = "healthy" if (db_alive and avail >= 99.0) else "degraded"
 
     return SLOMetricsResponse(
-        status="healthy",
+        status=op_status,
         api_availability_pct=avail,
         p50_calculation_latency_ms=p50,
         p95_calculation_latency_ms=p95,
         p99_calculation_latency_ms=p99,
+        latency_sample_count=metrics_collector.latency_sample_count,
         ood_detections_count=metrics_collector.ood_detections_count,
         receipt_replay_consistency_pct=replay_consistency,
         invariant_violations=metrics_collector.invariant_violations_count,
@@ -97,7 +109,7 @@ def get_operations_metrics(db: Session = Depends(get_db)):
         active_factor_registry_version="v2026.1",
         active_factor_count=factors_count,
         registry_sha256=registry.registry_hash
-        or "4fbb09346b6bdbbd8a434ce0611c6e6a7089ea34d73664f0d773f149b4f46ee2",
+        or "0000000000000000000000000000000000000000000000000000000000000000",
         active_model_version="hybrid-lgb-cqr-v1.3",
         data_quality_observed_pct=pct_obs,
         data_quality_receipt_verified_pct=pct_rec,
@@ -105,7 +117,7 @@ def get_operations_metrics(db: Session = Depends(get_db)):
         total_ledger_activities=total_acts,
         total_calculations_audited=total_calcs,
         uptime_hours=metrics_collector.uptime_hours,
-        timestamp=datetime.utcnow().isoformat() + "Z",
+        timestamp=datetime.now(timezone.utc).isoformat(),
     )
 
 
@@ -142,7 +154,7 @@ def list_calculation_receipts(limit: int = 20, db: Session = Depends(get_db)):
                 status="verified_receipt",
                 created_at=c.created_at.isoformat() + "Z"
                 if c.created_at
-                else datetime.utcnow().isoformat() + "Z",
+                else datetime.now(timezone.utc).isoformat(),
             )
         )
 
@@ -160,7 +172,7 @@ def list_audit_events(limit: int = 25, db: Session = Depends(get_db)):
             computation_hash=a.computation_hash,
             created_at=a.created_at.isoformat() + "Z"
             if a.created_at
-            else datetime.utcnow().isoformat() + "Z",
+            else datetime.now(timezone.utc).isoformat(),
         )
         for a in audits
     ]

@@ -2,9 +2,11 @@
 
 [![Reference: GHG Protocol](https://img.shields.io/badge/Reference-GHG_Protocol_Scope_3-10b981.svg)](docs/methodology.md)
 [![Framework: ISO 14064-1 & Adapted PCAF](https://img.shields.io/badge/Framework-ISO_14064--1_|_Adapted_PCAF-38bdf8.svg)](docs/limitations.md)
-[![CI Tests: 121 Passing](https://img.shields.io/badge/CI_Tests-121_Passing-brightgreen.svg)](tests/)
+[![CI Tests: 122 Passing](https://img.shields.io/badge/CI_Tests-122_Passing-brightgreen.svg)](tests/)
+[![Critical User Journey: 12 Stages Passing](https://img.shields.io/badge/CUJ-12_Stages_Passing-brightgreen.svg)](tests/test_critical_user_journey.py)
 [![Browser E2E: Playwright Passing](https://img.shields.io/badge/Browser_E2E-Playwright_Passing-brightgreen.svg)](frontend/e2e/)
-[![Database: PostgreSQL 16 Verified](https://img.shields.io/badge/Database-PostgreSQL_16_Verified-blue.svg)](scripts/verify_postgres.py)
+[![Database: PostgreSQL 16 (22 Gates)](https://img.shields.io/badge/Database-PostgreSQL_16_(22_Gates)-blue.svg)](scripts/verify_postgres_advanced.py)
+[![Security: Multi--Tenant RBAC Isolated](https://img.shields.io/badge/Security-Multi--Tenant_RBAC_Isolated-blueviolet.svg)](carbonq/core/security.py)
 [![7-Day Forecast: Conformal 94.96% PICP](https://img.shields.io/badge/7--Day_Forecast-94.96%25_Coverage_|_8.88%25_Abatement-059669.svg)](carbonq/benchmarks/exp_g_forecast.py)
 [![Architecture: Bounded Hybrid Physics-ML](https://img.shields.io/badge/Architecture-Bounded_Hybrid_ML-6366f1.svg)](carbonq/)
 [![Uncertainty: Mondrian CQR + ACI](https://img.shields.io/badge/Uncertainty-Mondrian_CQR_+_Online_ACI-8b5cf6.svg)](carbonq/models/cqr_uncertainty.py)
@@ -212,32 +214,44 @@ docker compose up --build
 
 ## 5. How to Run Tests & Empirical Research Benchmarks
 
-### **1. Run Full Backend Test Suite (121 Passing Tests — 100% Green)**
+### **0. One-Command Unified Verification Runner (All Gates End-to-End)**
+```bash
+python scripts/verify_all.py
+```
+*Executes all 11 enterprise verification gates sequentially (Ruff lint/format, Mypy typing, 122 Pytest tests, 12-stage Critical User Journey, production security guards, PostgreSQL 16 critical path, 22-gate advanced PostgreSQL concurrency & isolation suite, empirical benchmarks A–G, and frontend TypeScript build).*
+
+### **1. Run Full Backend Test Suite (122 Passing Tests — 100% Green)**
 ```bash
 pytest tests/ -v
 ```
-*Validates dimensional normalization, GUM analytical error propagation, Mondrian conformal calibration, OOD detection propagation, property invariants, LLM guardrails, schema-driven activity lifecycle CRUD & immutable audit delta tracking, and direct multi-horizon 7-day forecasting across 121 automated tests.*
+*Validates dimensional normalization, GUM analytical error propagation, Mondrian conformal calibration, OOD detection propagation, property invariants, LLM guardrails, schema-driven activity lifecycle CRUD & immutable audit delta tracking, and direct multi-horizon 7-day forecasting across 122 automated tests.*
 
-### **2. Run Browser E2E Tests (Playwright Chromium — 7/7 Passing)**
+### **2. Run 12-Stage Critical User Journey & Fault Injections**
+```bash
+pytest tests/test_critical_user_journey.py -v
+```
+*Executes the end-to-end mission-critical path: User Registration $\to$ Activity Ingestion with Normalization $\to$ Factor Provenance Lineage $\to$ Deterministic Baseline Metrology $\to$ ML Residual Thermodynamic Bounding $\to$ Conformal 90% Uncertainty Interval $\to$ Atomic Persistence $\to$ Immutable Receipt $\to$ Deterministic Replay $\to$ Forecast $\to$ Cross-Tenant Isolation $\to$ Fault Injection Resistance (NaN, $\pm\infty$, negative quantities, forged JWTs, concurrent submissions).*
+
+### **3. Run Advanced PostgreSQL 16 Concurrency & Isolation Suite (22 Gates)**
+```bash
+python scripts/verify_postgres_advanced.py
+```
+*Spins up real PostgreSQL 16 and executes 22 rigorous enterprise validation gates: multi-tenant registration, cross-tenant 403 authorization denial across receipts, replay, dossiers, provenance, and CRUD; concurrent duplicate idempotency submissions with ThreadPoolExecutor (proves exactly 1 record created via unique constraint); transaction atomicity & rollback; persistence across engine restart; and full Alembic downgrade/upgrade migration lifecycle (006 $\leftrightarrow$ 005).*
+
+### **4. Run Browser E2E Tests (Playwright Chromium — 7/7 Passing)**
 ```bash
 cd frontend
 npm run test:e2e
 ```
 *Executes 7 headless browser tests verifying end-to-end functionality across Dashboard, Activity Logging & Audit Trace, 7-Day Forecasting with numeric axes & tooltips, Emissions calculations, What-If sandbox, Empirical Benchmarks, and Factor Catalog.*
 
-### **3. Run Real PostgreSQL Lifecycle Verification (15 Passing Checks)**
-```bash
-python scripts/verify_postgres.py
-```
-*Spins up/connects to real PostgreSQL, runs Alembic migrations from empty DB (18 tables), seeds 23 certified emission factors, tests JWT auth, batch ingestion, ML residual calculation, receipt replay reproducibility, what-if simulation, assistant chat, and verifies data survival after full engine disposal and restart.*
-
-### **4. Run Production Guards Check**
+### **5. Run Production Security Guards Check**
 ```bash
 python scripts/verify_production.py
 ```
 *Enforces zero arithmetic hallucinations, zero unverified synthetic constants, and strict fail-closed security invariants.*
 
-### **5. Run Complete Empirical Research Benchmarks (Experiments A – G & Ablation)**
+### **6. Run Complete Empirical Research Benchmarks (Experiments A – G & Ablation)**
 ```bash
 python carbonq/benchmarks/run_all.py
 ```
@@ -251,19 +265,19 @@ python carbonq/benchmarks/run_all.py
 - **Exp G:** 7-Day Direct Multi-Horizon Forecast Temporal Backtesting across 5,600 forecast points (LightGBM vs. Persistence vs. 7-Day Rolling Mean; 8.88% MAE reduction, 94.96% empirical conformal coverage)
 - **Ablation A0–A5:** Component isolation proving marginal value of each architectural layer.
 
-### **6. Run Lint, Format & Static Type Checks (Fail-Closed CI Standard)**
+### **7. Run Lint, Format & Static Type Checks (Fail-Closed CI Standard)**
 ```bash
-# Linter (0 errors across 105 files)
+# Linter (0 errors across 113 files)
 ruff check carbonq backend scripts tests
 
 # Code format check (100% formatted)
 ruff format --check carbonq backend scripts tests
 
 # Type check
-mypy carbonq/core/config.py carbonq/core/calculation_engine.py
+mypy carbonq/core/config.py carbonq/core/calculation_engine.py carbonq/models/cqr_uncertainty.py
 
 # Frontend TypeScript check & build
-cd frontend && npm run typecheck && npm run build
+cd frontend && npx tsc --noEmit && npm run build
 ```
 
 ---

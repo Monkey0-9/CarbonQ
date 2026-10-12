@@ -205,9 +205,9 @@ class ConformalQuantileCalibrator:
                 )
             for g, q_g in self.group_corrections.items():
                 q_vec[group_arr == g] = q_g
-            correction = q_vec
+            correction: np.ndarray = q_vec
         else:
-            correction = float(self.q_correction)
+            correction = np.full(n_rows, float(self.q_correction), dtype=float)
 
         e_lower = np.maximum(0.0, e_base_vals + pred_lower_res - correction)
         e_upper = e_base_vals + pred_upper_res + correction

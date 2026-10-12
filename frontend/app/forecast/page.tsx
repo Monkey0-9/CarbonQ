@@ -16,6 +16,8 @@ interface ChartPoint {
   lower?: number;
   upper?: number;
   width?: number;
+  isImputed?: boolean;
+  dataQuality?: string;
 }
 
 export default function ForecastPage() {
@@ -70,7 +72,9 @@ export default function ForecastPage() {
         displayDate: formatDateLabel(h.date),
         isFuture: false,
         isToday: idx === hist.length - 1,
-        value: h.observed_co2e,
+        value: h.co2e !== undefined ? h.co2e : (h.observed_co2e || 0),
+        isImputed: h.is_imputed,
+        dataQuality: h.data_quality,
       });
     });
 
@@ -244,6 +248,28 @@ export default function ForecastPage() {
             </div>
           </div>
         </div>
+
+        {forecastData?.cold_start_warning && (
+          <div
+            style={{
+              padding: '10px 14px',
+              backgroundColor: '#FEF3C7',
+              border: '1px solid #F59E0B',
+              borderRadius: 'var(--radius-sm)',
+              marginBottom: '16px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '10px',
+              fontSize: '12px',
+              color: '#92400E',
+            }}
+          >
+            <span style={{ fontWeight: 700 }}>⚠ Sparse History Notice:</span>
+            <span>
+              Fewer than 3 observed daily activity records exist in your account. The past 7-day baseline has been initialized using our calibrated urban commuter reference prior ({forecastData.history_coverage_pct}% observed). As you log activities, your historical baseline will automatically update to 100% empirical observation.
+            </span>
+          </div>
+        )}
 
         {loading ? (
           <div

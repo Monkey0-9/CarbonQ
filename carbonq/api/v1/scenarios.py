@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from carbonq.core.normalization import normalize_quantity
 from carbonq.core.recommendations import generate_recommendations_from_activities
 from carbonq.core.registry import registry
+from carbonq.core.security import require_identity
 from carbonq.db.repository import CarbonRepository
 from carbonq.db.session import get_db
 from carbonq.schemas.contracts import (
@@ -23,8 +24,25 @@ from carbonq.schemas.contracts import (
 router = APIRouter(prefix="/scenarios", tags=["Scenarios"])
 
 
+def _check_calculation_ownership(repo: CarbonRepository, calc_id: str, identity: dict) -> None:
+    contract = repo.get_computation_contract(calc_id)
+    if contract:
+        caller_id = str(identity.get("sub", ""))
+        caller_role = str(identity.get("role", "USER"))
+        if caller_id != "dev-anonymous" and caller_role not in ("ADMIN", "AUDITOR"):
+            if caller_id != str(contract.user_id):
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Access denied: calculation contract belongs to another user",
+                )
+
+
 @router.post("/what-if", response_model=WhatIfResponse, status_code=status.HTTP_200_OK)
-def evaluate_what_if_scenario(payload: WhatIfRequest, db: Session = Depends(get_db)):
+def evaluate_what_if_scenario(
+    payload: WhatIfRequest,
+    db: Session = Depends(get_db),
+    identity: dict = Depends(require_identity),
+):
     """
     Evaluates deterministic counterfactual scenario without model guessing.
     Delta E = Sum_i (A_scenario * EF_scenario - A_current * EF_current)
@@ -33,6 +51,7 @@ def evaluate_what_if_scenario(payload: WhatIfRequest, db: Session = Depends(get_
     current_emissions = payload.baseline_co2e or 0.0
 
     if payload.calculation_id:
+        _check_calculation_ownership(repo, payload.calculation_id, identity)
         contract = repo.get_computation_contract(payload.calculation_id)
         if contract:
             current_emissions = contract.metrics.final_hybrid_co2e
@@ -96,7 +115,9 @@ def evaluate_what_if_scenario(payload: WhatIfRequest, db: Session = Depends(get_
     status_code=status.HTTP_200_OK,
 )
 def evaluate_compound_interventions(
-    payload: CompoundScenarioRequest, db: Session = Depends(get_db)
+    payload: CompoundScenarioRequest,
+    db: Session = Depends(get_db),
+    identity: dict = Depends(require_identity),
 ):
     """
     Evaluates compound multi-sector decarbonization interventions (Transport + Energy + Food + Waste).
@@ -105,6 +126,7 @@ def evaluate_compound_interventions(
     current_emissions = payload.baseline_co2e or 0.0
 
     if payload.calculation_id:
+        _check_calculation_ownership(repo, payload.calculation_id, identity)
         contract = repo.get_computation_contract(payload.calculation_id)
         if contract:
             current_emissions = contract.metrics.final_hybrid_co2e
@@ -173,7 +195,11 @@ def evaluate_compound_interventions(
 @router.post(
     "/recommendations", response_model=RecommendationPlanResponse, status_code=status.HTTP_200_OK
 )
-def get_actionable_recommendations(payload: RecommendationRequest, db: Session = Depends(get_db)):
+def get_actionable_recommendations(
+    payload: RecommendationRequest,
+    db: Session = Depends(get_db),
+    identity: dict = Depends(require_identity),
+):
     """
     Generates Pareto-ranked decarbonization recommendations based on user activities.
     """
@@ -182,6 +208,7 @@ def get_actionable_recommendations(payload: RecommendationRequest, db: Session =
     current_emissions = payload.baseline_co2e or 0.0
 
     if payload.calculation_id:
+        _check_calculation_ownership(repo, payload.calculation_id, identity)
         contract = repo.get_computation_contract(payload.calculation_id)
         if contract:
             current_emissions = contract.metrics.final_hybrid_co2e

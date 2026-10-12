@@ -192,7 +192,6 @@ def run_calculation(
         ConformalUncertainty,
         FactorProvenance,
         ImmutableCarbonComputationContract,
-        ShapDriver,
     )
 
     t_start = time.perf_counter()
@@ -233,9 +232,7 @@ def run_calculation(
         if has_hybrid:
             raw_residual = float(hybrid_engine.predict_residual(feats)[0])
         else:
-            congestion = float((context or {}).get("congestion_index", 1.2))
-            km_car = float(feats[0][0])
-            raw_residual = (congestion - 1.0) * 0.5 * (km_car * 0.142)
+            raw_residual = 0.0
         final_hybrid, ml_residual_applied = compute_hybrid_emission(
             e_base, raw_residual, delta=DELTA_MAX_PHYSICAL_DIVERGENCE
         )
@@ -248,21 +245,10 @@ def run_calculation(
         else:
             lower_b = max(0.0, round(final_hybrid - 1.645 * se_base, 4))
             upper_b = round(final_hybrid + 1.645 * se_base, 4)
-        if shap_engine is not None:
+        if shap_engine is not None and has_hybrid:
             _, shap_drivers = shap_engine.explain_instance(feats, top_k=3)
         else:
-            shap_drivers = [
-                ShapDriver(
-                    feature="Traffic Congestion Penalty",
-                    attribution_kg=round(ml_residual_applied * 0.6, 4),
-                    direction="positive",
-                ),
-                ShapDriver(
-                    feature="HVAC Thermal Load",
-                    attribution_kg=round(ml_residual_applied * 0.4, 4),
-                    direction="positive",
-                ),
-            ]
+            shap_drivers = []
 
     cat_summary = {
         name: CategorySummary(co2e=info["co2e"], percentage=info["percentage"])

@@ -4,7 +4,7 @@ Defines PostgreSQL 16 / SQLite compatible persistence models.
 Target Standard: ISO 14064-1 & GHG Protocol Scope 3.
 """
 
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from uuid import uuid4
 
 from sqlalchemy import (
@@ -23,6 +23,10 @@ from sqlalchemy import (
 from sqlalchemy.orm import DeclarativeBase, relationship
 
 
+def utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
 class Base(DeclarativeBase):
     pass
 
@@ -35,7 +39,7 @@ class User(Base):
     password_hash = Column(String(255), nullable=True)
     role = Column(String(16), nullable=False, default="USER")
     home_region = Column(String(32), nullable=False, default="IN-KA")
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_now, nullable=False)
     is_active = Column(Boolean, default=True, nullable=False)
 
     activities = relationship("Activity", back_populates="user", cascade="all, delete-orphan")
@@ -56,7 +60,7 @@ class EmissionFactorModel(Base):
     version = Column(String(32), nullable=False)
     valid_from = Column(Date, nullable=False, default=date(2024, 1, 1))
     valid_to = Column(Date, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_now, nullable=False)
 
     activities = relationship("Activity", back_populates="emission_factor")
 
@@ -90,8 +94,8 @@ class Activity(Base):
     idempotency_key = Column(String(64), nullable=True, index=True)
     is_deleted = Column(Boolean, nullable=False, default=False, index=True)
     deleted_at = Column(DateTime, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_now, nullable=False)
+    updated_at = Column(DateTime, default=utc_now, onupdate=utc_now, nullable=False)
 
     user = relationship("User", back_populates="activities")
     emission_factor = relationship("EmissionFactorModel", back_populates="activities")
@@ -101,7 +105,7 @@ class Activity(Base):
 
     __table_args__ = (
         Index("idx_user_activity_date", "user_id", "activity_date"),
-        Index("idx_activity_idempotency", "user_id", "idempotency_key"),
+        UniqueConstraint("user_id", "idempotency_key", name="uq_user_idempotency_key"),
     )
 
 
@@ -120,7 +124,7 @@ class ActivityAuditLog(Base):
     new_values = Column(JSON, nullable=True)
     factor_id = Column(String(64), nullable=True)
     engine_version = Column(String(32), nullable=True, default="1.3.0")
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_now, nullable=False)
 
     activity = relationship("Activity", back_populates="audit_logs")
 
@@ -147,7 +151,7 @@ class Calculation(Base):
     code_version = Column(String(32), nullable=True, default="1.3.0")
     ood_status = Column(String(32), nullable=True, default="IN_DISTRIBUTION")
     ood_score = Column(Float, nullable=True, default=0.0)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_now, nullable=False)
 
     user = relationship("User", back_populates="calculations")
     conformal_interval = relationship(
@@ -213,7 +217,7 @@ class WhatIfScenario(Base):
     scenario_co2e = Column(Float, nullable=False)
     delta_co2e = Column(Float, nullable=False)
     percentage_change = Column(Float, nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_now, nullable=False)
 
     calculation = relationship("Calculation", back_populates="whatif_scenarios")
 
@@ -227,7 +231,7 @@ class AuditLog(Base):
     )
     computation_hash = Column(String(64), nullable=False)
     payload_snapshot = Column(JSON, nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_now, nullable=False)
 
     calculation = relationship("Calculation", back_populates="audit_logs")
 
@@ -248,7 +252,7 @@ class CalculationInput(Base):
     normalized_quantity = Column(Float, nullable=False)
     normalized_unit = Column(String(32), nullable=False)
     factor_id = Column(String(64), nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_now, nullable=False)
 
 
 class CalculationOutput(Base):
@@ -263,7 +267,7 @@ class CalculationOutput(Base):
     output_name = Column(String(64), nullable=False)
     output_value = Column(Float, nullable=False)
     output_unit = Column(String(32), nullable=False, default="kg_co2e")
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_now, nullable=False)
 
 
 class ModelVersion(Base):
@@ -282,7 +286,7 @@ class ModelVersion(Base):
     hyperparameters = Column(JSON, nullable=True)
     artifact_hash = Column(String(64), nullable=True)
     status = Column(String(32), nullable=False, default="staging")
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_now, nullable=False)
 
 
 class ModelPrediction(Base):
@@ -298,7 +302,7 @@ class ModelPrediction(Base):
     residual_raw = Column(Float, nullable=False, default=0.0)
     residual_bounded = Column(Float, nullable=False, default=0.0)
     latency_ms = Column(Float, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_now, nullable=False)
 
 
 class UncertaintyInterval(Base):
@@ -314,7 +318,7 @@ class UncertaintyInterval(Base):
     lower_bound = Column(Float, nullable=False)
     upper_bound = Column(Float, nullable=False)
     confidence_level = Column(Float, nullable=False, default=0.90)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_now, nullable=False)
 
 
 class AuditEvent(Base):
@@ -329,7 +333,7 @@ class AuditEvent(Base):
     resource_id = Column(String(64), nullable=True)
     request_id = Column(String(64), nullable=True)
     detail = Column(JSON, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_now, nullable=False)
 
 
 class AssistantSession(Base):
@@ -342,7 +346,7 @@ class AssistantSession(Base):
     calculation_id = Column(
         String(36), ForeignKey("calculations.id", ondelete="SET NULL"), nullable=True
     )
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_now, nullable=False)
 
     messages = relationship(
         "AssistantMessage", back_populates="session", cascade="all, delete-orphan"
@@ -362,6 +366,6 @@ class AssistantMessage(Base):
     role = Column(String(16), nullable=False)  # user | assistant | verifier
     content = Column(Text, nullable=False)
     guardrail_status = Column(String(32), nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_now, nullable=False)
 
     session = relationship("AssistantSession", back_populates="messages")

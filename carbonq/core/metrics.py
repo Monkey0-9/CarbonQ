@@ -62,15 +62,20 @@ class OperationalMetricsCollector:
             self._blocked_assistant_outputs += 1
 
     def get_latency_percentiles(self) -> tuple[float, float, float]:
-        """Calculates (P50, P95, P99) latency in ms."""
+        """Calculates (P50, P95, P99) latency in ms. Returns (0.0, 0.0, 0.0) if unmeasured."""
         with self._lock:
             if not self._latencies:
-                return (42.1, 126.4, 188.5)
+                return (0.0, 0.0, 0.0)
             arr = np.array(list(self._latencies), dtype=float)
             p50 = float(np.percentile(arr, 50))
             p95 = float(np.percentile(arr, 95))
             p99 = float(np.percentile(arr, 99))
             return (round(p50, 2), round(p95, 2), round(p99, 2))
+
+    @property
+    def latency_sample_count(self) -> int:
+        with self._lock:
+            return len(self._latencies)
 
     def get_api_availability(self) -> float:
         """Calculates availability percentage from total vs 5xx errors."""

@@ -227,7 +227,10 @@ export interface ActivityListResponse {
 
 export interface ForecastHistoricalPoint {
   date: string;
-  observed_co2e: number;
+  co2e: number;
+  data_quality: 'observed' | 'imputed_mean' | 'reference_prior';
+  is_imputed: boolean;
+  observed_co2e?: number;
 }
 
 export interface ForecastPoint {
@@ -249,6 +252,8 @@ export interface SevenDayForecastResponse {
   nominal_coverage_pct: number;
   data_source: string;
   cumulative_projected_co2e: number;
+  cold_start_warning?: boolean;
+  history_coverage_pct?: number;
   historical: ForecastHistoricalPoint[];
   forecast: ForecastPoint[];
   freshness_timestamp: string;

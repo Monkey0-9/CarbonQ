@@ -4,6 +4,7 @@ Enforces programmatic, audited unit conversion invariants prior to emission calc
 Standard: GHG Protocol Scope 3 & ISO 14064-1.
 """
 
+import math
 from typing import Tuple
 
 # Canonical conversion multipliers: key = (source_unit.lower(), target_canonical_unit.lower())
@@ -71,6 +72,10 @@ def normalize_quantity(
     Raises:
         ValueError: If quantity is negative or if unit conversion is unsupported
     """
+    if not math.isfinite(raw_quantity) or math.isnan(raw_quantity):
+        raise ValueError(
+            f"Physical invariant violation: raw_quantity must be a finite number ({raw_quantity})"
+        )
     if raw_quantity < 0.0:
         raise ValueError(
             f"Non-negative physical invariant violation: raw_quantity cannot be negative ({raw_quantity})"

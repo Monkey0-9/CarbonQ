@@ -393,3 +393,37 @@ class RecommendationPlanResponse(BaseModel):
     recommendations: List[ActionableRecommendation]
     total_potential_reduction_kg: float
     total_potential_reduction_pct: float
+
+
+class ForecastHistoricalPoint(BaseModel):
+    date: str
+    co2e: float
+    data_quality: Literal["observed", "imputed_mean", "reference_prior"]
+    is_imputed: bool
+    observed_co2e: Optional[float] = None  # Backward-compatible alias
+
+
+class ForecastPoint(BaseModel):
+    date: str
+    horizon: int
+    predicted_co2e: float
+    lower_bound: float
+    upper_bound: float
+    interval_width: float
+
+
+class SevenDayForecastResponse(BaseModel):
+    status: str
+    user_id: str
+    origin_date: str
+    horizon_days: int
+    model_version: str
+    confidence_level: float
+    nominal_coverage_pct: float
+    data_source: str
+    cumulative_projected_co2e: float
+    cold_start_warning: bool = False
+    history_coverage_pct: float = 100.0
+    historical: List[ForecastHistoricalPoint]
+    forecast: List[ForecastPoint]
+    freshness_timestamp: str

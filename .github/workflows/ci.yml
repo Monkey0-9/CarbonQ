@@ -18,7 +18,7 @@ jobs:
         ports:
           - 5432:5432
         options: >-
-          --health-cmd pg_isready
+          --health-cmd "pg_isready -U carbonq -d carbonq_test"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -36,7 +36,7 @@ jobs:
       - name: Format check
         run: ruff format --check carbonq backend scripts tests
       - name: Type check
-        run: mypy carbonq/core/config.py carbonq/core/calculation_engine.py
+        run: mypy carbonq/core/config.py carbonq/core/calculation_engine.py carbonq/models/cqr_uncertainty.py
       - name: Migrate (SQLite)
         run: alembic upgrade head
       - name: Unit + integration + ML + security tests
@@ -51,6 +51,7 @@ jobs:
         run: |
           alembic upgrade head
           python scripts/verify_postgres.py
+          python scripts/verify_postgres_advanced.py
 
   frontend:
     runs-on: ubuntu-latest

@@ -149,13 +149,17 @@ def _check_ollama() -> dict:
 @app.get("/health", tags=["Health & Status"])
 def health_check():
     db = _check_database()
-    overall = "healthy" if db["status"] == "healthy" else "degraded"
+    from carbonq.core.calculation_engine import get_models
+
+    hybrid_eng, cqr_eng, _ = get_models()
+    model_ready = hybrid_eng is not None and getattr(hybrid_eng, "model", None) is not None
+    overall = "healthy" if (db["status"] == "healthy" and model_ready) else "degraded"
     return {
         "status": overall,
         "environment": settings.APP_ENV,
         "database": db,
         "model": {
-            "status": "loaded",
+            "status": "loaded" if model_ready else "fallback_mode",
             "version": settings.MODEL_VERSION,
         },
         "factor_registry": {
@@ -175,7 +179,7 @@ def liveness_probe():
 
 @app.get("/health/ready", tags=["Health & Status"])
 def readiness_probe():
-    """Kubernetes readiness probe: verifies database and factor registry availability."""
+    """Kubernetes readiness probe: verifies database, factor registry, and model availability."""
     db = _check_database()
     if db["status"] != "healthy":
         return JSONResponse(
@@ -190,9 +194,24 @@ def readiness_probe():
         return JSONResponse(
             status_code=503, content={"status": "not_ready", "reason": "factor_registry_empty"}
         )
+
+    from carbonq.core.calculation_engine import get_models
+
+    hybrid_eng, cqr_eng, _ = get_models()
+    model_ready = hybrid_eng is not None and getattr(hybrid_eng, "model", None) is not None
+    if not model_ready and settings.APP_ENV == "production":
+        return JSONResponse(
+            status_code=503,
+            content={
+                "status": "not_ready",
+                "reason": "models_uncalibrated_or_missing",
+            },
+        )
+
     return {
         "status": "ready",
         "database": "connected",
         "factor_registry": f"{len(registry.factors)} factors loaded",
+        "model_status": "loaded" if model_ready else "baseline_fallback",
         "model_version": settings.MODEL_VERSION,
     }

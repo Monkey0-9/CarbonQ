@@ -5,10 +5,11 @@ Implements CRUD, contract serialization, and tamper-evident audit logging.
 
 import hashlib
 import json
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 from uuid import uuid4
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from carbonq.db.models import (
@@ -82,7 +83,9 @@ class CarbonRepository:
                     saved_records.append(existing)
                     continue
 
+            activity_id = str(uuid4())
             rec = Activity(
+                id=activity_id,
                 user_id=user_id,
                 activity_date=activity_date,
                 category=act["category"],
@@ -104,11 +107,9 @@ class CarbonRepository:
                 idempotency_key=idem_key,
                 is_deleted=False,
             )
-            self.db.add(rec)
-            self.db.flush()
 
             audit = ActivityAuditLog(
-                activity_id=rec.id,
+                activity_id=activity_id,
                 user_id=user_id,
                 action="CREATED",
                 old_values=None,
@@ -123,9 +124,50 @@ class CarbonRepository:
                 factor_id=rec.factor_id,
                 engine_version=rec.calculation_engine_version,
             )
-            self.db.add(audit)
-            saved_records.append(rec)
-        self.db.commit()
+
+            if idem_key:
+                try:
+                    with self.db.begin_nested():
+                        self.db.add(rec)
+                        self.db.flush()
+                        self.db.add(audit)
+                        self.db.flush()
+                    saved_records.append(rec)
+                except IntegrityError:
+                    # Concurrent duplicate insert for the same (user_id, idempotency_key)
+                    existing = (
+                        self.db.query(Activity)
+                        .filter_by(user_id=user_id, idempotency_key=idem_key, is_deleted=False)
+                        .first()
+                    )
+                    if existing:
+                        saved_records.append(existing)
+                    else:
+                        raise
+            else:
+                self.db.add(rec)
+                self.db.flush()
+                self.db.add(audit)
+                saved_records.append(rec)
+
+        try:
+            self.db.commit()
+        except IntegrityError:
+            self.db.rollback()
+            # If concurrent duplicate occurred at commit boundary, retrieve existing records
+            saved_records = []
+            for act in activities:
+                idem_key = act.get("idempotency_key")
+                if idem_key:
+                    existing = (
+                        self.db.query(Activity)
+                        .filter_by(user_id=user_id, idempotency_key=idem_key, is_deleted=False)
+                        .first()
+                    )
+                    if existing:
+                        saved_records.append(existing)
+            if not saved_records:
+                raise
         return saved_records
 
     def get_activity(self, activity_id: str, user_id: str) -> Optional[Activity]:
@@ -188,7 +230,7 @@ class CarbonRepository:
         for k, v in updates.items():
             if hasattr(act, k) and v is not None:
                 setattr(act, k, v)
-        act.updated_at = datetime.utcnow()
+        act.updated_at = datetime.now(timezone.utc)
 
         audit = ActivityAuditLog(
             activity_id=act.id,
@@ -220,8 +262,8 @@ class CarbonRepository:
         if not act or act.is_deleted:
             return False
         act.is_deleted = True
-        act.deleted_at = datetime.utcnow()
-        act.updated_at = datetime.utcnow()
+        act.deleted_at = datetime.now(timezone.utc)
+        act.updated_at = datetime.now(timezone.utc)
 
         audit = ActivityAuditLog(
             activity_id=act.id,
