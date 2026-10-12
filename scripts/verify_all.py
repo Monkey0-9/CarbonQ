@@ -1,15 +1,18 @@
 """Unified Enterprise Verification Runner for CarbonQ.
 
 Executes all verification gates sequentially and reports a structured summary:
-  Gate 1: Code Quality & Linting (Ruff Check & Format)
-  Gate 2: Static Type Analysis (Mypy)
-  Gate 3: Full Backend Regression Suite (Pytest 122 Tests)
-  Gate 4: 12-Stage Critical User Journey & Fault Injections
-  Gate 5: Production Fail-Closed Security Guards
-  Gate 6: PostgreSQL 16 Critical Path Lifecycle (15 Checks)
-  Gate 7: Advanced PostgreSQL 16 Multi-Tenant & Concurrency Suite (22 Gates)
-  Gate 8: Empirical Research Benchmarks & Ablation Suite
-  Gate 9: Next.js 14 Frontend TypeScript Validation & Build
+  Gate 1: Code Quality & Linting (Ruff Check)
+  Gate 2: Code Formatting (Ruff Format)
+  Gate 3: Static Type Analysis (Mypy)
+  Gate 4: Full Backend Regression Suite (Pytest 126 Tests)
+  Gate 5: 12-Stage Critical User Journey & Fault Injections
+  Gate 6: Production Fail-Closed Security Guards
+  Gate 7: P0 Milestones Execution-Based Verification Suite (13 P0 Gates)
+  Gate 8: PostgreSQL 16 Critical Path Lifecycle (15 Checks)
+  Gate 9: Advanced PostgreSQL 16 Multi-Tenant & Concurrency Suite (22 Gates)
+  Gate 10: Empirical Research Benchmarks & Ablation Suite (Exp A–G)
+  Gate 11: Next.js 14 Frontend TypeScript Validation (npx tsc)
+  Gate 12: Next.js 14 Frontend Production Build (npm run build)
 """
 
 import os
@@ -61,14 +64,15 @@ def main():
             [py, "-m", "pytest", "tests/test_critical_user_journey.py", "-v"],
         ),
         ("6. Production Security Guards", [py, "scripts/verify_production.py"]),
-        ("7. PostgreSQL 16 Critical Path", [py, "scripts/verify_postgres.py"]),
+        ("7. P0 Milestones Execution Verification", [py, "scripts/verify_p0_issues.py"]),
+        ("8. PostgreSQL 16 Critical Path", [py, "scripts/verify_postgres.py"]),
         (
-            "8. Advanced PostgreSQL 16 Concurrency & Isolation",
+            "9. Advanced PostgreSQL 16 Concurrency & Isolation",
             [py, "scripts/verify_postgres_advanced.py"],
         ),
-        ("9. Empirical Research Benchmarks", [py, "carbonq/benchmarks/run_all.py"]),
-        ("10. Frontend TypeScript Typecheck", ["npx", "tsc", "--noEmit"], "frontend"),
-        ("11. Frontend Next.js Production Build", ["npm", "run", "build"], "frontend"),
+        ("10. Empirical Research Benchmarks", [py, "carbonq/benchmarks/run_all.py"]),
+        ("11. Frontend TypeScript Typecheck", ["npx", "tsc", "--noEmit"], "frontend"),
+        ("12. Frontend Next.js Production Build", ["npm", "run", "build"], "frontend"),
     ]
 
     all_passed = True
