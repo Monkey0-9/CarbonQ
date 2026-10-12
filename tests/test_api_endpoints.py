@@ -89,6 +89,7 @@ def test_batch_activity_and_emission_calculation_flow():
     assert len(calc_data["provenance"]) > 0
 
     comp_id = calc_data["computation_id"]
+    auth_headers = {"Authorization": f"Bearer {create_access_token(user_id, 'USER')}"}
 
     # 3. What-If Scenario
     whatif_payload = {
@@ -103,7 +104,7 @@ def test_batch_activity_and_emission_calculation_flow():
             }
         ],
     }
-    whatif_res = client.post("/api/v1/scenarios/what-if", json=whatif_payload)
+    whatif_res = client.post("/api/v1/scenarios/what-if", json=whatif_payload, headers=auth_headers)
     assert whatif_res.status_code == 200
     w_data = whatif_res.json()
     assert w_data["scenario_emissions_kg"] < w_data["current_emissions_kg"]
@@ -115,7 +116,7 @@ def test_batch_activity_and_emission_calculation_flow():
         "calculation_id": comp_id,
         "user_message": "Why are my emissions elevated today?",
     }
-    chat_res = client.post("/api/v1/assistant/chat", json=chat_payload)
+    chat_res = client.post("/api/v1/assistant/chat", json=chat_payload, headers=auth_headers)
     assert chat_res.status_code == 200
     c_data = chat_res.json()
     assert "response_text" in c_data
@@ -123,7 +124,6 @@ def test_batch_activity_and_emission_calculation_flow():
     assert c_data["verified_numbers_count"] > 0
 
     # 5. Provenance & Cryptographic Audit Hash
-    auth_headers = {"Authorization": f"Bearer {create_access_token(user_id, 'USER')}"}
     audit_res = client.get(f"/api/v1/audit/provenance/{comp_id}", headers=auth_headers)
     assert audit_res.status_code == 200
     a_data = audit_res.json()

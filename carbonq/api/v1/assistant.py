@@ -45,12 +45,11 @@ async def chat_with_auditor(
 
     caller_id = str(identity.get("sub", ""))
     caller_role = str(identity.get("role", "USER"))
-    if caller_id != "dev-anonymous" and caller_role not in ("ADMIN", "AUDITOR"):
-        if caller_id != str(contract.user_id):
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Access denied: calculation contract belongs to another user",
-            )
+    if caller_role not in ("ADMIN", "AUDITOR") and caller_id != str(contract.user_id):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: calculation contract belongs to another user",
+        )
 
     response = await assistant_service.chat_explain(contract, payload.user_message)
 

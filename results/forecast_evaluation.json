@@ -1,5 +1,5 @@
 {
-  "evaluation_timestamp": "2026-10-12T14:41:58.244379+00:00",
+  "evaluation_timestamp": "2026-10-12T14:53:10.948912+00:00",
   "model_version": "carbonq-forecast-cqr:v1.0.0",
   "dataset_name": "longitudinal_population.parquet",
   "dataset_sha256": "599c0f832f8ed56ba811b30e80705affb4f52efbee1e4ce4e476e956c5813563",
@@ -117,5 +117,5 @@
     "empirical_coverage_pct": 100.0,
     "validation_status": "Pass"
   },
-  "duration_seconds": 5.05
+  "duration_seconds": 5.19
 }

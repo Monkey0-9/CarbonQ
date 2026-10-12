@@ -29,12 +29,11 @@ def _check_calculation_ownership(repo: CarbonRepository, calc_id: str, identity:
     if contract:
         caller_id = str(identity.get("sub", ""))
         caller_role = str(identity.get("role", "USER"))
-        if caller_id != "dev-anonymous" and caller_role not in ("ADMIN", "AUDITOR"):
-            if caller_id != str(contract.user_id):
-                raise HTTPException(
-                    status_code=status.HTTP_403_FORBIDDEN,
-                    detail="Access denied: calculation contract belongs to another user",
-                )
+        if caller_role not in ("ADMIN", "AUDITOR") and caller_id != str(contract.user_id):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Access denied: calculation contract belongs to another user",
+            )
 
 
 @router.post("/what-if", response_model=WhatIfResponse, status_code=status.HTTP_200_OK)

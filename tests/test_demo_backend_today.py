@@ -46,6 +46,9 @@ def test_demo_gateway_full_flow():
     )
     assert e.status_code == 200
     cid = e.json()["computation_id"]
+    from carbonq.core.security import create_access_token
+
+    auth_headers = {"Authorization": f"Bearer {create_access_token('demo', 'USER')}"}
     w = c.post(
         "/api/v1/scenarios/what-if",
         json={
@@ -54,19 +57,21 @@ def test_demo_gateway_full_flow():
                 {"original_type": "car_petrol", "target_type": "metro", "quantity": 18}
             ],
         },
+        headers=auth_headers,
     )
     assert (
         w.status_code == 200
         and w.json()["scenario_emissions_kg"] < w.json()["current_emissions_kg"]
     )
-    a = c.post("/api/v1/assistant/chat", json={"calculation_id": cid, "user_message": "hi"})
+    a = c.post(
+        "/api/v1/assistant/chat",
+        json={"calculation_id": cid, "user_message": "hi"},
+        headers=auth_headers,
+    )
     assert a.status_code == 200 and a.json()["guardrail_status"] in (
         "passed",
         "fallback",
         "fallback_engaged",
     )
-    from carbonq.core.security import create_access_token
-
-    auth_headers = {"Authorization": f"Bearer {create_access_token('demo', 'USER')}"}
     p = c.get(f"/api/v1/audit/provenance/{cid}", headers=auth_headers)
     assert p.status_code == 200 and len(p.json()["provenance"]) >= 3

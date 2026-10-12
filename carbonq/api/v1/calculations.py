@@ -79,12 +79,11 @@ def compute_sha256(data: Any) -> str:
 def _enforce_ownership(contract_user_id: str, identity: dict) -> None:
     caller_id = str(identity.get("sub", ""))
     caller_role = str(identity.get("role", "USER"))
-    if caller_id != "dev-anonymous" and caller_role not in ("ADMIN", "AUDITOR"):
-        if contract_user_id != caller_id:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Calculation does not belong to the authenticated user",
-            )
+    if caller_role not in ("ADMIN", "AUDITOR") and contract_user_id != caller_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Calculation does not belong to the authenticated user",
+        )
 
 
 @router.get("/{calculation_id}", response_model=CalculationReceipt, status_code=status.HTTP_200_OK)

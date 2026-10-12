@@ -37,6 +37,11 @@ Thumbs.db
 .playwright-mcp/
 .kilo/
 .serena/
+.vscode/
+frontend/.vscode/
+reporting-labs/
+frontend/reporting-labs/
+*.history.json
 test-results/
 frontend/test-results/
 *.tsbuildinfo

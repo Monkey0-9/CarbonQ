@@ -2,7 +2,9 @@
 
 [![Reference: GHG Protocol](https://img.shields.io/badge/Reference-GHG_Protocol_Scope_3-10b981.svg)](docs/methodology.md)
 [![Framework: ISO 14064-1 & Adapted PCAF](https://img.shields.io/badge/Framework-ISO_14064--1_|_Adapted_PCAF-38bdf8.svg)](docs/limitations.md)
-[![CI Tests: 126 Passing](https://img.shields.io/badge/CI_Tests-126_Passing-brightgreen.svg)](tests/)
+[![CI Tests: 129 Passing](https://img.shields.io/badge/CI_Tests-129_Passing-brightgreen.svg)](tests/)
+[![Enterprise Gates: 12/12 Passing](https://img.shields.io/badge/Enterprise_Gates-12%2F12_Passing-brightgreen.svg)](scripts/verify_all.py)
+[![P0 Milestones: 13/13 Verified](https://img.shields.io/badge/P0_Milestones-13%2F13_Verified-brightgreen.svg)](scripts/verify_p0_issues.py)
 [![Critical User Journey: 12 Stages Passing](https://img.shields.io/badge/CUJ-12_Stages_Passing-brightgreen.svg)](tests/test_critical_user_journey.py)
 [![Browser E2E: Playwright Passing](https://img.shields.io/badge/Browser_E2E-Playwright_Passing-brightgreen.svg)](frontend/e2e/)
 [![Database: PostgreSQL 16 (22 Gates)](https://img.shields.io/badge/Database-PostgreSQL_16_(22_Gates)-blue.svg)](scripts/verify_postgres_advanced.py)
