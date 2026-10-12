@@ -6,6 +6,7 @@ Verifies all FastAPI route contracts, data persistence, and calculations.
 from fastapi.testclient import TestClient
 
 from carbonq.api.main import app
+from carbonq.core.security import create_access_token
 
 client = TestClient(app)
 
@@ -122,14 +123,15 @@ def test_batch_activity_and_emission_calculation_flow():
     assert c_data["verified_numbers_count"] > 0
 
     # 5. Provenance & Cryptographic Audit Hash
-    audit_res = client.get(f"/api/v1/audit/provenance/{comp_id}")
+    auth_headers = {"Authorization": f"Bearer {create_access_token(user_id, 'USER')}"}
+    audit_res = client.get(f"/api/v1/audit/provenance/{comp_id}", headers=auth_headers)
     assert audit_res.status_code == 200
     a_data = audit_res.json()
     assert len(a_data["cryptographic_merkle_hash"]) == 64
     assert len(a_data["factor_lineage"]) > 0
 
     # 6. Immutable Calculation Receipt & Deterministic Replay
-    receipt_res = client.get(f"/api/v1/calculations/{comp_id}")
+    receipt_res = client.get(f"/api/v1/calculations/{comp_id}", headers=auth_headers)
     assert receipt_res.status_code == 200
     r_data = receipt_res.json()
     assert r_data["calculation_id"] == comp_id
@@ -142,7 +144,7 @@ def test_batch_activity_and_emission_calculation_flow():
     assert first_item["factor_value"] > 0.0
     assert first_item["co2e_kg"] > 0.0
 
-    replay_res = client.post(f"/api/v1/calculations/{comp_id}/replay")
+    replay_res = client.post(f"/api/v1/calculations/{comp_id}/replay", headers=auth_headers)
     assert replay_res.status_code == 200
     rep_data = replay_res.json()
     assert rep_data["reproduced"] is True

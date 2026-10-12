@@ -65,5 +65,8 @@ def test_demo_gateway_full_flow():
         "fallback",
         "fallback_engaged",
     )
-    p = c.get(f"/api/v1/audit/provenance/{cid}")
+    from carbonq.core.security import create_access_token
+
+    auth_headers = {"Authorization": f"Bearer {create_access_token('demo', 'USER')}"}
+    p = c.get(f"/api/v1/audit/provenance/{cid}", headers=auth_headers)
     assert p.status_code == 200 and len(p.json()["provenance"]) >= 3

@@ -4,6 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 
 jobs:
   backend:
@@ -29,6 +30,8 @@ jobs:
           python-version: "3.11"
       - name: Install dependencies
         run: |
+          pip install --upgrade pip
+          pip install -e .
           pip install -r requirements.txt
           pip install ruff mypy
       - name: Lint
@@ -52,6 +55,12 @@ jobs:
           alembic upgrade head
           python scripts/verify_postgres.py
           python scripts/verify_postgres_advanced.py
+      - name: Verify P0 milestones
+        run: python scripts/verify_p0_issues.py
+      - name: Verify all gates
+        env:
+          DATABASE_URL: postgresql+psycopg://carbonq:carbonq_test_password@localhost:5432/carbonq_test
+        run: python scripts/verify_all.py
 
   frontend:
     runs-on: ubuntu-latest

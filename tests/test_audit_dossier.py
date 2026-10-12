@@ -12,6 +12,7 @@ from carbonq.assurance.dossier import (
     merkle_root,
     verify_proof,
 )
+from carbonq.core.security import create_access_token
 
 client = TestClient(app)
 
@@ -65,8 +66,9 @@ def _seed_calculation(user_id: str, act_date: str = "2026-10-03") -> str:
 def test_dossier_json_and_pdf():
     user_id = f"dossier-user-{uuid.uuid4().hex[:8]}"
     comp_id = _seed_calculation(user_id)
+    headers = {"Authorization": f"Bearer {create_access_token(user_id, 'USER')}"}
 
-    res = client.get(f"/api/v1/audit/dossier/{comp_id}")
+    res = client.get(f"/api/v1/audit/dossier/{comp_id}", headers=headers)
     assert res.status_code == 200
     dossier = res.json()
     assert dossier["merkle_root"] and len(dossier["merkle_root"]) == 64
@@ -81,16 +83,17 @@ def test_dossier_json_and_pdf():
         assert verify_proof(proof["leaf_hash"], steps, dossier["merkle_root"]) is True
 
     # User-level batch bundles the same calculation.
-    user_res = client.get(f"/api/v1/audit/dossier/{user_id}")
+    user_res = client.get(f"/api/v1/audit/dossier/{user_id}", headers=headers)
     assert user_res.status_code == 200
     assert user_res.json()["leaf_count"] >= 1
 
-    pdf_res = client.get(f"/api/v1/audit/dossier/{comp_id}?format=pdf")
+    pdf_res = client.get(f"/api/v1/audit/dossier/{comp_id}?format=pdf", headers=headers)
     assert pdf_res.status_code == 200
     assert pdf_res.headers["content-type"] == "application/pdf"
     assert pdf_res.content[:5] == b"%PDF-"
 
-    missing = client.get("/api/v1/audit/dossier/does-not-exist-zzz")
+    auditor_headers = {"Authorization": f"Bearer {create_access_token('auditor', 'AUDITOR')}"}
+    missing = client.get("/api/v1/audit/dossier/does-not-exist-zzz", headers=auditor_headers)
     assert missing.status_code == 404
 
 

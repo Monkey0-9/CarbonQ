@@ -38,12 +38,11 @@ def get_audit_provenance(
 
     caller_id = str(identity.get("sub", ""))
     caller_role = str(identity.get("role", "USER"))
-    if caller_id != "dev-anonymous" and caller_role not in ("ADMIN", "AUDITOR"):
-        if caller_id != str(contract.user_id):
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Access denied: calculation record belongs to another user",
-            )
+    if caller_role not in ("ADMIN", "AUDITOR") and caller_id != str(contract.user_id):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: calculation record belongs to another user",
+        )
 
     audit_entry = (
         db.query(AuditLog)
@@ -51,15 +50,24 @@ def get_audit_provenance(
         .order_by(AuditLog.created_at.desc())
         .first()
     )
-    comp_hash = audit_entry.computation_hash if audit_entry else "00000000000000000000000000000000"
+    if audit_entry and audit_entry.computation_hash:
+        audit_status = "verified"
+        computation_hash = str(audit_entry.computation_hash)
+        merkle_proof_verified = True
+    else:
+        audit_status = "missing"
+        computation_hash = None
+        merkle_proof_verified = False
 
     return {
         "calculation_id": calculation_id,
         "computation_id": contract.computation_id,
         "calculation_date": contract.calculation_date,
         "user_id": contract.user_id,
-        "cryptographic_merkle_hash": comp_hash,
-        "computation_hash": comp_hash,
+        "audit_status": audit_status,
+        "merkle_proof_verified": merkle_proof_verified,
+        "cryptographic_merkle_hash": computation_hash,
+        "computation_hash": computation_hash,
         "compliance_standards": ["GHG Protocol Scope 3", "ISO 14064-1", "PCAF Global Standard"],
         "metrics_summary": {
             "baseline_co2e": contract.metrics.baseline_co2e,
@@ -97,12 +105,11 @@ def get_audit_dossier(
     single = db.query(Calculation).filter_by(id=batch_id).first()
     owner_user_id = str(single.user_id) if single else batch_id
 
-    if caller_id != "dev-anonymous" and caller_role not in ("ADMIN", "AUDITOR"):
-        if caller_id != owner_user_id:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Access denied: assurance dossier belongs to another user",
-            )
+    if caller_role not in ("ADMIN", "AUDITOR") and caller_id != owner_user_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: assurance dossier belongs to another user",
+        )
 
     try:
         dossier = build_dossier(db, batch_id)

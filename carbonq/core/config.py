@@ -58,7 +58,9 @@ class Settings(BaseSettings):
         bad_defaults = (
             "carbonq:carbonq" in self.DATABASE_URL
             or "CHANGE_ME" in self.DATABASE_URL
+            or "carbonq_secure_dev_pass" in self.DATABASE_URL
             or self.JWT_SECRET.startswith("CHANGE_ME")
+            or "dev_insecure" in self.JWT_SECRET
             or len(self.JWT_SECRET) < 32
             or not self.DATABASE_URL.startswith("postgresql")
             or self.ALLOWED_ORIGINS.strip() in ("*", "")

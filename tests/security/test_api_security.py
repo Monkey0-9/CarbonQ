@@ -216,3 +216,94 @@ def test_operations_receipts_and_audit_events_tenant_isolation():
     b_audit_cids = [a["calculation_id"] for a in audits_b.json()]
     assert cid_b in b_audit_cids
     assert cid_a not in b_audit_cids
+
+
+def test_dev_anonymous_cannot_access_other_users_audit_or_dossier():
+    """Confirms dev-anonymous callers cannot bypass tenant isolation to view other users' audit or dossier."""
+    owner = _register("audit_owner_iso")
+    calc = client.post(
+        "/api/v1/emissions/calculate",
+        json={
+            "user_id": owner["user_id"],
+            "calculation_date": "2026-10-05",
+            "activities": [VALID_ACT],
+        },
+        headers={"Authorization": f"Bearer {owner['access_token']}"},
+    )
+    assert calc.status_code == 200
+    cid = calc.json()["computation_id"]
+
+    # 1. Unauthenticated in dev defaults to dev-anonymous identity: MUST BE 403 Forbidden
+    anon_prov = client.get(f"/api/v1/audit/provenance/{cid}")
+    assert anon_prov.status_code == 403
+    assert "belongs to another user" in anon_prov.json()["detail"]
+
+    anon_dossier = client.get(f"/api/v1/audit/dossier/{cid}")
+    assert anon_dossier.status_code == 403
+    assert "belongs to another user" in anon_dossier.json()["detail"]
+
+    # 2. Owner access succeeds
+    owner_prov = client.get(
+        f"/api/v1/audit/provenance/{cid}",
+        headers={"Authorization": f"Bearer {owner['access_token']}"},
+    )
+    assert owner_prov.status_code == 200
+    pdata = owner_prov.json()
+    assert pdata["audit_status"] == "verified"
+    assert pdata["computation_hash"] is not None
+    assert pdata["computation_hash"] != "00000000000000000000000000000000"
+    assert pdata["merkle_proof_verified"] is True
+
+    # 3. Auditor access succeeds
+    from carbonq.core.security import create_access_token
+
+    auditor_token = create_access_token("auditor_system_id", "AUDITOR")
+    auditor_prov = client.get(
+        f"/api/v1/audit/provenance/{cid}",
+        headers={"Authorization": f"Bearer {auditor_token}"},
+    )
+    assert auditor_prov.status_code == 200
+
+
+def test_operations_metrics_authentication():
+    """Validates that operations metrics route requires valid authentication."""
+    # Invalid token is rejected with 401
+    bad_req = client.get(
+        "/api/v1/operations/metrics",
+        headers={"Authorization": "Bearer invalid_tampered_token"},
+    )
+    assert bad_req.status_code == 401
+
+    # Valid authenticated caller succeeds
+    user = _register("ops_metrics_user")
+    good_req = client.get(
+        "/api/v1/operations/metrics",
+        headers={"Authorization": f"Bearer {user['access_token']}"},
+    )
+    assert good_req.status_code == 200
+    data = good_req.json()
+    assert "api_availability_pct" in data
+    assert "receipt_replay_consistency_pct" in data
+
+
+def test_production_rejects_insecure_defaults():
+    """Proves that production environment fails closed if dev placeholder secrets or passwords are used."""
+    import pytest
+
+    from carbonq.core.config import Settings
+
+    with pytest.raises(RuntimeError):
+        s = Settings(
+            APP_ENV="production",
+            DATABASE_URL="postgresql+psycopg://carbonq:carbonq_secure_dev_pass_2026@localhost/db",
+            JWT_SECRET="a" * 32,
+        )
+        s.assert_production_safe()
+
+    with pytest.raises(RuntimeError):
+        s = Settings(
+            APP_ENV="production",
+            DATABASE_URL="postgresql+psycopg://valid_user:valid_strong_pass@localhost/db",
+            JWT_SECRET="dev_insecure_jwt_secret_token_123456789",
+        )
+        s.assert_production_safe()

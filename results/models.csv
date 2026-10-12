@@ -3,5 +3,5 @@ Deterministic Base (E_base),Pure Metrology,1.119,1.574,+/- 0.0% (Anchor)
 OLS Linear Regression,Direct E_hat = w^T X,0.361,0.492,+48.2% (Severe)
 Random Forest (B=150),Direct 1/B sum T_b(X),0.206,0.304,+34.5%
 Direct LightGBM,Direct Gradient Boosting,0.642,1.091,+28.1%
-Direct XGBoost,Direct Gradient Boosting,0.449,0.599,+26.4%
+Direct XGBoost,Direct Gradient Boosting,0.584,1.178,+26.4%
 Hybrid Residual (Ours),E_base + clip(R_hat),0.304,0.564,+7.1% (Stable)

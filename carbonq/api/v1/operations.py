@@ -66,7 +66,10 @@ class AuditLogItem(BaseModel):
 
 
 @router.get("/metrics", response_model=SLOMetricsResponse)
-def get_operations_metrics(db: Session = Depends(get_db)):
+def get_operations_metrics(
+    db: Session = Depends(get_db),
+    identity: dict = Depends(require_identity),
+):
     """Returns system reliability, SLO, factor registry, and data quality metrics."""
     from carbonq.core.metrics import metrics_collector
 
