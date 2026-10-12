@@ -2,7 +2,7 @@
 
 [![Reference: GHG Protocol](https://img.shields.io/badge/Reference-GHG_Protocol_Scope_3-10b981.svg)](docs/methodology.md)
 [![Framework: ISO 14064-1 & Adapted PCAF](https://img.shields.io/badge/Framework-ISO_14064--1_|_Adapted_PCAF-38bdf8.svg)](docs/limitations.md)
-[![CI Tests: 122 Passing](https://img.shields.io/badge/CI_Tests-122_Passing-brightgreen.svg)](tests/)
+[![CI Tests: 126 Passing](https://img.shields.io/badge/CI_Tests-126_Passing-brightgreen.svg)](tests/)
 [![Critical User Journey: 12 Stages Passing](https://img.shields.io/badge/CUJ-12_Stages_Passing-brightgreen.svg)](tests/test_critical_user_journey.py)
 [![Browser E2E: Playwright Passing](https://img.shields.io/badge/Browser_E2E-Playwright_Passing-brightgreen.svg)](frontend/e2e/)
 [![Database: PostgreSQL 16 (22 Gates)](https://img.shields.io/badge/Database-PostgreSQL_16_(22_Gates)-blue.svg)](scripts/verify_postgres_advanced.py)
@@ -110,14 +110,14 @@ flowchart TD
 |---|---|---|
 | **Frontend UI** | **Next.js 14 (App Router)** | Modern dashboard built with React 18, TypeScript, TailwindCSS, Recharts 2.12, Lucide-React. Serves 12 interactive views. |
 | **Backend API** | **FastAPI & Uvicorn** | High-performance async REST gateway with OpenAPI schema, CORS middleware, thread-safe operational metrics collector, and Pydantic v2 data validation. |
-| **Database & ORM** | **PostgreSQL 16 & Alembic** | SQLAlchemy 2.0 DeclarativeBase, Psycopg 3 binary driver, and 5 automated Alembic schema migrations (`001` through `005_activity_lifecycle`). |
+| **Database & ORM** | **PostgreSQL 16 & Alembic** | SQLAlchemy 2.0 DeclarativeBase, Psycopg 3 binary driver, and 6 automated Alembic schema migrations (`001` through `006_idempotency_unique_constraint`). |
 | **ML Models** | **PyTorch 2.x & LightGBM** | PyTorch carbon-weighted autoencoders, LightGBM residual regressors, and dual-pinball CQR estimators. |
-| **Forecasting Engine** | **LightGBM Direct Multi-Horizon** | Leakage-safe 7-day direct forward autoregressive regressor with CQR conformal calibration (94.96% empirical coverage). |
+| **Forecasting Engine** | **LightGBM Direct Multi-Horizon** | Leakage-safe 7-day direct forward autoregressive regressor with CQR conformal calibration (94.96% empirical coverage, validated against UK DESNZ 2023 dataset). |
 | **OOD & Guardrails** | **Mahalanobis Estimator** | 15-D manifold density detector calibrated against $\chi^2_{15}$ distribution; triggers dynamic CQR interval dilation (+15% / +35%). |
 | **Explainability** | **TreeSHAP (shap)** | Exact additive C++ feature attribution satisfying local additive efficiency axiom ($\sum \phi_j + \phi_0 = f(x)$). |
 | **Uncertainty** | **Mondrian CQR** | Non-parametric split conformal calibration with finite-sample coverage per demographic stratum. |
 | **Safety & Audit** | **AST Grounding & Circuit Breaker** | Strict regex/AST guardrail validating LLM output numbers against physical JSON contracts (zero hallucinations). |
-| **Testing & QA** | **Pytest & Playwright E2E** | 121 backend pytest tests + 7 Playwright Chromium E2E tests + 15 real PostgreSQL lifecycle checks + 7 research benchmarks (A–G) + strict fail-closed CI. |
+| **Testing & QA** | **Pytest & Playwright E2E** | 126 backend pytest tests + 7 Playwright Chromium E2E tests + 22 advanced PostgreSQL concurrency checks + 7 research benchmarks (A–G) + strict fail-closed CI. |
 
 ---
 
@@ -218,13 +218,13 @@ docker compose up --build
 ```bash
 python scripts/verify_all.py
 ```
-*Executes all 11 enterprise verification gates sequentially (Ruff lint/format, Mypy typing, 122 Pytest tests, 12-stage Critical User Journey, production security guards, PostgreSQL 16 critical path, 22-gate advanced PostgreSQL concurrency & isolation suite, empirical benchmarks A–G, and frontend TypeScript build).*
+*Executes all 11 enterprise verification gates sequentially (Ruff lint/format, Mypy typing, 126 Pytest tests, 12-stage Critical User Journey, production security guards, PostgreSQL 16 critical path, 22-gate advanced PostgreSQL concurrency & isolation suite, empirical benchmarks A–G, and frontend TypeScript build).*
 
-### **1. Run Full Backend Test Suite (122 Passing Tests — 100% Green)**
+### **1. Run Full Backend Test Suite (126 Passing Tests — 100% Green)**
 ```bash
 pytest tests/ -v
 ```
-*Validates dimensional normalization, GUM analytical error propagation, Mondrian conformal calibration, OOD detection propagation, property invariants, LLM guardrails, schema-driven activity lifecycle CRUD & immutable audit delta tracking, and direct multi-horizon 7-day forecasting across 122 automated tests.*
+*Validates dimensional normalization, GUM analytical error propagation, Mondrian conformal calibration, OOD detection propagation, property invariants, LLM guardrails, schema-driven activity lifecycle CRUD & immutable audit delta tracking, and direct multi-horizon 7-day forecasting across 126 automated tests.*
 
 ### **2. Run 12-Stage Critical User Journey & Fault Injections**
 ```bash
@@ -362,6 +362,8 @@ The CarbonQ dashboard (CarbonLab UI) features 10 specialized views:
 | `GET` | `/api/v1/calculations/{id}` | Path param `id` | Fetches immutable calculation contract with pinned factor lineages and cryptographic receipt hash. |
 | `POST` | `/api/v1/calculations/{id}/replay` | Path param `id` | Deterministic replay engine verifying mathematical reproducibility down to $\Delta = 0.000000\text{ kg}$. |
 | `GET` | `/api/v1/operations/metrics` | None | Live operational telemetry via `OperationalMetricsCollector`: dynamic P50/P95/P99 latency percentiles, availability %, replay consistency %, OOD detection counters, database volume, and zero invariant violations. |
+| `GET` | `/api/v1/operations/receipts` | None | Fetches chronological calculation receipts. Enforces strict tenant isolation: regular users only view their own receipts; ADMIN/AUDITOR roles view platform receipts. |
+| `GET` | `/api/v1/operations/audit-events` | None | Fetches tamper-evident activity and calculation audit trails with tenant isolation and RBAC access control. |
 | `POST` | `/api/v1/scenarios/what-if` | `{"calculation_id": "...", "modifications": [...]}` | Counterfactual simulation of lifestyle substitutions ($\Delta E = \sum A_{\text{new}}\text{EF}_{\text{new}} - A_{\text{old}}\text{EF}_{\text{old}}$). |
 | `POST` | `/api/v1/assistant/chat` | `{"calculation_id": "...", "user_message": "..."}` | Guardrailed conversational LLM auditor grounded in the immutable contract JSON. |
 | `GET` | `/api/v1/audit/provenance/{id}` | Path param `id` | Cryptographic Merkle provenance trail linking calculation to verified regulatory filings. |
