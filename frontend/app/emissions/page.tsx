@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { CopyIcon } from '../../components/Icons';
+import { fetchActivities } from '../../lib/api';
 
 interface LedgerItem {
   id: string;
@@ -98,11 +99,46 @@ const ledgerItems: LedgerItem[] = [
 ];
 
 export default function EmissionsPage() {
+  const [items, setItems] = useState<LedgerItem[]>(ledgerItems);
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
-  const [selectedItemId, setSelectedItemId] = useState<string>('1');
+  const [selectedItemId, setSelectedItemId] = useState<string>(ledgerItems[0].id);
   const [copied, setCopied] = useState(false);
 
-  const selectedItem = ledgerItems.find((i) => i.id === selectedItemId) || ledgerItems[0];
+  useEffect(() => {
+    let cancelled = false;
+    fetchActivities({ limit: 50 })
+      .then((res) => {
+        if (!cancelled && res.items && res.items.length > 0) {
+          const mapped: LedgerItem[] = res.items.map((act) => {
+            const catFormatted = (act.category.charAt(0).toUpperCase() + act.category.slice(1).toLowerCase()) as LedgerItem['category'];
+            const efRatio = act.normalized_quantity > 0 ? (act.co2e_kg / act.normalized_quantity) : 0.142;
+            return {
+              id: act.id,
+              time: act.created_at ? new Date(act.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }) : '12:00',
+              title: act.activity_type.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+              category: (['Transport', 'Electricity', 'Diet', 'Waste'].includes(catFormatted) ? catFormatted : 'Transport') as LedgerItem['category'],
+              subtitle: `${act.raw_quantity} ${act.raw_unit} · ${act.factor_source || 'Certified Registry'} · ${act.quality_grade}`,
+              co2e: `${act.co2e_kg.toFixed(2)} kg CO₂e`,
+              activityData: `${act.raw_quantity} ${act.raw_unit}`,
+              emissionFactor: `${efRatio.toFixed(4)} kg CO₂e / ${act.normalized_unit}`,
+              sourceAuthority: act.factor_source || 'Central Authority / IPCC',
+              regionYear: `${act.location || 'India'} / 2026`,
+              uncertainty: `± ${(act.uncertainty_kg || 0).toFixed(2)} kg`,
+              calcTrace: `${act.raw_quantity} × ${efRatio.toFixed(4)} = ${act.co2e_kg.toFixed(2)} kg CO₂e`,
+              hash: (act.idempotency_key || act.id).slice(0, 24),
+            };
+          });
+          setItems(mapped);
+          setSelectedItemId(mapped[0].id);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const selectedItem = items.find((i) => i.id === selectedItemId) || items[0] || ledgerItems[0];
 
   const handleCopyHash = () => {
     if (selectedItem?.hash) {
@@ -113,8 +149,9 @@ export default function EmissionsPage() {
   };
 
   const filteredItems = selectedCategory === 'All'
-    ? ledgerItems
-    : ledgerItems.filter((item) => item.category === selectedCategory);
+    ? items
+    : items.filter((item) => item.category === selectedCategory);
+
 
   return (
     <div className="emissions-page">

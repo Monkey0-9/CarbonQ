@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from carbonq.api.rate_limit import limiter
 from carbonq.core.registry import registry
 from carbonq.core.security import require_identity
-from carbonq.db.models import Activity, AuditLog, CalculationInput
+from carbonq.db.models import Activity, AuditLog, Calculation, CalculationInput
 from carbonq.db.repository import CarbonRepository
 from carbonq.db.session import get_db
 
@@ -84,6 +84,38 @@ def _enforce_ownership(contract_user_id: str, identity: dict) -> None:
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Calculation does not belong to the authenticated user",
         )
+
+
+@router.get("", response_model=List[CalculationReceipt], status_code=status.HTTP_200_OK)
+def list_calculation_receipts(
+    db: Annotated[Session, Depends(get_db)],
+    identity: Annotated[dict, Depends(require_identity)],
+    user_id: str | None = None,
+    limit: int = 20,
+    offset: int = 0,
+):
+    """
+    Lists calculation receipts with strict tenant isolation.
+    """
+    from carbonq.core.security import resolve_user_id
+
+    target_user = resolve_user_id(user_id, identity)
+    calcs = (
+        db.query(Calculation)
+        .filter_by(user_id=target_user)
+        .order_by(Calculation.calculation_date.desc(), Calculation.created_at.desc())
+        .offset(offset)
+        .limit(limit)
+        .all()
+    )
+    receipts: List[CalculationReceipt] = []
+    for c in calcs:
+        try:
+            r = get_calculation_receipt(c.id, db, identity)
+            receipts.append(r)
+        except Exception:
+            continue
+    return receipts
 
 
 @router.get("/{calculation_id}", response_model=CalculationReceipt, status_code=status.HTTP_200_OK)

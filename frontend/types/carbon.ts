@@ -309,3 +309,96 @@ export interface ForecastEvaluationResponse {
   by_horizon: Record<string, HorizonMetrics>;
   duration_seconds: number;
 }
+
+export interface CalculationReceiptItem {
+  calculation_id: string;
+  activity_category: string;
+  activity_type: string;
+  raw_quantity: number;
+  raw_unit: string;
+  normalized_quantity: number;
+  normalized_unit: string;
+  factor_id: string;
+  factor_version: string;
+  source_authority: string;
+  factor_value: number;
+  co2e_kg: number;
+  uncertainty_pct: number;
+}
+
+export interface CalculationReceipt {
+  calculation_id: string;
+  user_id: string;
+  calculation_date: string;
+  engine_version: string;
+  formula: string;
+  baseline_kgco2e: number;
+  ml_residual_applied: number;
+  final_kgco2e: number;
+  conformal_90_interval: number[];
+  input_hash: string;
+  output_hash: string;
+  created_at: string;
+  activities: CalculationReceiptItem[];
+  status: string;
+}
+
+export interface ReplayResult {
+  calculation_id: string;
+  reproduced: boolean;
+  status: string;
+  original_baseline_kgco2e: number;
+  replayed_baseline_kgco2e: number;
+  original_final_kgco2e: number;
+  replayed_final_kgco2e: number;
+  arithmetic_delta_kgco2e: number;
+  original_hash: string;
+  replayed_hash: string;
+  hash_match: boolean;
+  timestamp: string;
+}
+
+export interface SLOMetricsResponse {
+  status: string;
+  api_availability_pct: number;
+  p50_calculation_latency_ms: number;
+  p95_calculation_latency_ms: number;
+  p99_calculation_latency_ms: number;
+  latency_sample_count: number;
+  ood_detections_count: number;
+  receipt_replay_consistency_pct: number;
+  invariant_violations: number;
+  blocked_assistant_outputs: number;
+  active_factor_registry_version: string;
+  active_factor_count: number;
+  registry_sha256: string;
+  active_model_version: string;
+  data_quality_observed_pct: number;
+  data_quality_receipt_verified_pct: number;
+  data_quality_sensor_telemetry_pct: number;
+  data_quality_imputed_pct: number;
+  total_ledger_activities: number;
+  total_calculations_audited: number;
+  uptime_hours: number;
+  timestamp: string;
+}
+
+export interface ReceiptSummaryItem {
+  calculation_id: string;
+  user_id: string;
+  calculation_date: string;
+  baseline_kgco2e: number;
+  final_kgco2e: number;
+  conformal_lower: number;
+  conformal_upper: number;
+  computation_hash: string;
+  status: string;
+  created_at: string;
+}
+
+export interface AuditLogItem {
+  id: string;
+  calculation_id: string;
+  computation_hash: string;
+  created_at: string;
+}

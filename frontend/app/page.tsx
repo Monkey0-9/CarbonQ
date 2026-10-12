@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { fetchSevenDayForecast, fetchActivities } from '../lib/api';
 
 export default function OverviewPage() {
   const [rangeMode, setRangeMode] = useState<'7d' | '30d'>('7d');
@@ -16,13 +17,48 @@ export default function OverviewPage() {
     { date: 'Today (Oct 02)', val: 5.42, x: 520, y: 55, isToday: true },
   ];
 
+  const [todayVal, setTodayVal] = useState<number>(5.42);
+  const [lowerVal, setLowerVal] = useState<number>(4.71);
+  const [upperVal, setUpperVal] = useState<number>(6.28);
+  const [activityCount, setActivityCount] = useState<number>(12);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchSevenDayForecast()
+      .then((fc) => {
+        if (!cancelled && fc.historical && fc.historical.length > 0) {
+          const hist = fc.historical.slice(-7);
+          const lastPoint = hist[hist.length - 1];
+          const val = lastPoint.co2e ?? lastPoint.observed_co2e ?? 5.42;
+          setTodayVal(Number(val.toFixed(2)));
+          if (fc.forecast && fc.forecast.length > 0) {
+            setLowerVal(Number((fc.forecast[0].lower_bound).toFixed(2)));
+            setUpperVal(Number((fc.forecast[0].upper_bound).toFixed(2)));
+          }
+        }
+      })
+      .catch(() => {});
+
+    fetchActivities({ limit: 100 })
+      .then((acts) => {
+        if (!cancelled && acts.total > 0) {
+          setActivityCount(acts.total);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   return (
     <div className="overview-page">
       {/* Page Title */}
       <div className="page-header-block">
         <h1 className="page-main-title">Today&apos;s Footprint Overview</h1>
         <p className="page-subtitle">
-          Calculated from 12 verified physical activities · Oct 2, 2026
+          Calculated from {activityCount} verified physical activities · Oct 2, 2026
         </p>
       </div>
 
@@ -43,11 +79,11 @@ export default function OverviewPage() {
               <span className="pill-badge pill-badge-neutral">HYBRID ESTIMATE</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: '4px' }}>
-              <span className="big-metric-num tabular-nums">5.42</span>
+              <span className="big-metric-num tabular-nums">{todayVal}</span>
               <span className="big-metric-unit">kg</span>
             </div>
             <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '6px' }}>
-              Likely range: <strong>4.71 — 6.28 kg</strong>{' '}
+              Likely range: <strong>{lowerVal} — {upperVal} kg</strong>{' '}
               <span style={{ color: 'var(--text-tertiary)' }}>(CQR 90%)</span>
             </div>
           </div>

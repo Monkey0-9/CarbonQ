@@ -140,6 +140,14 @@ def get_operations_metrics(
     )
 
 
+def _format_utc_iso(dt: datetime | None) -> str:
+    if dt is None:
+        return datetime.now(timezone.utc).isoformat()
+    if getattr(dt, "tzinfo", None) is not None:
+        return dt.isoformat()
+    return dt.isoformat() + "Z"
+
+
 @router.get("/receipts", response_model=List[ReceiptSummaryItem])
 def list_calculation_receipts(
     limit: int = 20,
@@ -181,9 +189,7 @@ def list_calculation_receipts(
                 conformal_upper=upper,
                 computation_hash=comp_hash,
                 status="verified_receipt",
-                created_at=c.created_at.isoformat() + "Z"
-                if c.created_at
-                else datetime.now(timezone.utc).isoformat(),
+                created_at=_format_utc_iso(c.created_at),
             )
         )
 
@@ -211,9 +217,7 @@ def list_audit_events(
             id=a.id,
             calculation_id=a.calculation_id,
             computation_hash=a.computation_hash,
-            created_at=a.created_at.isoformat() + "Z"
-            if a.created_at
-            else datetime.now(timezone.utc).isoformat(),
+            created_at=_format_utc_iso(a.created_at),
         )
         for a in audits
     ]

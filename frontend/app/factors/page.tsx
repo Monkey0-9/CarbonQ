@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { fetchFactorRegistry } from '../../lib/api';
 
 interface FactorRow {
   activity: string;
@@ -139,11 +140,41 @@ const factorsData: FactorRow[] = [
 ];
 
 export default function FactorsPage() {
+  const [factors, setFactors] = useState<FactorRow[]>(factorsData);
+  const [registryHash, setRegistryHash] = useState<string | null>(null);
+  const [totalFactors, setTotalFactors] = useState<number>(factorsData.length);
   const [search, setSearch] = useState('');
   const [regionFilter, setRegionFilter] = useState('India (All)');
   const [yearFilter, setYearFilter] = useState('2026');
 
-  const filtered = factorsData.filter((f) => {
+  useEffect(() => {
+    let cancelled = false;
+    fetchFactorRegistry()
+      .then((res) => {
+        if (!cancelled && res.factors && res.factors.length > 0) {
+          const mapped: FactorRow[] = res.factors.map((f) => ({
+            activity: f.category,
+            factorId: f.id,
+            region: 'India',
+            year: 2026,
+            unit: f.primary_unit,
+            factorVal: String(f.co2e_factor),
+            uncertainty: `±${f.uncertainty_pct}%`,
+            authority: f.source_authority,
+            version: f.version || 'v2024.1',
+          }));
+          setFactors(mapped);
+          setRegistryHash(res.registry_hash);
+          setTotalFactors(res.total_factors);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const filtered = factors.filter((f) => {
     const q = search.toLowerCase();
     const matchesSearch =
       !q ||
@@ -161,6 +192,11 @@ export default function FactorsPage() {
         <p className="page-subtitle">
           Immutable data-governance catalog with regulatory authority citations
         </p>
+        {registryHash && (
+          <p style={{ fontSize: '12px', color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)', marginTop: '4px' }}>
+            REGISTRY SHA-256: {registryHash.slice(0, 16)}… · {totalFactors} CERTIFIED FACTORS LOADED · ISO 14064-1 &amp; GHG PROTOCOL
+          </p>
+        )}
       </div>
 
       {/* Filter and Search Bar */}

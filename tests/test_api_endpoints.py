@@ -153,6 +153,14 @@ def test_batch_activity_and_emission_calculation_flow():
     assert rep_data["status"] == "deterministic_replay_verified"
     assert rep_data["replayed_hash"] == r_data["output_hash"]
 
+    # 7. List user calculation receipts
+    list_res = client.get("/api/v1/calculations", headers=auth_headers)
+    assert list_res.status_code == 200
+    l_data = list_res.json()
+    assert isinstance(l_data, list)
+    assert len(l_data) > 0
+    assert any(x["calculation_id"] == comp_id for x in l_data)
+
 
 def test_operations_endpoints():
     """Validates Enterprise Console operations, SLO metrics, and receipts."""

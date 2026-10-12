@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 
 export default function SettingsPage() {
   const [saved, setSaved] = useState(false);
@@ -21,11 +21,54 @@ export default function SettingsPage() {
   const [circuitBreakerTimeout, setCircuitBreakerTimeout] = useState('3.5');
   const [strictAuditMode, setStrictAuditMode] = useState(true);
 
+  useEffect(() => {
+    try {
+      const stored = typeof window !== 'undefined' ? localStorage.getItem('carbonq_settings') : null;
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (parsed.profileName) setProfileName(parsed.profileName);
+        if (parsed.profileRole) setProfileRole(parsed.profileRole);
+        if (parsed.email) setEmail(parsed.email);
+        if (parsed.organization) setOrganization(parsed.organization);
+        if (parsed.conformalAlpha) setConformalAlpha(parsed.conformalAlpha);
+        if (parsed.pcaFTier) setPcaFTier(parsed.pcaFTier);
+        if (parsed.thermoBound) setThermoBound(parsed.thermoBound);
+        if (parsed.autoEncoderImpute !== undefined) setAutoEncoderImpute(parsed.autoEncoderImpute);
+        if (parsed.defaultGridFactor) setDefaultGridFactor(parsed.defaultGridFactor);
+        if (parsed.astTolerance) setAstTolerance(parsed.astTolerance);
+        if (parsed.circuitBreakerTimeout) setCircuitBreakerTimeout(parsed.circuitBreakerTimeout);
+        if (parsed.strictAuditMode !== undefined) setStrictAuditMode(parsed.strictAuditMode);
+      }
+    } catch {}
+  }, []);
+
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
+    try {
+      if (typeof window !== 'undefined') {
+        localStorage.setItem(
+          'carbonq_settings',
+          JSON.stringify({
+            profileName,
+            profileRole,
+            email,
+            organization,
+            conformalAlpha,
+            pcaFTier,
+            thermoBound,
+            autoEncoderImpute,
+            defaultGridFactor,
+            astTolerance,
+            circuitBreakerTimeout,
+            strictAuditMode,
+          })
+        );
+      }
+    } catch {}
     setSaved(true);
     setTimeout(() => setSaved(false), 3000);
   };
+
 
   return (
     <div style={{ maxWidth: '960px', margin: '0 auto' }}>

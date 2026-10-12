@@ -15,12 +15,17 @@ import {
   ActivityRecord,
   ActivityUpdateRequest,
   AssistantChatResponse,
+  AuditLogItem,
   CalculationContract,
+  CalculationReceipt,
   FactorRegistryResponse,
   ForecastEvaluationResponse,
   OperationalContext,
+  ReceiptSummaryItem,
+  ReplayResult,
   SevenDayForecastResponse,
   SingleActivityCreateRequest,
+  SLOMetricsResponse,
   WhatIfModification,
   WhatIfResponse,
 } from '../types/carbon';
@@ -237,4 +242,37 @@ export function fetchAuditProvenance(calculationId: string): Promise<Record<stri
 
 export function fetchAuditDossier(batchId: string): Promise<Record<string, unknown>> {
   return request<Record<string, unknown>>(`/api/v1/audit/dossier/${batchId}`);
+}
+
+export function fetchCalculationReceipts(params?: {
+  user_id?: string;
+  limit?: number;
+  offset?: number;
+}): Promise<CalculationReceipt[]> {
+  const q = new URLSearchParams();
+  if (params?.user_id) q.set('user_id', params.user_id);
+  if (params?.limit !== undefined) q.set('limit', String(params.limit));
+  if (params?.offset !== undefined) q.set('offset', String(params.offset));
+  const queryStr = q.toString() ? `?${q.toString()}` : '';
+  return request<CalculationReceipt[]>(`/api/v1/calculations${queryStr}`);
+}
+
+export function fetchCalculationReceipt(id: string): Promise<CalculationReceipt> {
+  return request<CalculationReceipt>(`/api/v1/calculations/${id}`);
+}
+
+export function replayCalculation(id: string): Promise<ReplayResult> {
+  return postJson<ReplayResult>(`/api/v1/calculations/${id}/replay`, {});
+}
+
+export function fetchOperationsMetrics(): Promise<SLOMetricsResponse> {
+  return request<SLOMetricsResponse>('/api/v1/operations/metrics');
+}
+
+export function fetchOperationReceipts(limit = 20): Promise<ReceiptSummaryItem[]> {
+  return request<ReceiptSummaryItem[]>(`/api/v1/operations/receipts?limit=${limit}`);
+}
+
+export function fetchOperationAuditEvents(limit = 25): Promise<AuditLogItem[]> {
+  return request<AuditLogItem[]>(`/api/v1/operations/audit-events?limit=${limit}`);
 }
