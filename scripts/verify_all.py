@@ -36,9 +36,28 @@ def run_gate(name: str, cmd: list, cwd: str = None) -> bool:
 
 
 def main():
+    import argparse
+
+    parser = argparse.ArgumentParser(description="CarbonQ Enterprise Verification Runner")
+    parser.add_argument(
+        "--backend-only", action="store_true", help="Run only backend, research, and database gates"
+    )
+    parser.add_argument(
+        "--frontend-only",
+        action="store_true",
+        help="Run only frontend TypeScript, build, and E2E gates",
+    )
+    parser.add_argument(
+        "--skip-frontend", action="store_true", help="Skip frontend verification gates"
+    )
+    parser.add_argument(
+        "--skip-backend", action="store_true", help="Skip backend verification gates"
+    )
+    args = parser.parse_args()
+
     py = sys.executable
 
-    gates = [
+    backend_gates = [
         (
             "1. Ruff Code Quality Linting",
             [py, "-m", "ruff", "check", "carbonq", "backend", "scripts", "tests"],
@@ -71,9 +90,25 @@ def main():
             [py, "scripts/verify_postgres_advanced.py"],
         ),
         ("10. Empirical Research Benchmarks", [py, "carbonq/benchmarks/run_all.py"]),
+        (
+            "14. Deployment & Migration Rollback Safety",
+            [py, "scripts/verify_deployment_rollback.py"],
+        ),
+    ]
+
+    frontend_gates = [
         ("11. Frontend TypeScript Typecheck", ["npx", "tsc", "--noEmit"], "frontend"),
         ("12. Frontend Next.js Production Build", ["npm", "run", "build"], "frontend"),
+        ("13. Frontend Playwright Browser E2E Tests", ["npm", "run", "test:e2e"], "frontend"),
     ]
+
+    if args.backend_only or args.skip_frontend:
+        gates = backend_gates
+    elif args.frontend_only or args.skip_backend:
+        gates = frontend_gates
+    else:
+        # Full suite: combine backend and frontend
+        gates = backend_gates[:-1] + frontend_gates + [backend_gates[-1]]
 
     all_passed = True
     for item in gates:

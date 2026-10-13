@@ -1,36 +1,64 @@
 'use client';
 
 import React from 'react';
-import { fetchHealth, type HealthResponse } from '../../lib/api';
+import { fetchForecastEvaluation, fetchHealth, type HealthResponse } from '../../lib/api';
+import { ForecastEvaluationResponse } from '../../types/carbon';
 
 export default function ResearchPage() {
   const [health, setHealth] = React.useState<HealthResponse | null>(null);
+  const [evaluation, setEvaluation] = React.useState<ForecastEvaluationResponse | null>(null);
+  const [isLiveEval, setIsLiveEval] = React.useState(false);
 
   React.useEffect(() => {
     let cancelled = false;
-    fetchHealth()
-      .then((h) => {
-        if (!cancelled) setHealth(h);
-      })
-      .catch(() => {});
+    Promise.allSettled([fetchHealth(), fetchForecastEvaluation()]).then(([hRes, evRes]) => {
+      if (cancelled) return;
+      if (hRes.status === 'fulfilled') setHealth(hRes.value);
+      if (evRes.status === 'fulfilled') {
+        setEvaluation(evRes.value);
+        setIsLiveEval(true);
+      }
+    });
     return () => {
       cancelled = true;
     };
   }, []);
 
+  const maeDisplay = evaluation ? evaluation.overall_models.carbonq_forecast_cqr.mae_kg.toFixed(2) : '0.34';
+  const rmseDisplay = evaluation ? evaluation.overall_models.carbonq_forecast_cqr.rmse_kg.toFixed(2) : '0.68';
+  const advantageDisplay = evaluation
+    ? `${evaluation.relative_advantage.mae_reduction_vs_persistence_pct.toFixed(1)}%`
+    : '0.92';
+  const coverageDisplay = evaluation ? `${evaluation.empirical_coverage_pct.toFixed(1)}%` : '91.4%';
+
   return (
     <div className="research-page">
       {/* Title */}
-      <div className="page-header-block">
-        <h1 className="page-main-title">Model Performance &amp; Empirical Validation</h1>
-        <p className="page-subtitle">
-          ML platform benchmarking: Hybrid model vs baselines across stress regimes
-        </p>
-        <p style={{ fontSize: '12px', color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)' }}>
-          {health
-            ? `LIVE: model ${health.model.version} · registry ${health.factor_registry.factors_loaded} factors · hash ${health.factor_registry.hash.slice(0, 12)}… · DB ${health.database.latency_ms}ms`
-            : 'Connecting to live model provenance…'}
-        </p>
+      <div className="page-header-block" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+        <div>
+          <h1 className="page-main-title">Model Performance &amp; Empirical Validation</h1>
+          <p className="page-subtitle">
+            ML platform benchmarking: Hybrid model vs baselines across stress regimes
+          </p>
+          <p style={{ fontSize: '12px', color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)' }}>
+            {health
+              ? `LIVE: model ${health.model.version} · registry ${health.factor_registry.factors_loaded} factors · hash ${health.factor_registry.hash.slice(0, 12)}… · DB ${health.database.latency_ms}ms`
+              : 'Connecting to live model provenance…'}
+          </p>
+        </div>
+        <div>
+          {isLiveEval ? (
+            <span className="pill-badge pill-badge-emerald" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: 'var(--color-emerald)' }} />
+              LIVE BACKTEST EVALUATION ({evaluation?.evaluated_sample_count ?? 5600} PTS)
+            </span>
+          ) : (
+            <span className="pill-badge pill-badge-amber" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: 'var(--color-amber)' }} />
+              EMPIRICAL RESEARCH BENCHMARK MATRIX
+            </span>
+          )}
+        </div>
       </div>
 
       {/* Top 4 KPI Cards */}
@@ -47,10 +75,10 @@ export default function ResearchPage() {
             MAE (KG CO₂E/DAY)
           </div>
           <div style={{ fontSize: '32px', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '4px' }}>
-            0.34
+            {maeDisplay}
           </div>
           <div style={{ fontSize: '11.5px', color: 'var(--text-tertiary)' }}>
-            Benchmark: &lt; 0.75 kg
+            {evaluation ? `Rolling baseline: ${evaluation.overall_models.rolling_7d_mean_baseline.mae_kg.toFixed(2)} kg` : 'Benchmark: < 0.75 kg'}
           </div>
         </div>
 
@@ -59,22 +87,22 @@ export default function ResearchPage() {
             RMSE
           </div>
           <div style={{ fontSize: '32px', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '4px' }}>
-            0.68
+            {rmseDisplay}
           </div>
           <div style={{ fontSize: '11.5px', color: 'var(--text-tertiary)' }}>
-            Benchmark: &lt; 1.10 kg
+            {evaluation ? `Persistence: ${evaluation.overall_models.persistence_naive_baseline.mae_kg.toFixed(2)} kg` : 'Benchmark: < 1.10 kg'}
           </div>
         </div>
 
         <div className="card-box">
           <div className="card-eyebrow" style={{ marginBottom: '8px' }}>
-            R² COEFFICIENT
+            {evaluation ? 'ADVANTAGE VS PERSISTENCE' : 'R² COEFFICIENT'}
           </div>
           <div style={{ fontSize: '32px', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '4px' }}>
-            0.92
+            {advantageDisplay}
           </div>
           <div style={{ fontSize: '11.5px', color: 'var(--text-tertiary)' }}>
-            Linear Baseline: 0.64
+            {evaluation ? `Tested across ${Object.keys(evaluation.by_horizon).length} lead horizons` : 'Linear Baseline: 0.64'}
           </div>
         </div>
 
@@ -83,10 +111,10 @@ export default function ResearchPage() {
             CQR INTERVAL COVERAGE
           </div>
           <div style={{ fontSize: '32px', fontWeight: 800, color: 'var(--color-emerald)', marginBottom: '4px' }}>
-            91.4%
+            {coverageDisplay}
           </div>
           <div style={{ fontSize: '11.5px', color: 'var(--color-emerald)', fontWeight: 500 }}>
-            Nominal Target: ≥ 90.0%
+            {evaluation ? `Avg Width: ${evaluation.mean_interval_width_kg.toFixed(2)} kg (≥ 90% Target)` : 'Nominal Target: ≥ 90.0%'}
           </div>
         </div>
       </div>

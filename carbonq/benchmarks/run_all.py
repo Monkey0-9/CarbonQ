@@ -1,9 +1,10 @@
 """
 CarbonQ Master Benchmark Runner
-Executes Experiments A, B, C, and D and prints publication-ready audit tables.
-Audience: JP Morgan Chase, Apple, Amazon Sustainability Science, IBM Envizi.
+Executes Experiments A–G and Component Ablations A0–A5, persisting publication-ready audit tables.
+Audience: Scientific Metrology Verifiers, Institutional Review Boards, Enterprise ESG Assurance.
 """
 
+import hashlib
 import json
 import os
 import sys
@@ -12,8 +13,12 @@ import warnings
 
 import pandas as pd
 
-# Suppress feature name UserWarnings when evaluating models fitted with DataFrames on arrays
-warnings.filterwarnings("ignore", category=UserWarning)
+# Narrow warning filter: only suppress known third-party feature names mismatch on raw arrays
+warnings.filterwarnings(
+    "ignore",
+    message=".*X does not have valid feature names.*",
+    category=UserWarning,
+)
 
 
 # Ensure repository root is on sys.path so this file can be run directly as
@@ -42,7 +47,7 @@ from carbonq.data_engine.synthetic_generator import generate_longitudinal_datase
 
 def main():
     print("=" * 80)
-    print("      CARBONQ EMPIRICAL RESEARCH BENCHMARK SUITE (EXPERIMENTS A - D)     ")
+    print("      CARBONQ EMPIRICAL RESEARCH BENCHMARK SUITE (EXPERIMENTS A - G & ABLATION)     ")
     print("=" * 80)
     t_start = time.time()
 
@@ -51,8 +56,13 @@ def main():
     os.makedirs(results_dir, exist_ok=True)
 
     synth_parquet = os.path.join(repo_root, "data", "synthetic", "longitudinal_population.parquet")
+    parquet_hash = None
     if os.path.exists(synth_parquet):
-        print(f"Loading cached synthetic dataset from {synth_parquet}...")
+        with open(synth_parquet, "rb") as f:
+            parquet_hash = hashlib.sha256(f.read()).hexdigest()
+        print(
+            f"Loading cached synthetic dataset from {synth_parquet} (SHA-256: {parquet_hash[:16]}...)..."
+        )
         df = pd.read_parquet(synth_parquet)
     else:
         print(

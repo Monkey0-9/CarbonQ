@@ -5,7 +5,7 @@ data pipeline metrics, and audit log inspection.
 """
 
 from datetime import datetime, timezone
-from typing import List
+from typing import List, Optional
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
@@ -51,8 +51,8 @@ class ReceiptSummaryItem(BaseModel):
     calculation_date: str
     baseline_kgco2e: float
     final_kgco2e: float
-    conformal_lower: float
-    conformal_upper: float
+    conformal_lower: Optional[float] = None
+    conformal_upper: Optional[float] = None
     computation_hash: str
     status: str
     created_at: str
@@ -167,16 +167,14 @@ def list_calculation_receipts(
     for c in calcs:
         audit = db.query(AuditLog).filter_by(calculation_id=c.id).first()
         comp_hash = audit.computation_hash if audit else "pending"
-        lower = (
-            c.conformal_interval.lower_bound
-            if c.conformal_interval
-            else round(c.final_hybrid_co2e * 0.85, 2)
-        )
-        upper = (
-            c.conformal_interval.upper_bound
-            if c.conformal_interval
-            else round(c.final_hybrid_co2e * 1.18, 2)
-        )
+        if c.conformal_interval:
+            lower = c.conformal_interval.lower_bound
+            upper = c.conformal_interval.upper_bound
+            receipt_status = "verified_receipt"
+        else:
+            lower = None
+            upper = None
+            receipt_status = "uncalibrated_receipt"
 
         results.append(
             ReceiptSummaryItem(
@@ -188,7 +186,7 @@ def list_calculation_receipts(
                 conformal_lower=lower,
                 conformal_upper=upper,
                 computation_hash=comp_hash,
-                status="verified_receipt",
+                status=receipt_status,
                 created_at=_format_utc_iso(c.created_at),
             )
         )

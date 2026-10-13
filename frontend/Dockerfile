@@ -2,7 +2,7 @@
 # ------------------------------------------------------------------------------
 # Stage 1: Dependencies
 # ------------------------------------------------------------------------------
-FROM node:20-alpine AS deps
+FROM node:20-alpine3.20 AS deps
 RUN apk add --no-cache libc6-compat
 WORKDIR /app
 
@@ -12,7 +12,7 @@ RUN npm ci
 # ------------------------------------------------------------------------------
 # Stage 2: Builder
 # ------------------------------------------------------------------------------
-FROM node:20-alpine AS builder
+FROM node:20-alpine3.20 AS builder
 WORKDIR /app
 
 ARG NEXT_PUBLIC_API_URL=http://localhost:8000
@@ -28,7 +28,7 @@ RUN npm run build
 # ------------------------------------------------------------------------------
 # Stage 3: Runner
 # ------------------------------------------------------------------------------
-FROM node:20-alpine AS runner
+FROM node:20-alpine3.20 AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production

@@ -340,46 +340,77 @@ def replay_calculation(
     ):
         raw_activities = audit_entry.payload_snapshot.get("raw_activities")
     else:
-        calc_dt = datetime.strptime(contract.calculation_date, "%Y-%m-%d").date()
-        acts = (
-            db.query(Activity).filter_by(user_id=str(contract.user_id), activity_date=calc_dt).all()
-        )
-        if acts:
+        stored_inputs = db.query(CalculationInput).filter_by(calculation_id=calculation_id).all()
+        if stored_inputs:
             raw_activities = [
                 {
-                    "category": a.category,
-                    "activity_type": a.activity_type,
-                    "raw_quantity": a.raw_quantity,
-                    "raw_unit": a.raw_unit,
-                    "factor_id": a.factor_id,
-                    "quality_grade": a.quality_grade,
+                    "category": inp.category,
+                    "activity_type": inp.activity_type,
+                    "raw_quantity": inp.raw_quantity,
+                    "raw_unit": inp.raw_unit,
+                    "factor_id": inp.factor_id,
+                    "quality_grade": getattr(inp, "quality_grade", "tier1_self_reported"),
                 }
-                for a in acts
+                for inp in stored_inputs
             ]
+        else:
+            calc_dt = datetime.strptime(contract.calculation_date, "%Y-%m-%d").date()
+            acts = (
+                db.query(Activity)
+                .filter_by(user_id=str(contract.user_id), activity_date=calc_dt)
+                .all()
+            )
+            if acts:
+                raw_activities = [
+                    {
+                        "category": a.category,
+                        "activity_type": a.activity_type,
+                        "raw_quantity": a.raw_quantity,
+                        "raw_unit": a.raw_unit,
+                        "factor_id": a.factor_id,
+                        "quality_grade": a.quality_grade,
+                    }
+                    for a in acts
+                ]
 
-    if raw_activities:
-        from carbonq.core.calculation_engine import run_calculation
+    if not raw_activities:
+        # Original inputs are unavailable; failing closed instead of reproducing stored output
+        from carbonq.core.metrics import metrics_collector
 
-        stored_context = contract.context
-        if not stored_context and audit_entry and audit_entry.payload_snapshot:
-            stored_context = audit_entry.payload_snapshot.get("context")
-
-        recalc_res = run_calculation(
-            user_id=str(contract.user_id),
-            calculation_date=contract.calculation_date,
-            activities=raw_activities,
-            context=stored_context,
-            region=contract.region,
-            db=None,
-            computation_id=str(contract.computation_id),
+        metrics_collector.record_replay(False)
+        return ReplayResult(
+            calculation_id=calculation_id,
+            reproduced=False,
+            status="replay_failed_missing_inputs",
+            original_baseline_kgco2e=orig_baseline,
+            replayed_baseline_kgco2e=0.0,
+            original_final_kgco2e=orig_final,
+            replayed_final_kgco2e=0.0,
+            arithmetic_delta_kgco2e=round(orig_final, 6),
+            original_hash=orig_hash,
+            replayed_hash="",
+            hash_match=False,
+            timestamp=datetime.now(timezone.utc).isoformat(),
         )
-        replayed_baseline = recalc_res["contract"].metrics.baseline_co2e
-        replayed_final = recalc_res["contract"].metrics.final_hybrid_co2e
-        replayed_hash = recalc_res["output_hash"]
-    else:
-        replayed_baseline = orig_baseline
-        replayed_final = orig_final
-        replayed_hash = orig_hash
+
+    from carbonq.core.calculation_engine import run_calculation
+
+    stored_context = contract.context
+    if not stored_context and audit_entry and audit_entry.payload_snapshot:
+        stored_context = audit_entry.payload_snapshot.get("context")
+
+    recalc_res = run_calculation(
+        user_id=str(contract.user_id),
+        calculation_date=contract.calculation_date,
+        activities=raw_activities,
+        context=stored_context,
+        region=contract.region,
+        db=None,
+        computation_id=str(contract.computation_id),
+    )
+    replayed_baseline = recalc_res["contract"].metrics.baseline_co2e
+    replayed_final = recalc_res["contract"].metrics.final_hybrid_co2e
+    replayed_hash = recalc_res["output_hash"]
 
     delta = abs(orig_final - replayed_final)
     hash_match = bool(orig_hash == replayed_hash)

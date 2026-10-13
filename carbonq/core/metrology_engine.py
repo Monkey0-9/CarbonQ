@@ -65,6 +65,7 @@ def calculate_activity_emission(activity: Dict[str, Any]) -> Dict[str, Any]:
             "scope": factor.get("scope", "Scope 3"),
             "quality_grade": activity.get("quality_grade", "tier1_self_reported"),
             "co2e_kg": 0.0,
+            "co2e_kg_raw": 0.0,
             "variance": 0.0,
         }
 
@@ -106,6 +107,7 @@ def calculate_activity_emission(activity: Dict[str, Any]) -> Dict[str, Any]:
         "scope": factor.get("scope", "Scope 3"),
         "quality_grade": q_grade,
         "co2e_kg": round(co2e, 4),
+        "co2e_kg_raw": co2e,
         "variance": item_variance,
     }
 
@@ -120,9 +122,9 @@ def calculate_baseline(activities: List[Dict[str, Any]]) -> Dict[str, Any]:
     Returns:
         Dict with baseline_co2e, baseline_std_error, category_breakdown, provenance, and items
     """
-    total_co2e = 0.0
+    total_co2e_raw = 0.0
     total_variance = 0.0
-    category_totals = {
+    category_totals_raw = {
         "transport": 0.0,
         "electricity": 0.0,
         "food": 0.0,
@@ -138,15 +140,15 @@ def calculate_baseline(activities: List[Dict[str, Any]]) -> Dict[str, Any]:
         processed_items.append(res)
 
         cat = res["category"]
-        c_val = res["co2e_kg"]
+        c_val_raw = res.get("co2e_kg_raw", res["co2e_kg"])
 
-        total_co2e += c_val
+        total_co2e_raw += c_val_raw
         total_variance += res["variance"]
 
-        if cat in category_totals:
-            category_totals[cat] += c_val
+        if cat in category_totals_raw:
+            category_totals_raw[cat] += c_val_raw
         else:
-            category_totals[cat] = c_val
+            category_totals_raw[cat] = c_val_raw
 
         fid = res["factor_id"]
         if fid not in seen_factors:
@@ -166,12 +168,12 @@ def calculate_baseline(activities: List[Dict[str, Any]]) -> Dict[str, Any]:
     std_error = math.sqrt(total_variance) if total_variance > 0.0 else 0.0
 
     category_breakdown = {}
-    for cat, val in category_totals.items():
-        pct = (val / total_co2e * 100.0) if total_co2e > 0.0 else 0.0
+    for cat, val in category_totals_raw.items():
+        pct = (val / total_co2e_raw * 100.0) if total_co2e_raw > 0.0 else 0.0
         category_breakdown[cat] = {"co2e": round(val, 4), "percentage": round(pct, 2)}
 
     return {
-        "baseline_co2e": round(total_co2e, 4),
+        "baseline_co2e": round(total_co2e_raw, 4),
         "baseline_std_error": round(std_error, 4),
         "category_breakdown": category_breakdown,
         "provenance": provenance_list,

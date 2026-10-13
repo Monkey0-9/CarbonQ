@@ -389,8 +389,8 @@ export interface ReceiptSummaryItem {
   calculation_date: string;
   baseline_kgco2e: number;
   final_kgco2e: number;
-  conformal_lower: number;
-  conformal_upper: number;
+  conformal_lower: number | null;
+  conformal_upper: number | null;
   computation_hash: string;
   status: string;
   created_at: string;

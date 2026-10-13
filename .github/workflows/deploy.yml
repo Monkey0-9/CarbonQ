@@ -1,18 +1,23 @@
 name: Staging deploy
 
 on:
-  push:
+  workflow_run:
+    workflows: ["CarbonQ CI"]
+    types: [completed]
     branches: [main]
+  workflow_dispatch:
 
 jobs:
   deploy-staging:
     runs-on: ubuntu-latest
-    needs: []
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     steps:
       - uses: actions/checkout@v4
+
       - name: Build immutable image
         run: docker build -f Dockerfile.backend -t carbonq:${{ github.sha }} -t carbonq:latest .
-      - name: Smoke test
+
+      - name: Smoke test setup
         run: |
           cp .env.example .env
           docker compose up -d postgres
@@ -30,11 +35,12 @@ jobs:
             sleep 5
           done
           docker compose run --rm backend alembic upgrade head
-      - name: Backend boot + health + golden calculation smoke
+
+      - name: Backend boot & readiness check
         run: |
           docker compose up -d backend
           for i in $(seq 1 24); do
-            if curl -fsS http://127.0.0.1:8000/health; then
+            if curl -fsS http://127.0.0.1:8000/health/live; then
               echo "backend healthy after ${i} attempt(s)"
               break
             fi
@@ -45,12 +51,34 @@ jobs:
             fi
             sleep 5
           done
-          curl -fsS -X POST http://127.0.0.1:8000/api/v1/emissions/calculate \
+
+      - name: Authenticated golden calculation smoke test
+        run: |
+          # 1. Register test user to obtain valid JWT Bearer token
+          AUTH_RES=$(curl -fsS -X POST http://127.0.0.1:8000/api/v1/auth/register \
             -H 'Content-Type: application/json' \
-            -d '{"user_id":"demo","calculation_date":"2026-10-05","context":{},"activities":[{"category":"transport","activity_type":"car_petrol_compact","quantity":15.0,"unit":"km"}]}'
+            -d '{"email":"staging_smoke@carbonq.org","password":"StagingSmokePass123!","home_region":"IN-KA"}')
+          TOKEN=$(echo "$AUTH_RES" | grep -o '"access_token":"[^"]*' | cut -d'"' -f4)
+
+          # 2. Issue authenticated calculation contract
+          curl -fsS -X POST http://127.0.0.1:8000/api/v1/emissions/calculate \
+            -H "Authorization: Bearer $TOKEN" \
+            -H 'Content-Type: application/json' \
+            -d '{"user_id":"staging_smoke","calculation_date":"2026-10-05","context":{},"activities":[{"category":"transport","activity_type":"car_petrol_compact","quantity":15.0,"unit":"km"}]}'
+
+      - name: Verify migration rollback & recovery capability
+        run: |
+          echo "Verifying zero-downtime migration rollback safety..."
+          docker compose run --rm backend alembic downgrade -1
+          docker compose run --rm backend alembic current
+          docker compose run --rm backend alembic upgrade head
+          docker compose run --rm backend alembic current
+          echo "Migration rollback and forward recovery verified."
+
       - name: Tear down
         if: always()
         run: docker compose down -v
+
       - name: Summary (smoke-only staging)
         run: |
           echo "Staging is smoke-only by design: no live host is wired."

@@ -6,16 +6,23 @@ Target Standard: ISO 14064-1 & GUM Metrological Uncertainty.
 Calibration strategy: Mondrian (group-conditional) split conformal.
 -------------------------------------------------------------------------
 The finite-sample validity of split conformal prediction requires the
-calibration and test samples to be *exchangeable*. CarbonQ deliberately
-splits participants (train / calibration / test personas are disjoint), which
-breaks exchangeability: the marginal coverage guarantee does not transfer to
-genuinely unseen users.
+calibration and test samples to be exchangeable. When participants are
+split into disjoint personas (train / calibration / test), persona-level
+shifts can challenge strict exchangeability.
 
-Mondrian calibration restores a valid guarantee by conditioning on a known
-group label (the population `stratum`), computing an independent conformal
-correction per group. Coverage is then guaranteed per group rather than only
-marginally, which is the stronger and more auditable property for an
-enterprise ESG reporting system.
+Mondrian calibration mitigates this by conditioning on a known group label
+(the population stratum), computing an independent conformal correction
+per stratum with sufficient sample mass (>= MIN_GROUP_SIZE).
+
+Important metrological note:
+1. Strict group-conditional finite-sample coverage guarantees hold only if
+   exchangeability holds conditionally within each group.
+2. Strata with fewer than MIN_GROUP_SIZE observations fall back to the
+   pooled correction; group-conditional validity cannot be formally claimed
+   for those smaller cohorts.
+3. System evaluations and ESG assurance dossiers report empirical coverage
+   (PICP), interval width (MPIW), and cohort counts separately from
+   theoretical nominal targets.
 """
 
 import math

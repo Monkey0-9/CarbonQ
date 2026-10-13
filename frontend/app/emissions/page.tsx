@@ -100,6 +100,7 @@ const ledgerItems: LedgerItem[] = [
 
 export default function EmissionsPage() {
   const [items, setItems] = useState<LedgerItem[]>(ledgerItems);
+  const [isLive, setIsLive] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [selectedItemId, setSelectedItemId] = useState<string>(ledgerItems[0].id);
   const [copied, setCopied] = useState(false);
@@ -130,6 +131,7 @@ export default function EmissionsPage() {
           });
           setItems(mapped);
           setSelectedItemId(mapped[0].id);
+          setIsLive(true);
         }
       })
       .catch(() => {});
@@ -156,11 +158,26 @@ export default function EmissionsPage() {
   return (
     <div className="emissions-page">
       {/* Page Title */}
-      <div className="page-header-block">
-        <h1 className="page-main-title">Emissions Ledger</h1>
-        <p className="page-subtitle">
-          Chronological activity stream with full factor provenance drawer
-        </p>
+      <div className="page-header-block" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+        <div>
+          <h1 className="page-main-title">Emissions Ledger</h1>
+          <p className="page-subtitle">
+            Chronological activity stream with full factor provenance drawer
+          </p>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          {isLive ? (
+            <span className="pill-badge pill-badge-emerald" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: 'var(--color-emerald)' }} />
+              LIVE DATABASE RECORDS ({items.length})
+            </span>
+          ) : (
+            <span className="pill-badge pill-badge-amber" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: 'var(--color-amber)' }} />
+              DEMONSTRATION SAMPLE MODE
+            </span>
+          )}
+        </div>
       </div>
 
       {/* 3-Column Layout */}

@@ -35,6 +35,10 @@ class ComputationMetrics(BaseModel):
     fallback_applied: Optional[bool] = Field(
         False, description="True if ML residual could not be computed and fallback was engaged"
     )
+    model_status: Optional[str] = Field(
+        "model_ready",
+        description="Model status: model_ready, baseline_only, or model_unavailable",
+    )
 
 
 class ConformalUncertainty(BaseModel):
@@ -42,6 +46,14 @@ class ConformalUncertainty(BaseModel):
     upper_bound: float = Field(..., description="Upper prediction bound (90% coverage)")
     confidence_level: float = Field(0.90, description="Target coverage confidence level")
     interval_width: Optional[float] = Field(None, description="Width of prediction interval")
+    calibrated: Optional[bool] = Field(
+        True,
+        description="True if calibrated CQR model was active, False for baseline analytical error",
+    )
+    uncertainty_method: Optional[str] = Field(
+        "mondrian_cqr",
+        description="Method used: mondrian_cqr, pooled_cqr, or analytical_gum",
+    )
 
     @field_validator("upper_bound")
     @classmethod
@@ -96,6 +108,13 @@ class ImmutableCarbonComputationContract(BaseModel):
     )
     model_version: Optional[str] = Field(
         "hybrid-lgbm-residual:v1.3.0", description="Model checkpoint registry identifier"
+    )
+    model_status: Optional[str] = Field(
+        "model_ready",
+        description="Model status: model_ready, baseline_only, or model_unavailable",
+    )
+    checkpoint_hash: Optional[str] = Field(
+        None, description="SHA-256 hash of active residual model checkpoint"
     )
     factor_hash: Optional[str] = Field(
         None, description="SHA-256 hash of active emission factor registry snapshot"

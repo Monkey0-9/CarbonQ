@@ -375,7 +375,7 @@ def verify_workstream_d():
         "P0-D1",
         "External Empirical Dataset Validation (UK DESNZ 2023)",
         has_ext_val,
-        f"(dataset: {ext_val.get('validation_dataset')}, coverage: {ext_val.get('empirical_coverage_pct')}%)",
+        f"(dataset: {ext_val.get('dataset_name', ext_val.get('validation_dataset'))}, coverage: {ext_val.get('empirical_coverage_pct')}%)",
     )
 
     # P0-D2: Model provenance & training reproducibility

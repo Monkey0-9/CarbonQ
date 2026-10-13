@@ -13,11 +13,12 @@ the path and fails closed on mismatch.
 from __future__ import annotations
 
 import hashlib
+import hmac
 import io
 import json
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from sqlalchemy.orm import Session
 
@@ -53,15 +54,31 @@ class MerkleProofStep:
 
 
 def merkle_root(leaves: List[str]) -> str:
-    """RFC 6962 Merkle root over hex leaf hashes with domain separation."""
+    """RFC 6962 Merkle tree hash (MTH) over hex leaf hashes with domain separation."""
     if not leaves:
         raise ValueError("Cannot build Merkle tree: no leaves.")
-    level = list(leaves)
-    while len(level) > 1:
-        if len(level) % 2 == 1:
-            level.append(level[-1])
-        level = [hash_internal_node(level[i], level[i + 1]) for i in range(0, len(level), 2)]
-    return level[0]
+    n = len(leaves)
+    if n == 1:
+        return leaves[0]
+    k = 1 << ((n - 1).bit_length() - 1)
+    left = merkle_root(leaves[:k])
+    right = merkle_root(leaves[k:])
+    return hash_internal_node(left, right)
+
+
+def _rfc6962_proof(leaves: List[str], m: int) -> List[MerkleProofStep]:
+    n = len(leaves)
+    if n <= 1:
+        return []
+    k = 1 << ((n - 1).bit_length() - 1)
+    if m < k:
+        right_hash = merkle_root(leaves[k:])
+        subpath = _rfc6962_proof(leaves[:k], m)
+        return subpath + [MerkleProofStep(sibling=right_hash, position="right")]
+    else:
+        left_hash = merkle_root(leaves[:k])
+        subpath = _rfc6962_proof(leaves[k:], m - k)
+        return subpath + [MerkleProofStep(sibling=left_hash, position="left")]
 
 
 def merkle_proof(leaves: List[str], index: int) -> Tuple[str, List[MerkleProofStep]]:
@@ -70,18 +87,9 @@ def merkle_proof(leaves: List[str], index: int) -> Tuple[str, List[MerkleProofSt
         raise ValueError("Cannot prove membership: no leaves.")
     if not (0 <= index < len(leaves)):
         raise ValueError(f"Leaf index {index} out of range ({len(leaves)}).")
-    path: List[MerkleProofStep] = []
-    level = list(leaves)
-    idx = index
-    while len(level) > 1:
-        if len(level) % 2 == 1:
-            level.append(level[-1])
-        sibling_idx = idx + 1 if idx % 2 == 0 else idx - 1
-        position = "right" if idx % 2 == 0 else "left"
-        path.append(MerkleProofStep(sibling=level[sibling_idx], position=position))
-        level = [hash_internal_node(level[i], level[i + 1]) for i in range(0, len(level), 2)]
-        idx //= 2
-    return level[0], path
+    root = merkle_root(leaves)
+    path = _rfc6962_proof(leaves, index)
+    return root, path
 
 
 def verify_proof(leaf: str, proof: List[MerkleProofStep], root: str) -> bool:
@@ -95,7 +103,79 @@ def verify_proof(leaf: str, proof: List[MerkleProofStep], root: str) -> bool:
     return current == root
 
 
-def build_dossier(db: Session, batch_id: str, signing_key: str = "dev") -> Dict[str, Any]:
+def get_audit_signing_key() -> str:
+    from carbonq.core.config import get_settings
+
+    try:
+        settings = get_settings()
+        return (
+            getattr(settings, "AUDIT_SIGNING_KEY", None)
+            or getattr(settings, "JWT_SECRET", None)
+            or "dev-audit-key-32bytes-secure-hash"
+        )
+    except Exception:
+        return "dev-audit-key-32bytes-secure-hash"
+
+
+def compute_dossier_signature(root: str, signing_key: str) -> str:
+    """Computes HMAC-SHA256 signature over the Merkle root with a signing key."""
+    return hmac.new(signing_key.encode("utf-8"), root.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+def verify_dossier_signature(root: str, signature: str, signing_key: str) -> bool:
+    """Verifies HMAC-SHA256 signature in constant time."""
+    expected = compute_dossier_signature(root, signing_key)
+    return hmac.compare_digest(expected, signature)
+
+
+def verify_dossier_integrity(dossier: Dict[str, Any], signing_key: Optional[str] = None) -> bool:
+    """
+    Independently verifies all cryptographic claims in a dossier:
+    1. Recomputed Merkle root matches declared merkle_root.
+    2. Every leaf proof recomputes to the Merkle root.
+    3. The HMAC signature verifies against the signing key.
+    """
+    key = signing_key or get_audit_signing_key()
+    declared_root = dossier.get("merkle_root")
+    if not declared_root:
+        return False
+
+    entries = dossier.get("entries", [])
+    if not entries:
+        return False
+
+    recomputed_leaves = [leaf_hash(e) for e in entries]
+    try:
+        recomputed_root = merkle_root(recomputed_leaves)
+    except Exception:
+        return False
+
+    if recomputed_root != declared_root:
+        return False
+
+    sig = dossier.get("signature")
+    if not sig or not verify_dossier_signature(declared_root, sig, key):
+        return False
+
+    proofs = dossier.get("merkle_proofs", [])
+    if len(proofs) != len(recomputed_leaves):
+        return False
+
+    for p in proofs:
+        idx = p.get("leaf_index")
+        if idx is None or not (0 <= idx < len(recomputed_leaves)):
+            return False
+        steps = [
+            MerkleProofStep(sibling=s["sibling"], position=s["position"])
+            for s in p.get("steps", [])
+        ]
+        if not verify_proof(recomputed_leaves[idx], steps, declared_root):
+            return False
+
+    return True
+
+
+def build_dossier(db: Session, batch_id: str, signing_key: Optional[str] = None) -> Dict[str, Any]:
     """Bundle calculations for batch_id (calculation id, else user id)."""
     from carbonq.db.models import Activity, AuditLog, Calculation
     from carbonq.db.repository import CarbonRepository
@@ -182,8 +262,10 @@ def build_dossier(db: Session, batch_id: str, signing_key: str = "dev") -> Dict[
         "entries": entries,
         "merkle_proofs": proofs,
     }
-    signature = sha256_hex(root + signing_key)
+    key = signing_key or get_audit_signing_key()
+    signature = compute_dossier_signature(root, key)
     dossier_body["signature"] = signature
+    dossier_body["signing_algorithm"] = "HMAC-SHA256"
     return dossier_body
 
 

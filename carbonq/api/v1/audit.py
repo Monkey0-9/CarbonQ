@@ -50,14 +50,49 @@ def get_audit_provenance(
         .order_by(AuditLog.created_at.desc())
         .first()
     )
-    if audit_entry and audit_entry.computation_hash:
-        audit_status = "verified"
-        computation_hash = str(audit_entry.computation_hash)
-        merkle_proof_verified = True
-    else:
+    if not audit_entry or not audit_entry.computation_hash:
         audit_status = "missing"
         computation_hash = None
         merkle_proof_verified = False
+        merkle_root_hash = None
+    else:
+        import hashlib
+        import json
+
+        from carbonq.assurance.dossier import (
+            get_audit_signing_key,
+            verify_dossier_integrity,
+        )
+
+        computation_hash = str(audit_entry.computation_hash)
+
+        # 1. Snapshot Rehash Integrity Verification
+        try:
+            expected_hash = hashlib.sha256(
+                json.dumps(audit_entry.payload_snapshot, sort_keys=True).encode("utf-8")
+            ).hexdigest()
+            snapshot_verified = bool(expected_hash == computation_hash)
+        except Exception:
+            snapshot_verified = False
+
+        # 2. Independent Merkle Tree & Cryptographic Signature Verification
+        signing_key = get_audit_signing_key()
+        try:
+            dossier = build_dossier(db, calculation_id, signing_key=signing_key)
+            dossier_verified = verify_dossier_integrity(dossier, signing_key=signing_key)
+            merkle_root_hash = dossier.get("merkle_root")
+        except Exception:
+            dossier_verified = False
+            merkle_root_hash = None
+
+        if snapshot_verified and dossier_verified:
+            audit_status = "verified"
+            merkle_proof_verified = True
+        else:
+            audit_status = "unverified"
+            merkle_proof_verified = False
+
+    merkle_hash_to_report = merkle_root_hash or computation_hash
 
     return {
         "calculation_id": calculation_id,
@@ -66,7 +101,7 @@ def get_audit_provenance(
         "user_id": contract.user_id,
         "audit_status": audit_status,
         "merkle_proof_verified": merkle_proof_verified,
-        "cryptographic_merkle_hash": computation_hash,
+        "cryptographic_merkle_hash": merkle_hash_to_report,
         "computation_hash": computation_hash,
         "compliance_standards": ["GHG Protocol Scope 3", "ISO 14064-1", "PCAF Global Standard"],
         "metrics_summary": {

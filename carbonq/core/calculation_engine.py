@@ -220,8 +220,24 @@ def run_calculation(
 
     hybrid_engine, cqr_engine, shap_engine = get_models()
     has_hybrid = hybrid_engine is not None and getattr(hybrid_engine, "model", None) is not None
+    has_cqr = cqr_engine is not None and getattr(cqr_engine, "lower_model", None) is not None
     calc_tier = "hybrid_ml_residual" if has_hybrid else "deterministic_baseline_fallback"
     fallback_applied = not has_hybrid
+
+    if has_hybrid and has_cqr:
+        model_status = "model_ready"
+    elif not has_hybrid and not has_cqr:
+        model_status = "baseline_only"
+    else:
+        model_status = "model_degraded"
+
+    ckpt_dir = _checkpoint_dir()
+    lgb_path = os.path.join(ckpt_dir, "hybrid_residual_lgb.pkl")
+    if os.path.exists(lgb_path):
+        with open(lgb_path, "rb") as f:
+            ckpt_hash = hashlib.sha256(f.read()).hexdigest()
+    else:
+        ckpt_hash = None
 
     if e_base == 0.0:
         final_hybrid = 0.0
@@ -229,6 +245,8 @@ def run_calculation(
         lower_b = 0.0
         upper_b = 0.0
         shap_drivers: List[Any] = []
+        cqr_calibrated = bool(has_cqr)
+        uncertainty_method = "mondrian_cqr" if has_cqr else "analytical_gum"
     else:
         if has_hybrid:
             raw_residual = float(hybrid_engine.predict_residual(feats)[0])
@@ -237,15 +255,19 @@ def run_calculation(
         final_hybrid, ml_residual_applied = compute_hybrid_emission(
             e_base, raw_residual, delta=DELTA_MAX_PHYSICAL_DIVERGENCE
         )
-        if cqr_engine is not None and getattr(cqr_engine, "lower_model", None) is not None:
+        if has_cqr:
             group_arg = [context["stratum"]] if context and context.get("stratum") else None
             low_arr, up_arr, _ = cqr_engine.predict_interval(
                 feats, np.array([e_base]), groups=group_arg
             )
             lower_b, upper_b = float(low_arr[0]), float(up_arr[0])
+            cqr_calibrated = getattr(cqr_engine, "calibrated", True)
+            uncertainty_method = "mondrian_cqr" if group_arg else "pooled_cqr"
         else:
             lower_b = max(0.0, round(final_hybrid - 1.645 * se_base, 4))
             upper_b = round(final_hybrid + 1.645 * se_base, 4)
+            cqr_calibrated = False
+            uncertainty_method = "analytical_gum"
         if shap_engine is not None and has_hybrid:
             _, shap_drivers = shap_engine.explain_instance(feats, top_k=3)
         else:
@@ -271,6 +293,8 @@ def run_calculation(
         "user_id": user_id,
         "calculation_date": calculation_date,
         "region": region,
+        "model_status": model_status,
+        "checkpoint_hash": ckpt_hash,
         "metrics": ComputationMetrics(
             baseline_co2e=e_base,
             baseline_std_error=se_base,
@@ -278,6 +302,7 @@ def run_calculation(
             final_hybrid_co2e=final_hybrid,
             calculation_tier=calc_tier,
             fallback_applied=fallback_applied,
+            model_status=model_status,
         ),
         "category_breakdown": cat_summary,
         "conformal_uncertainty": ConformalUncertainty(
@@ -304,6 +329,8 @@ def run_calculation(
                 - max(0.0, lower_b * (0.85 if ood_status == "FAR_OOD" else 1.0)),
                 4,
             ),
+            calibrated=cqr_calibrated,
+            uncertainty_method=uncertainty_method,
         ),
         "shap_drivers": shap_drivers,
         "provenance": prov_list,

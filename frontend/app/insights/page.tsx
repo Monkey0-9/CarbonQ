@@ -1,16 +1,61 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { fetchCalculationReceipts } from '../../lib/api';
+import { CalculationReceipt } from '../../types/carbon';
 
 export default function InsightsPage() {
+  const [receipt, setReceipt] = useState<CalculationReceipt | null>(null);
+  const [isLive, setIsLive] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchCalculationReceipts({ limit: 1 })
+      .then((receipts) => {
+        if (!cancelled && receipts && receipts.length > 0) {
+          setReceipt(receipts[0]);
+          setIsLive(true);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Display metrics (either from genuine latest receipt or sample baseline)
+  const baselineKg = receipt ? receipt.baseline_kgco2e.toFixed(2) : '4.91';
+  const residualKg = receipt
+    ? (receipt.ml_residual_applied >= 0 ? `+${receipt.ml_residual_applied.toFixed(2)}` : receipt.ml_residual_applied.toFixed(2))
+    : '+0.51';
+  const totalKg = receipt ? receipt.final_kgco2e.toFixed(2) : '5.42';
+  const lowerKg = receipt && receipt.conformal_90_interval ? receipt.conformal_90_interval[0]?.toFixed(2) : '4.71';
+  const upperKg = receipt && receipt.conformal_90_interval ? receipt.conformal_90_interval[1]?.toFixed(2) : '6.28';
+  const calculationDate = receipt?.calculation_date || '2026-10-10';
+
   return (
     <div className="insights-page">
       {/* Page Title */}
-      <div className="page-header-block">
-        <h1 className="page-main-title">Emission Explanation &amp; Model Attributions</h1>
-        <p className="page-subtitle">
-          Multi-tier decomposition: Scientific Baseline + ML Adjustment = Hybrid Estimate
-        </p>
+      <div className="page-header-block" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+        <div>
+          <h1 className="page-main-title">Emission Explanation &amp; Model Attributions</h1>
+          <p className="page-subtitle">
+            Multi-tier decomposition: Scientific Baseline + ML Adjustment = Hybrid Estimate
+          </p>
+        </div>
+        <div>
+          {isLive ? (
+            <span className="pill-badge pill-badge-emerald" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: 'var(--color-emerald)' }} />
+              LIVE RECEIPT: {calculationDate} ({receipt?.calculation_id.slice(0, 8)}…)
+            </span>
+          ) : (
+            <span className="pill-badge pill-badge-amber" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: 'var(--color-amber)' }} />
+              DEMONSTRATION SAMPLE MODE
+            </span>
+          )}
+        </div>
       </div>
 
       {/* Top Box: Explanation & Decomposition */}
@@ -21,7 +66,7 @@ export default function InsightsPage() {
 
         <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginBottom: '20px' }}>
           <span style={{ fontSize: '38px', fontWeight: 800, letterSpacing: '-0.03em', color: 'var(--text-primary)' }}>
-            5.42
+            {totalKg}
           </span>
           <span style={{ fontSize: '24px', fontWeight: 700, color: 'var(--text-primary)' }}>
             kg CO₂e
@@ -48,7 +93,7 @@ export default function InsightsPage() {
               SCIENTIFIC BASELINE (E_BASE)
             </div>
             <div style={{ fontSize: '26px', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '4px' }}>
-              4.91 kg
+              {baselineKg} kg
             </div>
             <div style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>
               CEA &amp; ARAI Lookup
@@ -66,7 +111,7 @@ export default function InsightsPage() {
               ML RESIDUAL ADJUSTMENT (R̂)
             </div>
             <div style={{ fontSize: '26px', fontWeight: 800, color: 'var(--color-blue)', marginBottom: '4px' }}>
-              +0.51 kg
+              {residualKg} kg
             </div>
             <div style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>
               Weather &amp; Congestion Idling
@@ -84,7 +129,7 @@ export default function InsightsPage() {
               HYBRID ESTIMATE (Ê_TOTAL)
             </div>
             <div style={{ fontSize: '26px', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '4px' }}>
-              5.42 kg
+              {totalKg} kg
             </div>
             <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--color-emerald)' }}>
               Physics-Bounded
@@ -131,9 +176,9 @@ export default function InsightsPage() {
 
             {/* Labels under bracket */}
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', marginTop: '12px' }}>
-              <span style={{ color: 'var(--text-secondary)' }}>Lower Bound: <strong>4.71 kg</strong></span>
-              <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>Point Estimate: 5.42 kg</span>
-              <span style={{ color: 'var(--text-secondary)' }}>Upper Bound: <strong>6.28 kg</strong></span>
+              <span style={{ color: 'var(--text-secondary)' }}>Lower Bound: <strong>{lowerKg} kg</strong></span>
+              <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>Point Estimate: {totalKg} kg</span>
+              <span style={{ color: 'var(--text-secondary)' }}>Upper Bound: <strong>{upperKg} kg</strong></span>
             </div>
           </div>
 
