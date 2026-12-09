@@ -105,10 +105,17 @@ export async function postTripBatch(
   userId: string,
   activityDate: string,
   vectors: TripVector[],
+  authToken: string,
 ): Promise<unknown> {
+  if (!authToken) {
+    throw new Error("Authorization bearer token is required for postTripBatch");
+  }
   const res = await fetch(`${baseUrl}/api/v1/activities/batch`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${authToken}`,
+    },
     body: JSON.stringify({ user_id: userId, activity_date: activityDate, trip_vectors: vectors }),
   });
   if (!res.ok) throw new Error(`Batch ingest failed: ${res.status} ${await res.text()}`);

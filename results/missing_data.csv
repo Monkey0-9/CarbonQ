@@ -1,6 +1,6 @@
 Missingness Rate (p),Mean Baseline MAE,Standard MICE MAE,MissForest MAE,Carbon-Weighted Imputer MAE,Error Reduction vs. MICE
-10% Missing,1.45 kg,1.61 kg,1.58 kg,1.28 kg,-20.3%
-20% Missing,1.76 kg,2.06 kg,2.03 kg,1.45 kg,-29.4%
-30% Missing,2.09 kg,2.53 kg,2.50 kg,1.66 kg,-34.6%
-40% Missing,2.41 kg,2.99 kg,2.96 kg,1.89 kg,-36.8%
-50% Missing,2.77 kg,3.47 kg,3.45 kg,2.18 kg,-37.1%
+10% Missing,1.45 kg,1.61 kg,1.58 kg,1.28 kg,-20.4%
+20% Missing,1.76 kg,2.06 kg,2.03 kg,1.45 kg,-29.6%
+30% Missing,2.09 kg,2.53 kg,2.50 kg,1.65 kg,-34.8%
+40% Missing,2.41 kg,2.99 kg,2.96 kg,1.88 kg,-37.0%
+50% Missing,2.77 kg,3.47 kg,3.45 kg,2.18 kg,-37.3%

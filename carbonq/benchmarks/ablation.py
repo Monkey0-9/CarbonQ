@@ -24,27 +24,38 @@ from carbonq.models.ood_detector import default_ood_detector
 
 
 def run_ablation_study(
-    train_df: pd.DataFrame, test_df: pd.DataFrame
+    train_df: pd.DataFrame, calib_df: pd.DataFrame, test_df: pd.DataFrame
 ) -> Tuple[pd.DataFrame, Dict[str, Any]]:
     """
     Executes the A0 through A5 ablation progression and returns comparative
     table and JSON metrics.
+
+    Conformal quantiles are calibrated on a held-out calibration split, never on
+    the training residuals: training residuals are systematically smaller than
+    test residuals, which would silently under-cover and break the 90% guarantee.
+    Mondrian (per-stratum) calibration and prediction are used so the ablation
+    measures the same estimator that is actually served.
     """
     X_train = train_df[RESIDUAL_FEATURE_COLS].values
     y_train_res = train_df["r_true"].values
 
+    X_calib = calib_df[RESIDUAL_FEATURE_COLS].values
+    y_calib_res = calib_df["r_true"].values
+    calib_groups = calib_df["stratum"].values
+
     X_test = test_df[RESIDUAL_FEATURE_COLS].values
     y_test_true = test_df["e_true"].values
     e_test_base = test_df["e_base"].values
+    test_groups = test_df["stratum"].values
 
     # Fit ML residual model
     hybrid_engine = HybridResidualEngine(delta=0.35)
     hybrid_engine.fit(X_train, y_train_res)
 
-    # Fit and calibrate CQR model
+    # Fit on train, calibrate on a disjoint calibration split (Mondrian CQR)
     cqr_engine = ConformalQuantileCalibrator(alpha=0.10)
     cqr_engine.fit(X_train, y_train_res)
-    cqr_engine.calibrate(X_train, y_train_res)
+    cqr_engine.calibrate(X_calib, y_calib_res, groups=calib_groups)
 
     raw_test_residuals = hybrid_engine.predict_residual(X_test)
 
@@ -106,7 +117,7 @@ def run_ablation_study(
     )
 
     # --- A3: Baseline + ML + Physics + CQR Uncertainty ---
-    low_arr, up_arr, _ = cqr_engine.predict_interval(X_test, e_test_base)
+    low_arr, up_arr, _ = cqr_engine.predict_interval(X_test, e_test_base, groups=test_groups)
     covered = (y_test_true >= low_arr) & (y_test_true <= up_arr)
     cov_a3 = float(np.mean(covered) * 100.0)
     rows.append(

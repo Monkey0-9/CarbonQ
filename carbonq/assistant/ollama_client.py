@@ -26,7 +26,7 @@ DEFAULT_MODEL = _settings.OLLAMA_MODEL
 MAX_TIMEOUT_SECONDS = 3.5
 
 
-def _mock_ollama_enabled() -> bool:
+def _is_ollama_offline() -> bool:
     """OLLAMA_ENABLED=false routes the auditor straight to the deterministic
     explanation path. Explicit offline mode for tests/development only —
     production must run with OLLAMA_ENABLED=true.
@@ -71,7 +71,7 @@ class GuardrailedAssistantService:
         raw_response_text = None
         ollama_failed = False
 
-        if _mock_ollama_enabled():
+        if _is_ollama_offline():
             # Explicit offline mode: skip the network call entirely.
             ollama_failed = True
         else:

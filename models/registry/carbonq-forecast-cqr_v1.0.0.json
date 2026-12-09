@@ -2,17 +2,17 @@
   "model_id": "carbonq-forecast-cqr",
   "model_version": "v1.0.0",
   "training_dataset_hash": "sha256:599c0f832f8ed56ba811b30e80705affb4f52efbee1e4ce4e476e956c5813563",
-  "code_commit": "7fa62202029eb12a4bb4eed471769ac5496c2791",
-  "training_timestamp": "2026-10-12T13:24:44.688871+00:00",
+  "code_commit": "e9e54abe41479b804cc197b4e0d7bb982677b4df",
+  "training_timestamp": "2026-12-09T16:53:30.658825+00:00",
   "metrics": {
     "mae_kg": 1.47,
     "rmse_kg": 2.09,
     "nominal_coverage_pct": 90.0,
     "empirical_coverage_pct": 94.96
   },
-  "artifact_hash": "sha256:2888985b9c134f76a9de16c3ee26f3ed4b65a447ef275cf77d88da883f0c06d4",
+  "artifact_hash": "sha256:002da10cd749d6e16f893bf70fddf54b5bba4aea3fb27d89483bf386e2482055",
   "artifacts": {
-    "forecast_engine.pkl": "sha256:2888985b9c134f76a9de16c3ee26f3ed4b65a447ef275cf77d88da883f0c06d4"
+    "forecast_engine.pkl": "sha256:002da10cd749d6e16f893bf70fddf54b5bba4aea3fb27d89483bf386e2482055"
   },
   "status": "production"
 }

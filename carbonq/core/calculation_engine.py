@@ -34,6 +34,18 @@ ENGINE_VERSION = "1.3.0"
 MODEL_VERSION = "hybrid-lgbm-residual:v1.3.0"
 CODE_VERSION = "1.3.0"
 
+# Autoencoder input channels, in the exact order of the feature vector below.
+# Kept as a local constant so importing the engine never pulls in PyTorch;
+# tests assert this matches carbon_autoencoder.ACTIVITY_COLS.
+ACTIVITY_CHANNELS: Tuple[str, ...] = (
+    "km_car",
+    "km_metro",
+    "km_2w",
+    "kwh_elec",
+    "food_co2e",
+    "waste_kg",
+)
+
 # Global cached model instances
 _hybrid_engine = None
 _cqr_calibrator = None
@@ -46,6 +58,30 @@ def _checkpoint_dir() -> str:
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         p = os.path.join(root, p)
     return p
+
+
+def _verify_artifact_hash(filename: str, filepath: str) -> None:
+    """In production, verify checkpoint SHA-256 against the model registry before unpickling."""
+    if get_settings().APP_ENV != "production":
+        return
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    cur_path = os.path.join(root, "models", "production", "current.json")
+    if not os.path.exists(cur_path):
+        raise RuntimeError(f"Production registry pointer missing: {cur_path}")
+    with open(cur_path, "r", encoding="utf-8") as f:
+        reg_name = json.load(f).get("registry_entry", "")
+    reg_path = os.path.join(root, "models", "registry", reg_name)
+    with open(reg_path, "r", encoding="utf-8") as f:
+        reg = json.load(f)
+    expected = reg.get("artifacts", {}).get(filename, "").replace("sha256:", "")
+    if not expected:
+        return
+    with open(filepath, "rb") as f:
+        actual = hashlib.sha256(f.read()).hexdigest()
+    if actual != expected:
+        raise RuntimeError(
+            f"Artifact hash mismatch for {filename}: expected {expected}, got {actual}"
+        )
 
 
 def get_models() -> Tuple[Any, Any, Any]:
@@ -62,6 +98,7 @@ def get_models() -> Tuple[Any, Any, Any]:
     if _hybrid_engine is None:
         path = os.path.join(ckpt, "hybrid_residual_lgb.pkl")
         if os.path.exists(path):
+            _verify_artifact_hash("hybrid_residual_lgb.pkl", path)
             _hybrid_engine = HybridResidualEngine.load(path)
             if getattr(_hybrid_engine, "model", None) is not None:
                 _shap_explainer = TreeShapResidualExplainer(
@@ -72,6 +109,7 @@ def get_models() -> Tuple[Any, Any, Any]:
     if _cqr_calibrator is None:
         path = os.path.join(ckpt, "cqr_calibrator.pkl")
         if os.path.exists(path):
+            _verify_artifact_hash("cqr_calibrator.pkl", path)
             _cqr_calibrator = ConformalQuantileCalibrator.load(path)
         else:
             _cqr_calibrator = ConformalQuantileCalibrator()
@@ -115,51 +153,72 @@ def validate_inputs(activities: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return clean
 
 
+def classify_activity_channel(category: str, activity_type: str) -> Optional[str]:
+    """Maps one activity line onto its canonical feature channel.
+
+    Single source of truth shared by feature extraction and neural
+    completeness analysis, so the two can never silently diverge.
+    """
+    if "car" in activity_type:
+        return "km_car"
+    if "metro" in activity_type:
+        return "km_metro"
+    if "2w" in activity_type or "two_wheeler" in activity_type:
+        return "km_2w"
+    if category == "electricity":
+        return "kwh_elec"
+    if category == "food":
+        return "food_co2e"
+    if category == "waste":
+        return "waste_kg"
+    if category == "consumption":
+        return "goods_items"
+    return None
+
+
 def extract_features(
     base_items: List[Dict[str, Any]], context: Optional[Dict[str, Any]], calc_date: Any
 ) -> np.ndarray:
-    temp = float((context or {}).get("ambient_temp_c", 28.0))
+    try:
+        temp = float((context or {}).get("ambient_temp_c", 28.0))
+        congestion = float((context or {}).get("congestion_index", 1.2))
+        occupants_raw = (context or {}).get("co_occupants", 1)
+        occupants = int(occupants_raw)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"Invalid operational context numeric value: {exc}") from exc
+    if not (math.isfinite(temp) and math.isfinite(congestion)) or occupants < 1:
+        raise ValueError("Context values must be finite and co_occupants >= 1")
     cdd = max(0.0, temp - 24.0)
     temp_dev = abs(temp - 22.0)
-    congestion = float((context or {}).get("congestion_index", 1.2))
-    occupants = int((context or {}).get("co_occupants", 1))
     dow = calc_date.weekday()
-    km_car = 0.0
-    km_metro = 0.0
-    km_2w = 0.0
-    kwh_elec = 0.0
-    food_co2e = 0.0
-    waste_kg = 0.0
-    goods_items = 0.0
+    totals = {
+        "km_car": 0.0,
+        "km_metro": 0.0,
+        "km_2w": 0.0,
+        "kwh_elec": 0.0,
+        "food_co2e": 0.0,
+        "waste_kg": 0.0,
+        "goods_items": 0.0,
+    }
     for item in base_items:
-        cat = item["category"]
-        act_t = item["activity_type"]
-        norm_q = item["normalized_quantity"]
-        if "car" in act_t:
-            km_car += norm_q
-        elif "metro" in act_t:
-            km_metro += norm_q
-        elif "2w" in act_t or "two_wheeler" in act_t:
-            km_2w += norm_q
-        elif cat == "electricity":
-            kwh_elec += norm_q
-        elif cat == "food":
-            food_co2e += item["co2e_kg"]
-        elif cat == "waste":
-            waste_kg += norm_q
-        elif cat == "consumption":
-            goods_items += norm_q
+        channel = classify_activity_channel(item["category"], item["activity_type"])
+        if channel is None:
+            continue
+        # Food is tracked directly in kg CO2e; every other channel in base units.
+        totals[channel] += (
+            item["co2e_kg"] if channel == "food_co2e" else item["normalized_quantity"]
+        )
     e_base = sum(i["co2e_kg"] for i in base_items)
     return np.array(
         [
             [
-                km_car,
-                km_metro,
-                km_2w,
-                kwh_elec,
-                food_co2e,
-                waste_kg,
-                goods_items,
+                totals["km_car"],
+                totals["km_metro"],
+                totals["km_2w"],
+                totals["kwh_elec"],
+                totals["food_co2e"],
+                totals["waste_kg"],
+                totals["goods_items"],
                 temp,
                 cdd,
                 temp_dev,
@@ -207,16 +266,50 @@ def run_calculation(
     e_base = float(base_res["baseline_co2e"])
     se_base = float(base_res["baseline_std_error"])
 
-    input_hash = sha256_of({"activities": clean, "date": calculation_date, "region": region})
+    enriched_activities = [
+        {
+            "category": item["category"],
+            "activity_type": item["activity_type"],
+            "raw_quantity": item["raw_quantity"],
+            "raw_unit": item["raw_unit"],
+            "normalized_quantity": item["normalized_quantity"],
+            "normalized_unit": item["normalized_unit"],
+            "factor_id": item["factor_id"],
+            "quality_grade": item.get("quality_grade", "tier1_self_reported"),
+        }
+        for item in base_res["items"]
+    ]
+
+    input_hash = sha256_of(
+        {"activities": enriched_activities, "date": calculation_date, "region": region}
+    )
     factor_hash = registry.registry_hash
 
     feats = extract_features(base_res["items"], context, calc_dt)
-    from carbonq.models.ood_detector import default_ood_detector
+    from carbonq.models.ood_detector import get_ood_detector
 
-    ood_score, ood_status, conf_rating, ood_warning = default_ood_detector.score_features(feats)
+    ood_score, ood_status, conf_rating, ood_warning = get_ood_detector().score_features(feats)
     from carbonq.core.metrics import metrics_collector
 
     metrics_collector.record_ood_event(ood_status)
+
+    # --- Stage 3: neural data-completeness analysis -------------------------
+    # The carbon-weighted autoencoder reconstructs activity channels the user
+    # did not report. The result is an advisory disclosure block only: it is
+    # never summed into baseline_co2e or final_hybrid_co2e.
+    from carbonq.models.imputation_service import get_completeness_analyzer
+
+    reported_channels: Dict[str, float] = {}
+    for item in base_res["items"]:
+        channel = classify_activity_channel(item["category"], item["activity_type"])
+        if channel in ACTIVITY_CHANNELS:
+            reported_channels[channel] = 0.0
+    for idx, name in enumerate(ACTIVITY_CHANNELS):
+        if name in reported_channels:
+            reported_channels[name] = float(feats[0][idx])
+    data_completeness = (
+        get_completeness_analyzer().analyze(reported_channels, ood_status=ood_status).to_contract()
+    )
 
     hybrid_engine, cqr_engine, shap_engine = get_models()
     has_hybrid = hybrid_engine is not None and getattr(hybrid_engine, "model", None) is not None
@@ -238,10 +331,26 @@ def run_calculation(
             e_base, raw_residual, delta=DELTA_MAX_PHYSICAL_DIVERGENCE
         )
         if cqr_engine is not None and getattr(cqr_engine, "lower_model", None) is not None:
-            group_arg = [context["stratum"]] if context and context.get("stratum") else None
-            low_arr, up_arr, _ = cqr_engine.predict_interval(
-                feats, np.array([e_base]), groups=group_arg
-            )
+            # Conditioning priority: auditor-supplied stratum, then the fitted
+            # neural classifier, then pooled calibration. Explicit input wins
+            # so a stated population is never overridden by a model guess.
+            from carbonq.core import aci_state
+            from carbonq.models.stratum_classifier import resolve_stratum
+
+            stratum = resolve_stratum(context, feats)
+            group_arg = [stratum] if stratum is not None else None
+            aci = aci_state.get_aci_state()
+            if aci is not None:
+                with aci_state.LOCK:
+                    low_arr, up_arr, _ = aci.predict_interval(
+                        feats,
+                        np.array([e_base]),
+                        groups=[stratum if stratum is not None else "pooled"],
+                    )
+            else:
+                low_arr, up_arr, _ = cqr_engine.predict_interval(
+                    feats, np.array([e_base]), groups=group_arg
+                )
             lower_b, upper_b = float(low_arr[0]), float(up_arr[0])
         else:
             lower_b = max(0.0, round(final_hybrid - 1.645 * se_base, 4))
@@ -307,13 +416,14 @@ def run_calculation(
         ),
         "shap_drivers": shap_drivers,
         "provenance": prov_list,
+        "data_completeness": data_completeness,
         "engine_version": ENGINE_VERSION,
         "model_version": MODEL_VERSION,
         "factor_hash": factor_hash,
         "input_hash": input_hash,
         "ood_status": ood_status,
         "ood_score": round(float(ood_score), 2),
-        "raw_activities": clean,
+        "raw_activities": enriched_activities,
         "context": context,
     }
     if computation_id is not None:

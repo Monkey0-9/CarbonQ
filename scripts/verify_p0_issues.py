@@ -375,7 +375,7 @@ def verify_workstream_d():
         "P0-D1",
         "External Empirical Dataset Validation (UK DESNZ 2023)",
         has_ext_val,
-        f"(dataset: {ext_val.get('validation_dataset')}, coverage: {ext_val.get('empirical_coverage_pct')}%)",
+        f"(dataset: {ext_val.get('dataset_name')}, coverage: {ext_val.get('empirical_coverage_pct')}%)",
     )
 
     # P0-D2: Model provenance & training reproducibility
@@ -408,11 +408,19 @@ def verify_workstream_e():
 
     # Simulate production mode
     saved_env = {
-        k: os.environ.get(k) for k in ["APP_ENV", "DATABASE_URL", "JWT_SECRET", "ALLOWED_ORIGINS"]
+        k: os.environ.get(k)
+        for k in [
+            "APP_ENV",
+            "DATABASE_URL",
+            "JWT_SECRET",
+            "DOSSIER_SIGNING_KEY",
+            "ALLOWED_ORIGINS",
+        ]
     }
     os.environ["APP_ENV"] = "production"
     os.environ["DATABASE_URL"] = "postgresql+psycopg://u:p@db:5432/d"
     os.environ["JWT_SECRET"] = "a" * 32
+    os.environ["DOSSIER_SIGNING_KEY"] = "b" * 32
     os.environ["ALLOWED_ORIGINS"] = "https://app.carbonq.example.com"
     get_settings.cache_clear()
 

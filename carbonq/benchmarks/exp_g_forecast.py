@@ -242,7 +242,7 @@ def run_experiment_g(
         external_validation = {"status": f"external_eval_error: {str(e)}"}
 
     duration_sec = round(time.time() - start_time, 2)
-    evaluation_record = {
+    evaluation_record: Dict[str, Any] = {
         "evaluation_timestamp": datetime.now(timezone.utc).isoformat(),
         "model_version": FORECAST_MODEL_VERSION,
         "dataset_name": "longitudinal_population.parquet",
@@ -288,8 +288,8 @@ def run_experiment_g(
     }
 
     os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
-    with open(output_path, "w") as f:
-        json.dump(evaluation_record, f, indent=2)
+    with open(output_path, "w") as out_f:
+        json.dump(evaluation_record, out_f, indent=2)
 
     print("\n" + "=" * 80)
     print("BACKTESTING RESULTS SUMMARY:")

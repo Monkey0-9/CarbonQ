@@ -1,57 +1,115 @@
 'use client';
 
-import React, { useState } from 'react';
-import { usePathname } from 'next/navigation';
+import React, { useEffect, useState } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { SearchIcon, CalendarIcon, LocationIcon } from './Icons';
 import { CommandPalette } from './CommandPalette';
+import { useAuth } from '../lib/auth';
+import { useUI } from '../lib/ui';
+import { REGION_OPTIONS, formatDisplayDate, useAppFilter } from '../lib/filters';
+import { fetchHealth, type HealthResponse } from '../lib/api';
+
+function recentDates(days: number): string[] {
+  const out: string[] = [];
+  const now = new Date();
+  for (let i = 0; i < days; i += 1) {
+    const d = new Date(now);
+    d.setDate(now.getDate() - i);
+    out.push(d.toISOString().slice(0, 10));
+  }
+  return out;
+}
 
 export function TopBar() {
   const pathname = usePathname();
+  const router = useRouter();
+  const { profile, session, logout } = useAuth();
+  const { toggleSidebar } = useUI();
+  const { selectedDate, region, setSelectedDate, setRegion } = useAppFilter();
+
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const [selectedDate, setSelectedDate] = useState('Oct 2, 2026');
   const [dateDropdownOpen, setDateDropdownOpen] = useState(false);
-
-  const [selectedLocation, setSelectedLocation] = useState('Bengaluru, IN');
   const [locationDropdownOpen, setLocationDropdownOpen] = useState(false);
-
-  const [tierInfoOpen, setTierInfoOpen] = useState(false);
   const [modelInfoOpen, setModelInfoOpen] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [health, setHealth] = useState<HealthResponse | null>(null);
+
+  const anyPopoverOpen = dateDropdownOpen || locationDropdownOpen || modelInfoOpen || userMenuOpen;
+
+  const closePopovers = () => {
+    setDateDropdownOpen(false);
+    setLocationDropdownOpen(false);
+    setModelInfoOpen(false);
+    setUserMenuOpen(false);
+  };
+
+  // Escape closes the active popover; a click outside every popover root does
+  // the same. Without this the menus only closed by re-clicking their trigger.
+  useEffect(() => {
+    if (!anyPopoverOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closePopovers();
+    };
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Element | null;
+      if (!target?.closest?.('[data-popover-root]')) closePopovers();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('pointerdown', onPointerDown);
+    };
+  }, [anyPopoverOpen]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchHealth()
+      .then((h) => {
+        if (!cancelled) setHealth(h);
+      })
+      .catch(() => {
+        if (!cancelled) setHealth(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const getBreadcrumb = () => {
-    if (pathname === '/' || pathname === '/overview') {
-      return 'Overview';
-    }
-    if (pathname.startsWith('/activities')) {
-      return 'Track / Activities';
-    }
-    if (pathname.startsWith('/emissions')) {
-      return 'Track / Emissions';
-    }
-    if (pathname.startsWith('/insights')) {
-      return 'Analyze / Insights & Attribution';
-    }
-    if (pathname.startsWith('/forecast')) {
-      return 'Analyze / 7-Day Forecast';
-    }
-    if (pathname.startsWith('/what-if')) {
-      return 'Analyze / Counterfactual What-If';
-    }
-    if (pathname.startsWith('/assistant')) {
-      return 'Intelligence / Audit Assistant';
-    }
-    if (pathname.startsWith('/factors')) {
-      return 'Research / Factor Catalog';
-    }
-    if (pathname.startsWith('/research')) {
-      return 'Research / Validation & Benchmarks';
-    }
+    if (pathname === '/' || pathname === '/overview') return 'Overview';
+    if (pathname.startsWith('/activities')) return 'Track / Activities';
+    if (pathname.startsWith('/emissions')) return 'Track / Emissions';
+    if (pathname.startsWith('/insights')) return 'Analyze / Insights & Attribution';
+    if (pathname.startsWith('/forecast')) return 'Analyze / 7-Day Forecast';
+    if (pathname.startsWith('/what-if')) return 'Analyze / Counterfactual What-If';
+    if (pathname.startsWith('/assistant')) return 'Intelligence / Audit Assistant';
+    if (pathname.startsWith('/factors')) return 'Research / Factor Catalog';
+    if (pathname.startsWith('/research')) return 'Research / Validation & Benchmarks';
+    if (pathname.startsWith('/settings')) return 'Settings';
+    if (pathname.startsWith('/login')) return 'Authentication';
     return 'CarbonQ';
   };
+
+  const displayName = profile?.email || (session ? session.role : 'Anonymous (dev)');
+  const regionLabel = REGION_OPTIONS.find((r) => r.code === (profile?.home_region || region))?.label ?? region;
+  const modelLabel = health ? `${health.model.version} · ${health.model.status}` : 'Model status unavailable';
 
   return (
     <>
       <header className="carbonlab-topbar">
         <div className="topbar-left">
+          <button
+            type="button"
+            className="mobile-menu-btn"
+            onClick={toggleSidebar}
+            aria-label="Open navigation"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            </svg>
+          </button>
           <div className="breadcrumb-title">{getBreadcrumb()}</div>
 
           <button
@@ -61,34 +119,43 @@ export function TopBar() {
             title="Search (⌘K)"
           >
             <SearchIcon />
-            <span className="search-placeholder">
-              Search activities, factors, metrics...
-            </span>
+            <span className="search-placeholder">Search activities, factors, metrics...</span>
             <span className="search-shortcut">⌘K</span>
           </button>
         </div>
 
         <div className="topbar-right">
-          {/* Calendar Dropdown */}
-          <div style={{ position: 'relative' }}>
+          {/* Date filter — drives Overview queries */}
+          <div style={{ position: 'relative' }} data-popover-root>
             <div
               className="meta-pill date-pill"
+              role="button"
+              tabIndex={0}
+              aria-haspopup="menu"
+              aria-expanded={dateDropdownOpen}
+              aria-controls="date-menu"
               onClick={() => {
                 setDateDropdownOpen(!dateDropdownOpen);
                 setLocationDropdownOpen(false);
-                setTierInfoOpen(false);
                 setModelInfoOpen(false);
+                setUserMenuOpen(false);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setDateDropdownOpen(!dateDropdownOpen);
+                }
               }}
               style={{ cursor: 'pointer' }}
             >
               <CalendarIcon />
-              <span>{selectedDate}</span>
+              <span>{formatDisplayDate(selectedDate)}</span>
               <span className="dropdown-caret">▾</span>
             </div>
 
             {dateDropdownOpen && (
-              <div className="popover-menu" style={{ width: '150px' }}>
-                {['Oct 2, 2026', 'Oct 1, 2026', 'Sep 30, 2026', 'Sep 29, 2026', 'Sep 28, 2026'].map((d) => (
+              <div id="date-menu" role="menu" className="popover-menu" style={{ width: '170px' }}>
+                {recentDates(7).map((d) => (
                   <button
                     key={d}
                     type="button"
@@ -98,100 +165,161 @@ export function TopBar() {
                       setDateDropdownOpen(false);
                     }}
                   >
-                    {d}
+                    {formatDisplayDate(d)}
                   </button>
                 ))}
               </div>
             )}
           </div>
 
-          {/* Location Dropdown */}
-          <div style={{ position: 'relative' }}>
+          {/* Region filter — persisted to the user profile */}
+          <div style={{ position: 'relative' }} data-popover-root>
             <div
               className="meta-pill"
+              role="button"
+              tabIndex={0}
+              aria-haspopup="menu"
+              aria-expanded={locationDropdownOpen}
+              aria-controls="region-menu"
               onClick={() => {
                 setLocationDropdownOpen(!locationDropdownOpen);
                 setDateDropdownOpen(false);
-                setTierInfoOpen(false);
                 setModelInfoOpen(false);
+                setUserMenuOpen(false);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setLocationDropdownOpen(!locationDropdownOpen);
+                }
               }}
               style={{ cursor: 'pointer' }}
             >
               <LocationIcon />
-              <span>{selectedLocation}</span>
+              <span>{regionLabel}</span>
             </div>
 
             {locationDropdownOpen && (
-              <div className="popover-menu" style={{ width: '160px' }}>
-                {['Bengaluru, IN', 'New Delhi, IN', 'Mumbai, IN', 'San Francisco, US'].map((loc) => (
+              <div id="region-menu" role="menu" className="popover-menu" style={{ width: '190px' }}>
+                {REGION_OPTIONS.map((loc) => (
                   <button
-                    key={loc}
+                    key={loc.code}
                     type="button"
-                    className={`popover-item ${selectedLocation === loc ? 'active' : ''}`}
+                    className={`popover-item ${region === loc.code ? 'active' : ''}`}
                     onClick={() => {
-                      setSelectedLocation(loc);
+                      setRegion(loc.code);
                       setLocationDropdownOpen(false);
                     }}
                   >
-                    {loc}
+                    {loc.label}
                   </button>
                 ))}
               </div>
             )}
           </div>
 
-          {/* Quality Tier Pill with info popover */}
-          <div style={{ position: 'relative' }}>
+          {/* Model status — from /health, not hardcoded */}
+          <div style={{ position: 'relative' }} data-popover-root>
             <div
-              className="meta-pill"
+              className="meta-pill model-pill"
+              role="button"
+              tabIndex={0}
+              aria-haspopup="dialog"
+              aria-expanded={modelInfoOpen}
+              aria-controls="model-menu"
               onClick={() => {
-                setTierInfoOpen(!tierInfoOpen);
+                setModelInfoOpen(!modelInfoOpen);
                 setDateDropdownOpen(false);
                 setLocationDropdownOpen(false);
-                setModelInfoOpen(false);
+                setUserMenuOpen(false);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setModelInfoOpen(!modelInfoOpen);
+                }
               }}
               style={{ cursor: 'pointer' }}
             >
-              <span className="status-dot green"></span>
-              <span>PCAF Tier 2</span>
+              <span className={`status-dot ${health ? 'green' : 'blue'}`}></span>
+              <span>{health ? health.model.version : 'Model offline'}</span>
             </div>
 
-            {tierInfoOpen && (
-              <div className="popover-menu info-popover" style={{ width: '260px' }}>
+            {modelInfoOpen && (
+              <div id="model-menu" role="dialog" aria-label="Active inference engine" className="popover-menu info-popover" style={{ width: '290px' }}>
                 <div style={{ fontWeight: 700, fontSize: '12px', marginBottom: '4px', color: 'var(--text-primary)' }}>
-                  PCAF Data Quality Standard
+                  Active inference engine
                 </div>
-                <div style={{ fontSize: '11px', color: 'var(--text-secondary)', lineHeight: 1.4 }}>
-                  Current Score: <strong>Tier 2 (Adapted)</strong>. 75% telemetry verified via OBD-II sensors and smart meters; 25% verified receipts.
+                <div style={{ fontSize: '11px', color: 'var(--text-secondary)', lineHeight: 1.45 }}>
+                  {health ? (
+                    <>
+                      <strong>{health.model.version}</strong> ({health.model.status}).{' '}
+                      Factor registry {health.factor_registry.factors_loaded} factors ·{' '}
+                      {health.factor_registry.hash.slice(0, 12)}… · DB {health.database.status}{' '}
+                      {health.database.latency_ms !== null ? `(${health.database.latency_ms} ms)` : ''}.
+                    </>
+                  ) : (
+                    'The /health probe is unreachable. Start the backend to load live provenance.'
+                  )}
                 </div>
               </div>
             )}
           </div>
 
-          {/* Model Status Pill with info popover */}
-          <div style={{ position: 'relative' }}>
+          {/* Identity */}
+          <div style={{ position: 'relative' }} data-popover-root>
             <div
               className="meta-pill"
+              role="button"
+              tabIndex={0}
+              aria-haspopup="menu"
+              aria-expanded={userMenuOpen}
+              aria-controls="user-menu"
               onClick={() => {
-                setModelInfoOpen(!modelInfoOpen);
+                if (!session) {
+                  router.push('/login');
+                  return;
+                }
+                setUserMenuOpen(!userMenuOpen);
                 setDateDropdownOpen(false);
                 setLocationDropdownOpen(false);
-                setTierInfoOpen(false);
+                setModelInfoOpen(false);
               }}
-              style={{ cursor: 'pointer' }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setUserMenuOpen(!userMenuOpen);
+                }
+              }}
+              style={{ cursor: 'pointer', maxWidth: '220px' }}
+              title={displayName}
             >
-              <span className="status-dot blue"></span>
-              <span>Hybrid-XGB v1.3 Online</span>
+              <span className="status-dot green"></span>
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {displayName}
+              </span>
             </div>
 
-            {modelInfoOpen && (
-              <div className="popover-menu info-popover" style={{ width: '270px' }}>
-                <div style={{ fontWeight: 700, fontSize: '12px', marginBottom: '4px', color: 'var(--text-primary)' }}>
-                  Active Inference Engine
+            {userMenuOpen && session && (
+              <div id="user-menu" role="menu" className="popover-menu" style={{ width: '220px' }}>
+                <div style={{ padding: '8px 12px', fontSize: '11px', color: 'var(--text-tertiary)' }}>
+                  Role: {profile?.role || session.role}
+                  {profile?.home_region ? ` · ${profile.home_region}` : ''}
                 </div>
-                <div style={{ fontSize: '11px', color: 'var(--text-secondary)', lineHeight: 1.4 }}>
-                  <strong>Hybrid-XGB v1.3</strong> (Physics-bounded + LightGBM residual + 90% CQR calibration). Latency: 18ms. AST circuit breaker active.
-                </div>
+                <Link href="/settings" className="popover-item" onClick={() => setUserMenuOpen(false)}>
+                  Settings
+                </Link>
+                <button
+                  type="button"
+                  className="popover-item"
+                  onClick={() => {
+                    logout();
+                    setUserMenuOpen(false);
+                    router.replace('/login');
+                  }}
+                >
+                  Sign out
+                </button>
               </div>
             )}
           </div>

@@ -8,7 +8,7 @@ interface LedgerItem {
   id: string;
   time: string;
   title: string;
-  category: 'Transport' | 'Electricity' | 'Diet' | 'Waste';
+  category: 'Transport' | 'Electricity' | 'Diet' | 'Waste' | 'Consumption';
   subtitle: string;
   co2e: string;
   activityData: string;
@@ -20,125 +20,74 @@ interface LedgerItem {
   hash: string;
 }
 
-const ledgerItems: LedgerItem[] = [
-  {
-    id: '1',
-    time: '08:20',
-    title: 'Petrol Car Commute',
-    category: 'Transport',
-    subtitle: '18 km · ARAI BS-VI Type Approval · Tier 3 OBD-II',
-    co2e: '2.56 kg CO₂e',
-    activityData: '18 km',
-    emissionFactor: '0.142 kg CO₂e / km',
-    sourceAuthority: 'ARAI BS-VI Type Approval',
-    regionYear: 'India / 2026',
-    uncertainty: '± 0.17 kg',
-    calcTrace: '18 × 0.142 = 2.56 kg CO₂e',
-    hash: '4fbb09346b6be8a3016489cc797',
-  },
-  {
-    id: '2',
-    time: '10:15',
-    title: 'Electricity (Workstation Baseload)',
-    category: 'Electricity',
-    subtitle: '3.5 kWh · CEA v22.0 Unified Grid · Tier 2 Bill',
-    co2e: '2.51 kg CO₂e',
-    activityData: '3.5 kWh',
-    emissionFactor: '0.716 kg CO₂e / kWh',
-    sourceAuthority: 'Central Electricity Authority (CEA) v22.0',
-    regionYear: 'India / 2026',
-    uncertainty: '± 0.11 kg',
-    calcTrace: '3.5 × 0.716 = 2.51 kg CO₂e',
-    hash: '77ac08ef9182390a1bc724018',
-  },
-  {
-    id: '3',
-    time: '13:30',
-    title: 'Lunch (Lacto-Vegetarian Meal)',
-    category: 'Diet',
-    subtitle: '1 day · NIN IFCT 2017 & Poore-Nemecek · Tier 1 Diary',
-    co2e: '0.62 kg CO₂e',
-    activityData: '1 meal',
-    emissionFactor: '0.620 kg CO₂e / meal',
-    sourceAuthority: 'NIN IFCT 2017 & Poore-Nemecek',
-    regionYear: 'India / 2026',
-    uncertainty: '± 0.05 kg',
-    calcTrace: '1 × 0.620 = 0.62 kg CO₂e',
-    hash: '9012a4b88019fe213459ac',
-  },
-  {
-    id: '4',
-    time: '18:45',
-    title: 'Metro Rail Transit Return',
-    category: 'Transport',
-    subtitle: '15 km · BMRCL Metro Disclosures · Tier 3 Smart Card',
-    co2e: '0.57 kg CO₂e',
-    activityData: '15 km',
-    emissionFactor: '0.038 kg CO₂e / km',
-    sourceAuthority: 'Urban Rapid Transit BMRCL Disclosures',
-    regionYear: 'India / 2026',
-    uncertainty: '± 0.04 kg',
-    calcTrace: '15 × 0.038 = 0.57 kg CO₂e',
-    hash: '12e89f81a7493b821099ff',
-  },
-  {
-    id: '5',
-    time: '21:00',
-    title: 'Municipal Solid Waste',
-    category: 'Waste',
-    subtitle: '0.8 kg · CPCB 2023 Guidelines · Tier 1 Estimate',
-    co2e: '0.39 kg CO₂e',
-    activityData: '0.8 kg',
-    emissionFactor: '0.4875 kg CO₂e / kg',
-    sourceAuthority: 'CPCB 2023 Guidelines',
-    regionYear: 'India / 2026',
-    uncertainty: '± 0.04 kg',
-    calcTrace: '0.8 × 0.4875 = 0.39 kg CO₂e',
-    hash: '5561a09d3c22019ff8812a',
-  },
-];
+const CATEGORY_MAP: Record<string, LedgerItem['category']> = {
+  transport: 'Transport',
+  electricity: 'Electricity',
+  food: 'Diet',
+  diet: 'Diet',
+  waste: 'Waste',
+  consumption: 'Consumption',
+};
+
+/** Year the activity actually belongs to, not the hardcoded build year. */
+function ledgerYear(value: string | null | undefined): string {
+  const match = /^(\d{4})/.exec(value ?? '');
+  return match ? match[1] : String(new Date().getFullYear());
+}
 
 export default function EmissionsPage() {
-  const [items, setItems] = useState<LedgerItem[]>(ledgerItems);
+  const [items, setItems] = useState<LedgerItem[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
-  const [selectedItemId, setSelectedItemId] = useState<string>(ledgerItems[0].id);
+  const [selectedItemId, setSelectedItemId] = useState<string>('');
   const [copied, setCopied] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
+    setLoading(true);
+    setError(null);
     fetchActivities({ limit: 50 })
       .then((res) => {
-        if (!cancelled && res.items && res.items.length > 0) {
-          const mapped: LedgerItem[] = res.items.map((act) => {
-            const catFormatted = (act.category.charAt(0).toUpperCase() + act.category.slice(1).toLowerCase()) as LedgerItem['category'];
-            const efRatio = act.normalized_quantity > 0 ? (act.co2e_kg / act.normalized_quantity) : 0.142;
-            return {
-              id: act.id,
-              time: act.created_at ? new Date(act.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }) : '12:00',
-              title: act.activity_type.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
-              category: (['Transport', 'Electricity', 'Diet', 'Waste'].includes(catFormatted) ? catFormatted : 'Transport') as LedgerItem['category'],
-              subtitle: `${act.raw_quantity} ${act.raw_unit} · ${act.factor_source || 'Certified Registry'} · ${act.quality_grade}`,
-              co2e: `${act.co2e_kg.toFixed(2)} kg CO₂e`,
-              activityData: `${act.raw_quantity} ${act.raw_unit}`,
-              emissionFactor: `${efRatio.toFixed(4)} kg CO₂e / ${act.normalized_unit}`,
-              sourceAuthority: act.factor_source || 'Central Authority / IPCC',
-              regionYear: `${act.location || 'India'} / 2026`,
-              uncertainty: `± ${(act.uncertainty_kg || 0).toFixed(2)} kg`,
-              calcTrace: `${act.raw_quantity} × ${efRatio.toFixed(4)} = ${act.co2e_kg.toFixed(2)} kg CO₂e`,
-              hash: (act.idempotency_key || act.id).slice(0, 24),
-            };
-          });
-          setItems(mapped);
-          setSelectedItemId(mapped[0].id);
+        if (cancelled) return;
+        const mapped: LedgerItem[] = (res.items || []).map((act) => {
+          const catKey = (act.category || '').toLowerCase();
+          const category = CATEGORY_MAP[catKey] ?? 'Transport';
+          const efRatio = act.normalized_quantity > 0 ? (act.co2e_kg / act.normalized_quantity) : 0;
+          return {
+            id: act.id,
+            time: act.created_at ? new Date(act.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }) : '—',
+            title: act.activity_type.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+            category,
+            subtitle: `${act.raw_quantity} ${act.raw_unit} · ${act.factor_source || 'Certified Registry'} · ${act.quality_grade}`,
+            co2e: `${act.co2e_kg.toFixed(2)} kg CO₂e`,
+            activityData: `${act.raw_quantity} ${act.raw_unit}`,
+            emissionFactor: `${efRatio.toFixed(4)} kg CO₂e / ${act.normalized_unit}`,
+            sourceAuthority: act.factor_source || 'Central Authority / IPCC',
+            regionYear: `${act.location || 'India'} / ${ledgerYear(act.activity_date || act.created_at)}`,
+            uncertainty: `± ${(act.uncertainty_kg || 0).toFixed(2)} kg`,
+            calcTrace: `${act.raw_quantity} × ${efRatio.toFixed(4)} = ${act.co2e_kg.toFixed(2)} kg CO₂e`,
+            hash: (act.idempotency_key || act.id).slice(0, 24),
+          };
+        });
+        setItems(mapped);
+        if (mapped.length > 0) setSelectedItemId(mapped[0].id);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setItems([]);
+          setError(err instanceof Error ? err.message : 'Unable to load emissions ledger.');
         }
       })
-      .catch(() => {});
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
     return () => {
       cancelled = true;
     };
   }, []);
 
-  const selectedItem = items.find((i) => i.id === selectedItemId) || items[0] || ledgerItems[0];
+  const selectedItem = items.find((i) => i.id === selectedItemId) || items[0] || null;
 
   const handleCopyHash = () => {
     if (selectedItem?.hash) {
@@ -163,15 +112,8 @@ export default function EmissionsPage() {
         </p>
       </div>
 
-      {/* 3-Column Layout */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: '200px 1fr 340px',
-          gap: '20px',
-          alignItems: 'start',
-        }}
-      >
+      {/* 3-Column Layout (collapses to a single column via globals.css) */}
+      <div className="emissions-grid">
         {/* Column 1: Filters */}
         <div className="card-box" style={{ padding: '16px' }}>
           <div className="card-eyebrow" style={{ marginBottom: '12px' }}>
@@ -206,76 +148,31 @@ export default function EmissionsPage() {
                   cursor: 'pointer',
                 }}
               >
-                All Categories
+                All Categories ({items.length})
               </button>
-              <button
-                type="button"
-                onClick={() => setSelectedCategory('Transport')}
-                style={{
-                  textAlign: 'left',
-                  padding: '7px 10px',
-                  borderRadius: 'var(--radius-sm)',
-                  border: 'none',
-                  fontSize: '12.5px',
-                  fontWeight: selectedCategory === 'Transport' ? 700 : 500,
-                  backgroundColor: selectedCategory === 'Transport' ? '#0F172A' : 'transparent',
-                  color: selectedCategory === 'Transport' ? '#FFFFFF' : 'var(--text-secondary)',
-                  cursor: 'pointer',
-                }}
-              >
-                Transport (5)
-              </button>
-              <button
-                type="button"
-                onClick={() => setSelectedCategory('Electricity')}
-                style={{
-                  textAlign: 'left',
-                  padding: '7px 10px',
-                  borderRadius: 'var(--radius-sm)',
-                  border: 'none',
-                  fontSize: '12.5px',
-                  fontWeight: selectedCategory === 'Electricity' ? 700 : 500,
-                  backgroundColor: selectedCategory === 'Electricity' ? '#0F172A' : 'transparent',
-                  color: selectedCategory === 'Electricity' ? '#FFFFFF' : 'var(--text-secondary)',
-                  cursor: 'pointer',
-                }}
-              >
-                Electricity (3)
-              </button>
-              <button
-                type="button"
-                onClick={() => setSelectedCategory('Diet')}
-                style={{
-                  textAlign: 'left',
-                  padding: '7px 10px',
-                  borderRadius: 'var(--radius-sm)',
-                  border: 'none',
-                  fontSize: '12.5px',
-                  fontWeight: selectedCategory === 'Diet' ? 700 : 500,
-                  backgroundColor: selectedCategory === 'Diet' ? '#0F172A' : 'transparent',
-                  color: selectedCategory === 'Diet' ? '#FFFFFF' : 'var(--text-secondary)',
-                  cursor: 'pointer',
-                }}
-              >
-                Diet (3)
-              </button>
-              <button
-                type="button"
-                onClick={() => setSelectedCategory('Waste')}
-                style={{
-                  textAlign: 'left',
-                  padding: '7px 10px',
-                  borderRadius: 'var(--radius-sm)',
-                  border: 'none',
-                  fontSize: '12.5px',
-                  fontWeight: selectedCategory === 'Waste' ? 700 : 500,
-                  backgroundColor: selectedCategory === 'Waste' ? '#0F172A' : 'transparent',
-                  color: selectedCategory === 'Waste' ? '#FFFFFF' : 'var(--text-secondary)',
-                  cursor: 'pointer',
-                }}
-              >
-                Waste (1)
-              </button>
+              {(['Transport', 'Electricity', 'Diet', 'Waste', 'Consumption'] as const).map((cat) => {
+                const count = items.filter((i) => i.category === cat).length;
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setSelectedCategory(cat)}
+                    style={{
+                      textAlign: 'left',
+                      padding: '7px 10px',
+                      borderRadius: 'var(--radius-sm)',
+                      border: 'none',
+                      fontSize: '12.5px',
+                      fontWeight: selectedCategory === cat ? 700 : 500,
+                      backgroundColor: selectedCategory === cat ? '#0F172A' : 'transparent',
+                      color: selectedCategory === cat ? '#FFFFFF' : 'var(--text-secondary)',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {cat} ({count})
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -300,6 +197,31 @@ export default function EmissionsPage() {
 
         {/* Column 2: Chronological Activity Stream */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          {error && (
+            <div
+              role="alert"
+              style={{
+                backgroundColor: '#FEF2F2',
+                border: '1px solid #FECACA',
+                color: '#B91C1C',
+                borderRadius: 'var(--radius-sm)',
+                padding: '12px 16px',
+                fontSize: '13px',
+              }}
+            >
+              {error}
+            </div>
+          )}
+          {loading && (
+            <div className="card-box" style={{ padding: '24px', fontSize: '13px', color: 'var(--text-secondary)' }}>
+              Loading emissions ledger…
+            </div>
+          )}
+          {!loading && !error && filteredItems.length === 0 && (
+            <div className="card-box" style={{ padding: '24px', fontSize: '13px', color: 'var(--text-secondary)' }}>
+              No activities logged{selectedCategory !== 'All' ? ` in ${selectedCategory}` : ''}. Log an activity to inspect its factor provenance.
+            </div>
+          )}
           {filteredItems.map((item) => {
             const isSelected = item.id === selectedItemId;
             return (
@@ -368,7 +290,13 @@ export default function EmissionsPage() {
         </div>
 
         {/* Column 3: Factor Provenance Drawer for Selected Item */}
-        <div className="card-box" style={{ position: 'sticky', top: '76px' }}>
+        <div className="card-box emissions-provenance">
+          {!selectedItem ? (
+            <div style={{ fontSize: '12.5px', color: 'var(--text-secondary)' }}>
+              Select an activity to inspect its emission factor lineage and deterministic calculation trace.
+            </div>
+          ) : (
+            <>
           <div
             style={{
               fontSize: '13px',
@@ -469,6 +397,8 @@ export default function EmissionsPage() {
               <span>{copied ? 'Copied!' : 'Copy'}</span>
             </button>
           </div>
+            </>
+          )}
 
         </div>
       </div>

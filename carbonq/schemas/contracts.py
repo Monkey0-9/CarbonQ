@@ -70,6 +70,44 @@ class FactorProvenance(BaseModel):
     citation: Optional[str] = Field(None, description="Formal audit citation string")
 
 
+class ReconstructedChannelEstimate(BaseModel):
+    """One advisory neural reconstruction of an unreported activity channel."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    channel: str = Field(..., description="Canonical activity channel identifier")
+    label: str = Field(..., description="Human-readable channel name")
+    reconstructed_quantity: float = Field(..., ge=0.0, description="Reconstructed quantity")
+    unit: str = Field(..., description="Physical unit of the reconstructed quantity")
+    ef_kg_per_unit: float = Field(..., ge=0.0, description="Emission factor applied")
+    kg_co2e: float = Field(..., ge=0.0, description="Advisory kg CO2e (excluded from totals)")
+
+
+class DataCompleteness(BaseModel):
+    """Data-quality disclosure for unreported channels (ISO 14064-1 style).
+
+    These estimates are advisory: they are deliberately excluded from
+    ``baseline_co2e`` and ``final_hybrid_co2e`` so that a model guess can never
+    inflate an audited footprint.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    model_loaded: bool = Field(..., description="True when a trained checkpoint was used")
+    model_version: str = Field(..., description="Checkpoint registry identifier")
+    channels_reported: List[str] = Field(..., description="Channels present in this calculation")
+    channels_not_reported: List[str] = Field(..., description="Channels reconstructed or skipped")
+    coverage_pct: float = Field(..., ge=0.0, le=100.0, description="Reported channel coverage")
+    estimated_unreported_kg_co2e: float = Field(
+        ..., ge=0.0, description="Advisory kg CO2e attributable to unreported channels"
+    )
+    reconstructions: List[ReconstructedChannelEstimate] = Field(default_factory=list)
+    suppression_reason: Optional[str] = Field(
+        None, description="Why estimation was withheld (missing checkpoint, FAR_OOD)"
+    )
+    advisory_notice: str = Field(..., description="Mandatory disclosure text for consumers")
+
+
 # --- Primary Immutable Contract ---
 
 
@@ -90,6 +128,13 @@ class ImmutableCarbonComputationContract(BaseModel):
     conformal_uncertainty: ConformalUncertainty
     shap_drivers: List[ShapDriver]
     provenance: List[FactorProvenance]
+    data_completeness: Optional[DataCompleteness] = Field(
+        None,
+        description=(
+            "Advisory neural reconstruction of unreported activity channels. "
+            "Excluded from baseline_co2e and final_hybrid_co2e by construction."
+        ),
+    )
     computation_hash: Optional[str] = None
     engine_version: Optional[str] = Field(
         "1.3.0", description="Canonical computation engine semantic version"

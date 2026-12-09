@@ -325,9 +325,9 @@ def update_activity(
 
     try:
         if target_fid:
-            factor = registry.get_factor(target_fid)
+            factor = registry.get_factor(str(target_fid))
         else:
-            factor = registry.find_factor(target_category, target_type)
+            factor = registry.find_factor(str(target_category), str(target_type))
     except KeyError as e:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e))
 

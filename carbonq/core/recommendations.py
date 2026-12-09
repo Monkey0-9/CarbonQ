@@ -15,7 +15,7 @@ from carbonq.schemas.contracts import (
 )
 
 # Standard decarbonization transition templates
-TRANSITION_CATALOG = [
+TRANSITION_CATALOG: List[Dict[str, Any]] = [
     # --- Transport Transitions ---
     {
         "id": "trans-ev-shift",

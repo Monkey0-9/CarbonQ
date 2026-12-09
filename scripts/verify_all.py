@@ -41,11 +41,11 @@ def main():
     gates = [
         (
             "1. Ruff Code Quality Linting",
-            [py, "-m", "ruff", "check", "carbonq", "backend", "scripts", "tests"],
+            [py, "-m", "ruff", "check", "carbonq", "scripts", "tests"],
         ),
         (
             "2. Ruff Formatting Check",
-            [py, "-m", "ruff", "format", "--check", "carbonq", "backend", "scripts", "tests"],
+            [py, "-m", "ruff", "format", "--check", "carbonq", "scripts", "tests"],
         ),
         (
             "3. Mypy Static Type Checking",

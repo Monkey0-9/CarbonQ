@@ -59,55 +59,188 @@ function detailToMessage(body: unknown, fallback: string): string {
 
 let authToken: string | null = null;
 
+export const TOKEN_STORAGE_KEY = 'carbonq_token';
+export const USER_STORAGE_KEY = 'carbonq_user';
+
 export function setAuthToken(token: string | null): void {
   authToken = token;
+  if (typeof window !== 'undefined') {
+    if (token) window.localStorage.setItem(TOKEN_STORAGE_KEY, token);
+    else window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+  }
+}
+
+export function loadStoredAuth(): { token: string | null; user: AuthTokenResponse | null } {
+  if (typeof window === 'undefined') return { token: null, user: null };
+  const token = window.localStorage.getItem(TOKEN_STORAGE_KEY);
+  const rawUser = window.localStorage.getItem(USER_STORAGE_KEY);
+  let user: AuthTokenResponse | null = null;
+  if (rawUser) {
+    try {
+      user = JSON.parse(rawUser) as AuthTokenResponse;
+    } catch {
+      user = null;
+    }
+  }
+  if (token) authToken = token;
+  return { token, user };
+}
+
+export function persistSession(session: AuthTokenResponse): void {
+  setAuthToken(session.access_token);
+  if (typeof window !== 'undefined') {
+    window.localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(session));
+  }
+}
+
+export function clearSession(): void {
+  setAuthToken(null);
+  if (typeof window !== 'undefined') window.localStorage.removeItem(USER_STORAGE_KEY);
+}
+
+const RETRYABLE_STATUS = new Set([429, 500, 502, 503, 504]);
+const MAX_GET_ATTEMPTS = 3;
+
+function authHeader(): Record<string, string> {
+  const token =
+    authToken ??
+    (typeof window !== 'undefined' ? window.localStorage.getItem(TOKEN_STORAGE_KEY) : null);
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+let refreshPromise: Promise<AuthTokenResponse | null> | null = null;
+
+/**
+ * Exchanges the current access token for a fresh one.
+ *
+ * The backend token lives 15 minutes, so a browser session outlives it.
+ * Concurrent callers share one in-flight request: a burst of 401s must not
+ * stampede /auth/refresh and invalidate the token it just minted.
+ */
+export function refreshAccessToken(): Promise<AuthTokenResponse | null> {
+  if (refreshPromise) return refreshPromise;
+  const token =
+    authToken ??
+    (typeof window !== 'undefined' ? window.localStorage.getItem(TOKEN_STORAGE_KEY) : null);
+  if (!token) return Promise.resolve(null);
+
+  const attempt = (async (): Promise<AuthTokenResponse | null> => {
+    try {
+      const response = await fetch(`${API_BASE}/api/v1/auth/refresh`, {
+        method: 'POST',
+        headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
+        cache: 'no-store',
+      });
+      if (!response.ok) return null;
+      const session = (await response.json()) as AuthTokenResponse;
+      persistSession(session);
+      return session;
+    } catch {
+      return null;
+    }
+  })();
+
+  refreshPromise = attempt;
+  void attempt.finally(() => {
+    if (refreshPromise === attempt) refreshPromise = null;
+  });
+  return attempt;
+}
+
+// A dashboard page fans out into several panels that often ask for the same
+// resource. Sharing the in-flight promise avoids duplicate traffic and keeps
+// those panels consistent with one another.
+const inFlightGets = new Map<string, Promise<unknown>>();
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function performRequest<T>(
+  path: string,
+  init: RequestInit | undefined,
+  isGet: boolean
+): Promise<T> {
+  let attempt = 0;
+  let refreshed = false;
+
+  while (attempt < MAX_GET_ATTEMPTS) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    let response: Response;
+    try {
+      response = await fetch(`${API_BASE}${path}`, {
+        ...init,
+        signal: controller.signal,
+        headers: {
+          Accept: 'application/json',
+          ...authHeader(),
+          ...(init?.headers ?? {}),
+        },
+        cache: 'no-store',
+      });
+    } catch (cause) {
+      clearTimeout(timeout);
+      // Only idempotent reads are retried; a mutation must never be replayed
+      // because the client cannot know whether the first attempt committed.
+      if (isGet && attempt < MAX_GET_ATTEMPTS - 1) {
+        attempt += 1;
+        await sleep(250 * 2 ** (attempt - 1));
+        continue;
+      }
+      const aborted = cause instanceof DOMException && cause.name === 'AbortError';
+      throw new ApiError(
+        aborted
+          ? `The API did not respond within ${REQUEST_TIMEOUT_MS / 1000} seconds.`
+          : `Cannot reach the CarbonQ API at ${API_BASE}. Start the backend with "python -m uvicorn carbonq.api.main:app".`,
+        0
+      );
+    }
+    clearTimeout(timeout);
+
+    // A mid-session token expiry must not reach the UI as a 401: refresh once
+    // and replay the exact same request with the new bearer token.
+    if (response.status === 401 && !refreshed && !path.startsWith('/api/v1/auth/')) {
+      refreshed = true;
+      const session = await refreshAccessToken();
+      if (session) continue;
+    }
+
+    if (!response.ok) {
+      if (isGet && RETRYABLE_STATUS.has(response.status) && attempt < MAX_GET_ATTEMPTS - 1) {
+        attempt += 1;
+        await sleep(250 * 2 ** (attempt - 1));
+        continue;
+      }
+      const body = await response.json().catch(() => null);
+      throw new ApiError(
+        detailToMessage(body, `Request failed with status ${response.status}.`),
+        response.status
+      );
+    }
+
+    return (await response.json()) as T;
+  }
+
+  // The loop either returns or throws; this satisfies exhaustive typing.
+  throw new ApiError('Request failed after retries.', 0);
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const isGet = (init?.method ?? 'GET').toUpperCase() === 'GET';
 
-  const authHeaders: Record<string, string> = {};
-  if (authToken) {
-    authHeaders['Authorization'] = `Bearer ${authToken}`;
-  } else if (typeof window !== 'undefined') {
-    const stored = window.localStorage.getItem('carbonq_token');
-    if (stored) authHeaders['Authorization'] = `Bearer ${stored}`;
+  if (isGet) {
+    const existing = inFlightGets.get(path);
+    if (existing) return existing as Promise<T>;
   }
 
-  let response: Response;
-  try {
-    response = await fetch(`${API_BASE}${path}`, {
-      ...init,
-      signal: controller.signal,
-      headers: {
-        Accept: 'application/json',
-        ...authHeaders,
-        ...(init?.headers ?? {}),
-      },
-      cache: 'no-store',
-    });
-  } catch (cause) {
-    const aborted = cause instanceof DOMException && cause.name === 'AbortError';
-    throw new ApiError(
-      aborted
-        ? `The API did not respond within ${REQUEST_TIMEOUT_MS / 1000} seconds.`
-        : `Cannot reach the CarbonQ API at ${API_BASE}. Start the backend with "python -m uvicorn carbonq.api.main:app".`,
-      0
-    );
-  } finally {
-    clearTimeout(timeout);
+  const promise = performRequest<T>(path, init, isGet);
+  if (isGet) {
+    inFlightGets.set(path, promise);
+    const release = () => inFlightGets.delete(path);
+    promise.then(release, release);
   }
-
-  if (!response.ok) {
-    const body = await response.json().catch(() => null);
-    throw new ApiError(
-      detailToMessage(body, `Request failed with status ${response.status}.`),
-      response.status
-    );
-  }
-
-  return (await response.json()) as T;
+  return promise;
 }
 
 function postJson<T>(path: string, body: unknown): Promise<T> {
@@ -275,4 +408,58 @@ export function fetchOperationReceipts(limit = 20): Promise<ReceiptSummaryItem[]
 
 export function fetchOperationAuditEvents(limit = 25): Promise<AuditLogItem[]> {
   return request<AuditLogItem[]>(`/api/v1/operations/audit-events?limit=${limit}`);
+}
+
+export interface AuthTokenResponse {
+  access_token: string;
+  token_type: string;
+  user_id: string;
+  role: string;
+}
+
+export interface CurrentUser {
+  user_id: string;
+  email?: string;
+  role: string;
+  home_region?: string;
+  mode?: string;
+}
+
+export function login(payload: { email: string; password: string }): Promise<AuthTokenResponse> {
+  return postJson<AuthTokenResponse>('/api/v1/auth/login', payload);
+}
+
+export function register(payload: {
+  email: string;
+  password: string;
+  home_region?: string;
+}): Promise<AuthTokenResponse> {
+  return postJson<AuthTokenResponse>('/api/v1/auth/register', payload);
+}
+
+export function fetchMe(): Promise<CurrentUser> {
+  return request<CurrentUser>('/api/v1/auth/me');
+}
+
+export function updateProfile(payload: { home_region: string }): Promise<CurrentUser> {
+  return request<CurrentUser>('/api/v1/auth/me', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+}
+
+export interface ResearchArtifactsResponse {
+  available_artifacts: string[];
+  missing_artifacts: string[];
+  models: Array<Record<string, unknown>> | null;
+  ablation: Array<Record<string, unknown>> | null;
+  uncertainty: Array<Record<string, unknown>> | null;
+  ood_benchmark: Record<string, unknown> | null;
+  benchmark_summary: Record<string, unknown> | null;
+  external_validation: Record<string, unknown> | null;
+}
+
+export function fetchResearchArtifacts(): Promise<ResearchArtifactsResponse> {
+  return request<ResearchArtifactsResponse>('/api/v1/research/artifacts');
 }

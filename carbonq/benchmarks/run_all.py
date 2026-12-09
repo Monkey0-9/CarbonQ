@@ -127,7 +127,7 @@ def main():
 
     # 7. Ablation Study (A0 - A5)
     print(">>> Running Scientific Component Ablation Study (A0 - A5)...")
-    df_abl, abl_metrics = run_ablation_study(train_df, test_df)
+    df_abl, abl_metrics = run_ablation_study(train_df, calib_df, test_df)
     print("\n[ABLATION STUDY A0-A5: COMPONENT ISOLATION TABLE]")
     print(df_abl.to_markdown(index=False))
     df_abl.to_csv(os.path.join(results_dir, "ablation.csv"), index=False)

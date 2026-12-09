@@ -409,17 +409,17 @@ def test_mock_ollama_flag_is_honoured(monkeypatch):
     from carbonq.assistant import ollama_client
 
     monkeypatch.setenv("OLLAMA_ENABLED", "false")
-    assert ollama_client._mock_ollama_enabled() is True
+    assert ollama_client._is_ollama_offline() is True
 
     monkeypatch.setenv("OLLAMA_ENABLED", "FALSE")
-    assert ollama_client._mock_ollama_enabled() is True
+    assert ollama_client._is_ollama_offline() is True
 
     monkeypatch.setenv("OLLAMA_ENABLED", "true")
-    assert ollama_client._mock_ollama_enabled() is False
+    assert ollama_client._is_ollama_offline() is False
 
     monkeypatch.delenv("OLLAMA_ENABLED", raising=False)
     # Default is offline-safe: no .env in CI, Settings default False.
-    assert ollama_client._mock_ollama_enabled() is True
+    assert ollama_client._is_ollama_offline() is True
 
 
 def test_mock_ollama_drives_deterministic_fallback(monkeypatch):

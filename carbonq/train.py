@@ -14,6 +14,8 @@ from carbonq.data_engine.synthetic_generator import generate_longitudinal_datase
 from carbonq.models.carbon_autoencoder import ACTIVITY_COLS, CarbonImputer
 from carbonq.models.cqr_uncertainty import ConformalQuantileCalibrator
 from carbonq.models.hybrid_residual import RESIDUAL_FEATURE_COLS, HybridResidualEngine
+from carbonq.models.ood_detector import OutOfDistributionDetector
+from carbonq.models.stratum_classifier import StratumClassifier
 
 CHECKPOINT_DIR = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "checkpoints"
@@ -100,6 +102,33 @@ def run_training_pipeline(num_personas: int = 1000, num_days: int = 365):
     cqr_ckpt = os.path.join(CHECKPOINT_DIR, "cqr_calibrator.pkl")
     cqr_calibrator.save(cqr_ckpt)
     print(f"Saved CQR Calibrator checkpoint to {cqr_ckpt}")
+
+    # 4b. Fit the OOD manifold on the training population. Serving prefers this
+    # data-derived detector over the static prior so OOD thresholds describe the
+    # deployed feature distribution rather than hand-tuned means.
+    print("Fitting Mahalanobis OOD detector on training population...")
+    ood_detector = OutOfDistributionDetector.fit_from_data(
+        X_train, feature_names=RESIDUAL_FEATURE_COLS
+    )
+    ood_ckpt = os.path.join(CHECKPOINT_DIR, "ood_detector.pkl")
+    ood_detector.save(ood_ckpt)
+    print(f"Saved OOD detector checkpoint to {ood_ckpt}")
+
+    # 4c. Fit the neural stratum classifier. Mondrian conformal conditioning is
+    # only applied when a stratum is known; serving requests rarely carry one,
+    # so learn it from the same residual features instead of falling back to
+    # pooled (marginal) coverage silently.
+    print("Training neural stratum classifier (MLP 64-32)...")
+    stratum_classifier = StratumClassifier()
+    stratum_classifier.fit(X_train, train_df["stratum"].values)
+    stratum_ckpt = os.path.join(CHECKPOINT_DIR, "stratum_classifier.pkl")
+    stratum_classifier.save(stratum_ckpt)
+    train_acc = stratum_classifier.score(X_train, train_df["stratum"].values)
+    test_acc = stratum_classifier.score(X_test, test_df["stratum"].values)
+    print(
+        f"Saved stratum classifier to {stratum_ckpt} "
+        f"(train acc {train_acc:.3f} | participant-disjoint test acc {test_acc:.3f})"
+    )
 
     # 5. Train Carbon-Weighted Autoencoder Imputer
     print("Training Carbon-Weighted Autoencoder Imputer on activity vectors...")

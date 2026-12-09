@@ -3,6 +3,8 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useAuth } from '../lib/auth';
+import { useUI } from '../lib/ui';
 import {
   LogoIcon,
   OverviewIcon,
@@ -30,9 +32,7 @@ interface NavSection {
 
 const navSections: NavSection[] = [
   {
-    items: [
-      { name: 'Overview', href: '/', icon: OverviewIcon },
-    ],
+    items: [{ name: 'Overview', href: '/', icon: OverviewIcon }],
   },
   {
     header: 'TRACK',
@@ -51,9 +51,7 @@ const navSections: NavSection[] = [
   },
   {
     header: 'INTELLIGENCE',
-    items: [
-      { name: 'Audit Assistant', href: '/assistant', icon: AssistantIcon },
-    ],
+    items: [{ name: 'Audit Assistant', href: '/assistant', icon: AssistantIcon }],
   },
   {
     header: 'RESEARCH',
@@ -64,67 +62,101 @@ const navSections: NavSection[] = [
   },
 ];
 
+function initialsFor(email: string | undefined): string {
+  if (!email) return '?';
+  const local = email.split('@')[0] ?? '';
+  const parts = local.split(/[._-]+/).filter(Boolean);
+  const letters = parts.length > 1 ? parts[0][0] + parts[1][0] : local.slice(0, 2);
+  return letters.toUpperCase() || '?';
+}
+
 export function Sidebar() {
   const pathname = usePathname();
+  const { profile, session } = useAuth();
+  const { sidebarOpen, setSidebarOpen } = useUI();
 
   const isCurrentActive = (href: string) => {
     if (href === '/') return pathname === '/' || pathname === '/overview';
     return pathname.startsWith(href);
   };
 
+  const email = profile?.email || session?.user_id;
+  const displayName = email || 'Anonymous operator';
+  const roleLabel = profile?.role
+    ? `${profile.role.charAt(0).toUpperCase()}${profile.role.slice(1)}`
+    : session
+      ? session.role
+      : 'Development mode';
+
   return (
-    <aside className="carbonlab-sidebar">
-      {/* Brand box */}
-      <div className="sidebar-brand">
-        <div className="brand-logo-wrap">
-          <LogoIcon />
-          <span className="brand-title">CARBONQ</span>
+    <>
+      <div
+        className={`sidebar-scrim ${sidebarOpen ? 'visible' : ''}`}
+        onClick={() => setSidebarOpen(false)}
+        aria-hidden="true"
+      />
+      <aside className={`carbonlab-sidebar ${sidebarOpen ? 'open' : ''}`} aria-label="Primary">
+        <div className="sidebar-brand">
+          <div className="brand-logo-wrap">
+            <LogoIcon />
+            <span className="brand-title">CARBONQ</span>
+          </div>
+          <span className="version-tag">Core v1.3</span>
+          <button
+            type="button"
+            className="sidebar-close-btn"
+            onClick={() => setSidebarOpen(false)}
+            aria-label="Close navigation"
+          >
+            ×
+          </button>
         </div>
-        <span className="version-tag">Core v1.3</span>
-      </div>
 
-      {/* Navigation Sections */}
-      <nav className="sidebar-nav">
-        {navSections.map((section, idx) => (
-          <div key={idx} className="nav-section">
-            {section.header && (
-              <div className="nav-section-header">{section.header}</div>
-            )}
-            <div className="nav-items-list">
-              {section.items.map((item) => {
-                const active = isCurrentActive(item.href);
-                const IconComponent = item.icon;
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    className={`nav-link-btn ${active ? 'active' : ''}`}
-                  >
-                    <span className="nav-icon-wrap">
-                      <IconComponent />
-                    </span>
-                    <span className="nav-label">{item.name}</span>
-                  </Link>
-                );
-              })}
+        <nav className="sidebar-nav" aria-label="Sections">
+          {navSections.map((section, idx) => (
+            <div key={idx} className="nav-section">
+              {section.header && <div className="nav-section-header">{section.header}</div>}
+              <div className="nav-items-list">
+                {section.items.map((item) => {
+                  const active = isCurrentActive(item.href);
+                  const IconComponent = item.icon;
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className={`nav-link-btn ${active ? 'active' : ''}`}
+                      aria-current={active ? 'page' : undefined}
+                      onClick={() => setSidebarOpen(false)}
+                    >
+                      <span className="nav-icon-wrap">
+                        <IconComponent />
+                      </span>
+                      <span className="nav-label">{item.name}</span>
+                    </Link>
+                  );
+                })}
+              </div>
             </div>
-          </div>
-        ))}
-      </nav>
+          ))}
+        </nav>
 
-      {/* User profile footer */}
-      <div className="sidebar-footer">
-        <div className="user-profile-row">
-          <div className="user-avatar">EA</div>
-          <div className="user-info">
-            <span className="user-name">Lead Auditor</span>
-            <span className="user-role">GHG Scope 3 Lead</span>
+        <div className="sidebar-footer">
+          <div className="user-profile-row">
+            <div className="user-avatar" aria-hidden="true">
+              {initialsFor(email)}
+            </div>
+            <div className="user-info">
+              <span className="user-name" title={displayName}>
+                {displayName}
+              </span>
+              <span className="user-role">{roleLabel}</span>
+            </div>
+            <Link href="/settings" className="user-settings-btn" aria-label="Settings">
+              <SettingsIcon />
+            </Link>
           </div>
-          <Link href="/settings" className="user-settings-btn" title="Settings">
-            <SettingsIcon />
-          </Link>
         </div>
-      </div>
-    </aside>
+      </aside>
+    </>
   );
 }

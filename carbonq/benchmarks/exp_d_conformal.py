@@ -68,6 +68,7 @@ def run_experiment_d(
     )
 
     # 2. Quantile Regression (Uncalibrated)
+    assert cqr.lower_model is not None and cqr.upper_model is not None
     pred_low_uncal = cqr.lower_model.predict(X_test)
     pred_up_uncal = cqr.upper_model.predict(X_test)
     low_uncal = np.maximum(0.0, e_base_test + pred_low_uncal)

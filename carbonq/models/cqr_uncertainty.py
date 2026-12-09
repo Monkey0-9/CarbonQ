@@ -60,6 +60,12 @@ class ConformalQuantileCalibrator:
         self.q_correction: float = 0.0
         # Per-group Mondrian corrections: {group_label: correction}.
         self.group_corrections: Dict[Any, float] = {}
+        # Sorted non-conformity scores retained from calibration. Keeping the
+        # raw scores lets callers recompute the finite-sample conformal quantile
+        # for any miscoverage level (used by online ACI adaptation below)
+        # instead of being locked to the single alpha seen at batch calibration.
+        self.calibration_scores: np.ndarray = np.array([], dtype=float)
+        self.group_calibration_scores: Dict[Any, np.ndarray] = {}
         self.calibrated: bool = False
 
     # ------------------------------------------------------------------
@@ -148,12 +154,14 @@ class ConformalQuantileCalibrator:
             raise RuntimeError("Quantile models must be fitted before calibration.")
 
         scores = self._nonconformity_scores(X_calib, y_calib_res)
+        self.calibration_scores = np.sort(np.asarray(scores, dtype=float))
 
         # Always compute the pooled correction: it is the fallback for
         # unseen groups and for groups too small to calibrate separately.
         self.q_correction = self._conformal_quantile(scores, self.alpha)
 
         self.group_corrections = {}
+        self.group_calibration_scores = {}
         if groups is not None:
             group_arr = np.asarray(groups)
             if len(group_arr) != len(scores):
@@ -165,10 +173,86 @@ class ConformalQuantileCalibrator:
                 # Require enough calibration mass for a stable finite-sample
                 # quantile; otherwise inherit the pooled correction.
                 if int(mask.sum()) >= MIN_GROUP_SIZE:
-                    self.group_corrections[g] = self._conformal_quantile(scores[mask], self.alpha)
+                    group_scores = np.sort(np.asarray(scores[mask], dtype=float))
+                    self.group_calibration_scores[g] = group_scores
+                    self.group_corrections[g] = self._conformal_quantile(group_scores, self.alpha)
 
         self.calibrated = True
         return self.q_correction
+
+    def _correction_vector(
+        self, n_rows: int, alpha: float, groups: Optional[Sequence[Any]]
+    ) -> np.ndarray:
+        """Finite-sample conformal correction per row, at an arbitrary alpha.
+
+        Uses the retained sorted calibration scores to recompute the quantile
+        for `alpha`. Falls back to the batch correction when no scores were
+        stored (e.g. legacy checkpoints written before score retention).
+        """
+        if len(self.calibration_scores) == 0:
+            # Legacy checkpoint: no raw scores, so alpha cannot be re-derived.
+            # Preserve the stored Mondrian corrections rather than silently
+            # degrading a group-conditional model to pooled coverage.
+            q_vec = np.full(n_rows, float(self.q_correction), dtype=float)
+            if self.group_corrections and groups is not None:
+                group_arr = np.asarray(groups)
+                if len(group_arr) != n_rows:
+                    raise ValueError(
+                        f"groups length ({len(group_arr)}) must match test rows ({n_rows})"
+                    )
+                for g, q_g in self.group_corrections.items():
+                    q_vec[group_arr == g] = q_g
+            return q_vec
+
+        pooled_q = self._conformal_quantile(self.calibration_scores, alpha)
+        if not self.group_calibration_scores or groups is None:
+            return np.full(n_rows, pooled_q, dtype=float)
+
+        group_arr = np.asarray(groups)
+        if len(group_arr) != n_rows:
+            raise ValueError(f"groups length ({len(group_arr)}) must match test rows ({n_rows})")
+
+        q_vec = np.full(n_rows, pooled_q, dtype=float)
+        for g, scores in self.group_calibration_scores.items():
+            mask = group_arr == g
+            if np.any(mask):
+                q_vec[mask] = self._conformal_quantile(scores, alpha)
+        return q_vec
+
+    def predict_interval_at_alpha(
+        self,
+        X_test: np.ndarray,
+        e_base_vals: np.ndarray,
+        alpha: float,
+        groups: Optional[Sequence[Any]] = None,
+    ) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Predicts intervals at an explicit miscoverage level `alpha`.
+
+        This is the entry point used by online Adaptive Conformal Inference,
+        where the target alpha is a per-stratum state variable rather than the
+        fixed batch calibration level. A smaller `alpha` widens the interval.
+        """
+        lower = self.lower_model
+        upper = self.upper_model
+        assert lower is not None and upper is not None, "Quantile models must be fitted first."
+
+        X_test = np.asarray(X_test)
+        pred_lower_res = np.asarray(lower.predict(X_test), dtype=float)
+        pred_upper_res = np.asarray(upper.predict(X_test), dtype=float)
+        e_base_arr = np.asarray(e_base_vals, dtype=float)
+        n_rows = X_test.shape[0]
+
+        if not self.calibrated and len(self.calibration_scores) == 0:
+            # Fallback heuristic if not yet calibrated
+            self.q_correction = 0.15
+
+        correction = self._correction_vector(n_rows, float(alpha), groups)
+
+        e_lower = np.maximum(0.0, e_base_arr + pred_lower_res - correction)
+        e_upper = e_base_arr + pred_upper_res + correction
+        e_upper = np.maximum(e_upper, e_lower)
+        interval_width = e_upper - e_lower
+        return np.round(e_lower, 4), np.round(e_upper, 4), np.round(interval_width, 4)
 
     def predict_interval(
         self, X_test: np.ndarray, e_base_vals: np.ndarray, groups: Optional[Sequence[Any]] = None
@@ -183,40 +267,7 @@ class ConformalQuantileCalibrator:
         Returns:
             Tuple of (E_lower, E_upper, interval_width)
         """
-        if not self.calibrated:
-            # Fallback heuristic if not yet calibrated
-            self.q_correction = 0.15
-
-        lower = self.lower_model
-        upper = self.upper_model
-        assert lower is not None and upper is not None, "Quantile models must be fitted first."
-        pred_lower_res = lower.predict(X_test)
-        pred_upper_res = upper.predict(X_test)
-
-        X_test = np.asarray(X_test)
-        n_rows = X_test.shape[0]
-
-        if self.group_corrections and groups is not None:
-            q_vec = np.full(n_rows, self.q_correction, dtype=float)
-            group_arr = np.asarray(groups)
-            if len(group_arr) != n_rows:
-                raise ValueError(
-                    f"groups length ({len(group_arr)}) must match test rows ({n_rows})"
-                )
-            for g, q_g in self.group_corrections.items():
-                q_vec[group_arr == g] = q_g
-            correction: np.ndarray = q_vec
-        else:
-            correction = np.full(n_rows, float(self.q_correction), dtype=float)
-
-        e_lower = np.maximum(0.0, e_base_vals + pred_lower_res - correction)
-        e_upper = e_base_vals + pred_upper_res + correction
-
-        # Ensure upper >= lower
-        e_upper = np.maximum(e_upper, e_lower)
-        interval_width = e_upper - e_lower
-
-        return np.round(e_lower, 4), np.round(e_upper, 4), np.round(interval_width, 4)
+        return self.predict_interval_at_alpha(X_test, e_base_vals, self.alpha, groups)
 
     # ------------------------------------------------------------------
     # Evaluation
@@ -266,6 +317,8 @@ class ConformalQuantileCalibrator:
                 "upper_model": self.upper_model,
                 "q_correction": self.q_correction,
                 "group_corrections": self.group_corrections,
+                "calibration_scores": self.calibration_scores,
+                "group_calibration_scores": self.group_calibration_scores,
                 "calibrated": self.calibrated,
             },
             filepath,
@@ -282,6 +335,13 @@ class ConformalQuantileCalibrator:
         # Checkpoints written before Mondrian calibration have no group
         # corrections; they degrade gracefully to pooled calibration.
         cal.group_corrections = data.get("group_corrections", {}) or {}
+        cal.calibration_scores = np.asarray(
+            data.get("calibration_scores", np.array([], dtype=float)), dtype=float
+        )
+        cal.group_calibration_scores = {
+            g: np.asarray(s, dtype=float)
+            for g, s in (data.get("group_calibration_scores", {}) or {}).items()
+        }
         cal.calibrated = data.get("calibrated", True)
         return cal
 
@@ -321,6 +381,36 @@ class AdaptiveMondrianCalibrator:
     def _alpha_for(self, group: Any) -> float:
         return self.stratum_alphas.get(group, self.alpha)
 
+    def predict_interval(
+        self,
+        X: np.ndarray,
+        e_base_vals: np.ndarray,
+        groups: Sequence[Any],
+    ) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Intervals built from the *current* per-stratum miscoverage level.
+
+        This is what makes the adaptation real: after a burst of misses the
+        stratum's alpha shrinks, and because the conformal correction is
+        recomputed at that alpha the served interval widens instead of staying
+        pinned to the batch calibration width.
+        """
+        X = np.asarray(X)
+        e_base_arr = np.asarray(e_base_vals, dtype=float)
+        group_arr = np.asarray(list(groups))
+        if len(group_arr) != len(e_base_arr):
+            raise ValueError("groups length must match observation count")
+
+        low = np.empty(len(e_base_arr), dtype=float)
+        high = np.empty(len(e_base_arr), dtype=float)
+        width = np.empty(len(e_base_arr), dtype=float)
+        for g in np.unique(group_arr):
+            mask = group_arr == g
+            lo, hi, w = self.base.predict_interval_at_alpha(
+                X[mask], e_base_arr[mask], self._alpha_for(g), groups=[g] * int(mask.sum())
+            )
+            low[mask], high[mask], width[mask] = lo, hi, w
+        return low, high, width
+
     def update(self, X: np.ndarray, y_true: np.ndarray, groups: Sequence[Any]) -> Dict[Any, float]:
         """Ingest one batch of observations; returns per-stratum coverage so far."""
         X = np.asarray(X)
@@ -329,17 +419,39 @@ class AdaptiveMondrianCalibrator:
         if len(group_arr) != len(y_true):
             raise ValueError("groups length must match observation count")
         e_base_zeros = np.zeros(len(y_true))
+        # Score against the adapted interval (not the fixed batch interval),
+        # otherwise the alpha recursion would measure a model that is never
+        # actually served.
+        lo, hi, _ = self.predict_interval(X, e_base_zeros, group_arr.tolist())
+        # Interval is on residuals here; coverage check against residual truth.
+        covered = (y_true >= lo) & (y_true <= hi)
+        return self.update_from_outcomes(group_arr.tolist(), covered.tolist())
+
+    def update_from_outcomes(
+        self, groups: Sequence[Any], covered: Sequence[bool]
+    ) -> Dict[Any, float]:
+        """Apply the ACI recursion to already-known interval outcomes.
+
+        Production knows whether a *served* interval contained the eventual
+        observation, and that indicator is exactly what ACI needs. Accepting it
+        directly avoids re-deriving the interval (and therefore requiring the
+        original feature vector) at feedback time.
+
+        Returns the cumulative per-stratum empirical coverage.
+        """
+        group_arr = np.asarray(list(groups))
+        covered_arr = np.asarray(covered, dtype=bool)
+        if len(group_arr) != len(covered_arr):
+            raise ValueError("groups length must match outcome count")
+        if len(group_arr) == 0:
+            return self.coverage()
         for g in np.unique(group_arr):
             mask = group_arr == g
-            lo, hi, _ = self.base.predict_interval(
-                X[mask], e_base_zeros[mask], groups=[g] * int(mask.sum())
-            )
-            # Interval is on residuals here; coverage check against residual truth.
-            covered = (y_true[mask] >= lo) & (y_true[mask] <= hi)
-            err = 1.0 - float(np.mean(covered))
+            # err_t = fraction of misses actually observed for this stratum.
+            err = 1.0 - float(np.mean(covered_arr[mask]))
             new_alpha = self._alpha_for(g) + self.gamma * (self.alpha - err)
             self.stratum_alphas[g] = min(0.5, max(0.01, new_alpha))
-            self._covered[g] = self._covered.get(g, 0) + int(np.sum(covered))
+            self._covered[g] = self._covered.get(g, 0) + int(np.sum(covered_arr[mask]))
             self._total[g] = self._total.get(g, 0) + int(mask.sum())
         return self.coverage()
 

@@ -265,8 +265,8 @@ def test_dev_anonymous_cannot_access_other_users_audit_or_dossier():
     assert auditor_prov.status_code == 200
 
 
-def test_operations_metrics_authentication():
-    """Validates that operations metrics route requires valid authentication."""
+def test_operations_metrics_requires_privileged_role():
+    """Global operations telemetry exposes tenant-wide counts, so it is admin/auditor only."""
     # Invalid token is rejected with 401
     bad_req = client.get(
         "/api/v1/operations/metrics",
@@ -274,11 +274,21 @@ def test_operations_metrics_authentication():
     )
     assert bad_req.status_code == 401
 
-    # Valid authenticated caller succeeds
+    # A plain USER must not see global database counts
     user = _register("ops_metrics_user")
-    good_req = client.get(
+    forbidden = client.get(
         "/api/v1/operations/metrics",
         headers={"Authorization": f"Bearer {user['access_token']}"},
+    )
+    assert forbidden.status_code == 403
+
+    # An ADMIN sees the operational contract
+    from carbonq.core.security import create_access_token
+
+    admin_token = create_access_token("ops_admin_id", "ADMIN")
+    good_req = client.get(
+        "/api/v1/operations/metrics",
+        headers={"Authorization": f"Bearer {admin_token}"},
     )
     assert good_req.status_code == 200
     data = good_req.json()

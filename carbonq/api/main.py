@@ -148,29 +148,50 @@ def _check_ollama() -> dict:
         return {"status": "unreachable", "detail": str(exc)}
 
 
+def _verify_registry_artifact(registry_path: str, artifact_path: str, artifact_name: str) -> dict:
+    """Hash a shipped artifact against its registry entry."""
+    if not os.path.exists(registry_path):
+        return {"status": "unverified", "detail": "registry entry missing"}
+    if not os.path.exists(artifact_path):
+        return {"status": "missing_artifact", "detail": f"{artifact_name} missing"}
+    try:
+        with open(registry_path, "r") as f:
+            reg_meta = json.load(f)
+        expected = (reg_meta.get("artifacts") or {}).get(artifact_name) or reg_meta.get(
+            "artifact_hash", ""
+        )
+        with open(artifact_path, "rb") as f:
+            actual = "sha256:" + hashlib.sha256(f.read()).hexdigest()
+        if not expected:
+            return {"status": "unverified", "detail": "registry entry has no artifact hash"}
+        if expected != actual:
+            return {"status": "hash_mismatch", "expected": expected, "actual": actual}
+        return {"status": "verified", "hash": actual}
+    except Exception as exc:
+        return {"status": "error", "detail": str(exc)}
+
+
 def _check_model_integrity() -> dict:
     prod_current = os.path.join("models", "production", "current.json")
+    forecast = _verify_registry_artifact(
+        os.path.join("models", "registry", "carbonq-forecast-cqr_v1.0.0.json"),
+        os.path.join(settings.MODEL_PATH, "forecast_engine.pkl"),
+        "forecast_engine.pkl",
+    )
     if not os.path.exists(prod_current):
-        return {"status": "unverified", "detail": "current.json missing"}
+        return {"status": "unverified", "detail": "current.json missing", "forecast": forecast}
     try:
         with open(prod_current, "r") as f:
             meta = json.load(f)
-        reg_entry = os.path.join("models", "registry", meta.get("registry_entry", ""))
-        if not os.path.exists(reg_entry):
-            return {"status": "unverified", "detail": "registry entry missing"}
-        with open(reg_entry, "r") as f:
-            reg_meta = json.load(f)
-        expected_hash = reg_meta.get("artifact_hash", "").replace("sha256:", "")
-        ckpt_path = os.path.join(settings.MODEL_PATH, "hybrid_residual_lgb.pkl")
-        if not os.path.exists(ckpt_path):
-            return {"status": "missing_artifact", "detail": "hybrid_residual_lgb.pkl missing"}
-        with open(ckpt_path, "rb") as f:
-            actual_hash = hashlib.sha256(f.read()).hexdigest()
-        if expected_hash and actual_hash != expected_hash:
-            return {"status": "hash_mismatch", "expected": expected_hash, "actual": actual_hash}
-        return {"status": "verified", "hash": actual_hash}
+        hybrid = _verify_registry_artifact(
+            os.path.join("models", "registry", meta.get("registry_entry", "")),
+            os.path.join(settings.MODEL_PATH, "hybrid_residual_lgb.pkl"),
+            "hybrid_residual_lgb.pkl",
+        )
+        hybrid["forecast"] = forecast
+        return hybrid
     except Exception as exc:
-        return {"status": "error", "detail": str(exc)}
+        return {"status": "error", "detail": str(exc), "forecast": forecast}
 
 
 @app.get("/health", tags=["Health & Status"])

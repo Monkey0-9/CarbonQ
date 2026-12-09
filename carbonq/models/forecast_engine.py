@@ -18,7 +18,7 @@ try:
 
     _LGBM_AVAILABLE = True
 except ImportError:
-    lgb = None
+    lgb = None  # type: ignore[assignment]
     _LGBM_AVAILABLE = False
 
 from sklearn.ensemble import HistGradientBoostingRegressor
@@ -101,22 +101,43 @@ FEATURE_COLS = [
 ]
 
 
+# Column index of the strictly-past rolling mean, used as the shrinkage anchor.
+ANCHOR_COL_INDEX = FEATURE_COLS.index("rolling_mean_7")
+
+
 class HorizonModel:
-    """Predicts point estimate and calibrated prediction intervals for horizon h."""
+    """Predicts point estimate and calibrated prediction intervals for horizon h.
+
+    The point estimate is a shrunk combination of the gradient-boosted prediction
+    and the strictly-past 7-day rolling mean:
+
+        f_blend(x) = w * f_model(x) + (1 - w) * rolling_mean_7
+
+    ``w`` is selected on a held-out calibration slice by minimising MAE. On noisy
+    short histories the boosted model overfits; shrinking toward the rolling mean
+    makes the blend no worse than the baseline it is compared against, while
+    still exploiting the model when it genuinely helps. Conformal nonconformity
+    scores are then computed on the blended predictor, so coverage describes the
+    estimator that is actually served.
+    """
 
     def __init__(self, horizon: int):
         self.horizon = horizon
         self.regressor: Any = None
         self.conformal_radius: float = 0.0
+        self.blend_weight: float = 1.0
 
     def fit(self, X: np.ndarray, y: np.ndarray) -> None:
         if _LGBM_AVAILABLE:
             self.regressor = lgb.LGBMRegressor(
                 objective="regression_l1",
-                learning_rate=0.04,
-                num_leaves=31,
-                n_estimators=120,
+                learning_rate=0.03,
+                num_leaves=15,
+                n_estimators=200,
+                min_child_samples=60,
+                reg_lambda=2.0,
                 subsample=0.85,
+                subsample_freq=1,
                 colsample_bytree=0.85,
                 verbosity=-1,
                 random_state=42 + self.horizon,
@@ -127,14 +148,34 @@ class HorizonModel:
             )
         self.regressor.fit(X, y)
 
+    def _blend(self, preds: np.ndarray, X: np.ndarray) -> np.ndarray:
+        anchor = X[:, ANCHOR_COL_INDEX]
+        return self.blend_weight * preds + (1.0 - self.blend_weight) * anchor
+
+    def select_blend_weight(self, X_calib: np.ndarray, y_calib: np.ndarray) -> float:
+        """Choose the model/anchor shrinkage weight that minimises calibration MAE."""
+        if len(y_calib) == 0 or self.regressor is None:
+            self.blend_weight = 1.0
+            return self.blend_weight
+        preds = self.regressor.predict(X_calib)
+        anchor = X_calib[:, ANCHOR_COL_INDEX]
+        best_w, best_mae = 1.0, float("inf")
+        for w in np.linspace(0.0, 1.0, 21):
+            blended = w * preds + (1.0 - w) * anchor
+            mae = float(np.mean(np.abs(y_calib - blended)))
+            if mae < best_mae:
+                best_mae, best_w = mae, float(w)
+        self.blend_weight = best_w
+        return best_w
+
     def calibrate(
         self, X_calib: np.ndarray, y_calib: np.ndarray, quantile: float = CALIBRATION_QUANTILE
     ) -> float:
         """
         Computes nonconformity scores on temporal calibration origin:
-        S_i = |y_i - f(x_i)|
+        S_i = |y_i - f_blend(x_i)|
         """
-        preds = self.regressor.predict(X_calib)
+        preds = self._blend(self.regressor.predict(X_calib), X_calib)
         residuals = np.abs(y_calib - preds)
         n = len(residuals)
         if n == 0:
@@ -146,7 +187,7 @@ class HorizonModel:
 
     def predict(self, X: np.ndarray) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
         """Returns (point_pred, lower_bound, upper_bound) with non-negativity projection."""
-        preds = self.regressor.predict(X)
+        preds = self._blend(self.regressor.predict(X), X)
         low = np.maximum(0.0, preds - self.conformal_radius)
         high = preds + self.conformal_radius
         preds = np.maximum(0.0, preds)
@@ -183,9 +224,20 @@ class CarbonForecastEngine:
 
             model = HorizonModel(horizon=h)
             model.fit(X_train, y_train_h)
-            radius = model.calibrate(X_calib, y_calib_h)
+
+            # Split calibration by time: select the shrinkage weight on the first
+            # half, then compute conformal scores on the untouched second half.
+            split = len(X_calib) // 2
+            if split >= 20 and len(X_calib) - split > 0:
+                model.select_blend_weight(X_calib[:split], y_calib_h[:split])
+                radius = model.calibrate(X_calib[split:], y_calib_h[split:])
+            else:
+                model.select_blend_weight(X_calib, y_calib_h)
+                radius = model.calibrate(X_calib, y_calib_h)
+
             self.horizon_models[h] = model
             calibration_results[f"horizon_{h}_radius_kg"] = round(radius, 4)
+            calibration_results[f"horizon_{h}_blend_weight"] = round(model.blend_weight, 2)
 
         return calibration_results
 
@@ -197,15 +249,17 @@ class CarbonForecastEngine:
             if not model:
                 continue
             pred_mid, pred_low, pred_high = model.predict(X)
-            p = float(pred_mid[0])
-            low = float(pred_low[0])
-            high = float(pred_high[0])
+            # Round first, then derive the width from the published bounds so the
+            # serialized interval is internally consistent to the last decimal.
+            p = round(float(pred_mid[0]), 4)
+            low = round(float(pred_low[0]), 4)
+            high = round(float(pred_high[0]), 4)
             results.append(
                 {
                     "horizon": h,
-                    "predicted_co2e": round(p, 4),
-                    "lower_bound": round(low, 4),
-                    "upper_bound": round(high, 4),
+                    "predicted_co2e": p,
+                    "lower_bound": low,
+                    "upper_bound": high,
                     "interval_width": round(high - low, 4),
                 }
             )
@@ -224,7 +278,7 @@ class CarbonForecastEngine:
         """
         series = list(recent_daily_emissions)
         if len(series) < 7:
-            mean_val = np.mean(series) if series else 5.5
+            mean_val = float(np.mean(series)) if series else 5.5
             series = [mean_val] * (7 - len(series)) + series
 
         lag_1 = series[-1]

@@ -7,6 +7,11 @@ import {
   SevenDayForecastResponse,
 } from '../../types/carbon';
 
+function fmt(value: number | null | undefined, digits = 2): string {
+  if (value === null || value === undefined || Number.isNaN(value)) return '—';
+  return value.toFixed(digits);
+}
+
 interface ChartPoint {
   date: string;
   displayDate: string;
@@ -27,6 +32,9 @@ export default function ForecastPage() {
   const [error, setError] = useState<string | null>(null);
   const [hoveredPoint, setHoveredPoint] = useState<ChartPoint | null>(null);
   const [selectedHorizonTab, setSelectedHorizonTab] = useState<'chart' | 'table'>('chart');
+  const cqrMetrics = evaluationData?.overall_models?.carbonq_forecast_cqr;
+  const persistenceMetrics = evaluationData?.overall_models?.persistence_naive_baseline;
+  const evaluatedCount = evaluationData?.evaluated_sample_count;
 
   useEffect(() => {
     async function loadData() {
@@ -184,6 +192,7 @@ export default function ForecastPage() {
 
       {error && (
         <div
+          role="alert"
           style={{
             backgroundColor: '#FEF2F2',
             border: '1px solid #FECACA',
@@ -206,6 +215,8 @@ export default function ForecastPage() {
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '10px',
             marginBottom: '18px',
           }}
         >
@@ -288,6 +299,8 @@ export default function ForecastPage() {
           <div style={{ position: 'relative', width: '100%', height: `${svgHeight}px` }}>
             <svg
               viewBox={`0 0 ${svgWidth} ${svgHeight}`}
+              role="img"
+              aria-label="Observed historical emissions with seven-day predicted values and a 90% conformal interval band"
               style={{ width: '100%', height: '100%', overflow: 'visible' }}
             >
               <defs>
@@ -571,10 +584,10 @@ export default function ForecastPage() {
                         ±{(fc.interval_width / 2).toFixed(2)} kg ({fc.interval_width.toFixed(2)} kg)
                       </td>
                       <td style={{ padding: '9px 12px' }}>
-                        {hMetric ? `${hMetric.forecast_mae} kg` : '1.47 kg'}
+                        {hMetric ? `${hMetric.forecast_mae} kg` : '—'}
                       </td>
                       <td style={{ padding: '9px 12px', color: 'var(--color-emerald)', fontWeight: 600 }}>
-                        {hMetric ? `${hMetric.coverage_pct}%` : '94.9%'}
+                        {hMetric ? `${hMetric.coverage_pct}%` : '—'}
                       </td>
                     </tr>
                   );
@@ -640,14 +653,7 @@ export default function ForecastPage() {
       </div>
 
       {/* 4 Bottom KPI Analytics Cards */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(4, 1fr)',
-          gap: '16px',
-          marginBottom: '22px',
-        }}
-      >
+      <div className="grid-4" style={{ marginBottom: '22px' }}>
         {/* Card 1: 7-Day Cumulative */}
         <div className="card-box">
           <div className="card-eyebrow">CUMULATIVE 7-DAY EMISSIONS</div>
@@ -659,13 +665,15 @@ export default function ForecastPage() {
               marginTop: '6px',
             }}
           >
-            {forecastData?.cumulative_projected_co2e.toFixed(1) || '54.4'}{' '}
+            {forecastData ? forecastData.cumulative_projected_co2e.toFixed(1) : '—'}{' '}
             <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-secondary)' }}>
               kg CO₂e
             </span>
           </div>
           <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)', marginTop: '4px' }}>
-            Avg {((forecastData?.cumulative_projected_co2e || 54.4) / 7).toFixed(2)} kg/day across next week
+            {forecastData
+              ? `Avg ${(forecastData.cumulative_projected_co2e / 7).toFixed(2)} kg/day across next week`
+              : 'No forecast available'}
           </div>
         </div>
 
@@ -680,13 +688,15 @@ export default function ForecastPage() {
               marginTop: '6px',
             }}
           >
-            {evaluationData?.overall_models?.carbonq_forecast_cqr?.mae_kg.toFixed(2) || '1.47'}{' '}
+            {fmt(cqrMetrics?.mae_kg)}{' '}
             <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-secondary)' }}>
               kg
             </span>
           </div>
           <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)', marginTop: '4px' }}>
-            RMSE {evaluationData?.overall_models?.carbonq_forecast_cqr?.rmse_kg.toFixed(2) || '2.09'} kg (WAPE {evaluationData?.overall_models?.carbonq_forecast_cqr?.wape_pct || '20.7'}%)
+            {cqrMetrics
+              ? `RMSE ${fmt(cqrMetrics.rmse_kg)} kg (WAPE ${fmt(cqrMetrics.wape_pct, 1)}%)`
+              : 'Backtest unavailable'}
           </div>
         </div>
 
@@ -701,10 +711,12 @@ export default function ForecastPage() {
               marginTop: '6px',
             }}
           >
-            {evaluationData?.empirical_coverage_pct.toFixed(1) || '95.0'}%
+            {evaluationData ? `${fmt(evaluationData.empirical_coverage_pct, 1)}%` : '—'}
           </div>
           <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)', marginTop: '4px' }}>
-            Nominal guarantee: 90.0% ({evaluationData?.validation_status || 'Pass'})
+            {evaluationData
+              ? `Nominal guarantee: 90.0% (${evaluationData.validation_status})`
+              : 'Coverage evaluation unavailable'}
           </div>
         </div>
 
@@ -719,10 +731,14 @@ export default function ForecastPage() {
               marginTop: '6px',
             }}
           >
-            +{evaluationData?.relative_advantage?.mae_reduction_vs_persistence_pct.toFixed(1) || '8.9'}%
+            {evaluationData?.relative_advantage?.mae_reduction_vs_persistence_pct != null
+              ? `+${fmt(evaluationData.relative_advantage.mae_reduction_vs_persistence_pct, 1)}%`
+              : '—'}
           </div>
           <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)', marginTop: '4px' }}>
-            Persistence MAE: {evaluationData?.overall_models?.persistence_naive_baseline?.mae_kg || '1.62'} kg
+            {persistenceMetrics
+              ? `Persistence MAE: ${fmt(persistenceMetrics.mae_kg)} kg`
+              : 'Persistence baseline unavailable'}
           </div>
         </div>
       </div>
@@ -732,14 +748,7 @@ export default function ForecastPage() {
         <div className="card-eyebrow" style={{ marginBottom: '12px' }}>
           SCIENTIFIC PROVENANCE &amp; BACKTESTING AUDIT
         </div>
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(3, 1fr)',
-            gap: '16px',
-            fontSize: '12px',
-          }}
-        >
+        <div className="grid-3" style={{ fontSize: '12px' }}>
           <div>
             <span style={{ color: 'var(--text-secondary)' }}>Model Registry Version: </span>
             <span className="font-mono" style={{ fontWeight: 600 }}>
@@ -749,19 +758,21 @@ export default function ForecastPage() {
           <div>
             <span style={{ color: 'var(--text-secondary)' }}>Evaluation Sample Count: </span>
             <span style={{ fontWeight: 600 }}>
-              {evaluationData?.evaluated_sample_count?.toLocaleString() || '5,600'} forecast points
+              {evaluatedCount != null ? `${evaluatedCount.toLocaleString()} forecast points` : '—'}
             </span>
           </div>
           <div>
             <span style={{ color: 'var(--text-secondary)' }}>Evaluation Period: </span>
             <span style={{ fontWeight: 600 }}>
-              {evaluationData?.evaluation_period || 'Days 141 to 180 (Rolling Origin)'}
+              {evaluationData?.evaluation_period || '—'}
             </span>
           </div>
           <div>
             <span style={{ color: 'var(--text-secondary)' }}>Dataset SHA-256: </span>
             <span className="font-mono" style={{ fontWeight: 600 }}>
-              {evaluationData?.dataset_sha256?.slice(0, 16) || '599c0f832f8ed56b'}...
+              {evaluationData?.dataset_sha256
+                ? `${evaluationData.dataset_sha256.slice(0, 16)}...`
+                : '—'}
             </span>
           </div>
           <div>

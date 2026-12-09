@@ -111,8 +111,10 @@ def get_audit_dossier(
             detail="Access denied: assurance dossier belongs to another user",
         )
 
+    from carbonq.core.config import get_settings
+
     try:
-        dossier = build_dossier(db, batch_id)
+        dossier = build_dossier(db, batch_id, signing_key=get_settings().DOSSIER_SIGNING_KEY)
     except KeyError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     if format == "pdf":

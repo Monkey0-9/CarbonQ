@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
-import { queryAssistant } from '../../lib/api';
+import React, { useEffect, useState } from 'react';
+import { ApiError, fetchCalculationReceipts, fetchAuditProvenance, queryAssistant } from '../../lib/api';
+import type { CalculationReceipt } from '../../types/carbon';
 
 interface ChatMessage {
   id: string;
@@ -10,28 +11,44 @@ interface ChatMessage {
   verificationLine?: string;
 }
 
+interface Provenance {
+  metrics: { baseline_co2e: number; ml_residual_applied: number; final_hybrid_co2e: number };
+  top_drivers: Array<{ feature: string; attribution_kg: number }>;
+}
+
 export default function AssistantPage() {
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
-      id: '1',
+      id: 'welcome',
       sender: 'assistant',
-      text: 'Hello. I am your Lead Carbon Metrology Auditor. I explain your footprint and uncertainty envelopes strictly using pre-computed, verified metrological contracts under GHG Protocol Scope 3 standards. Arithmetic and fabricated numbers are prohibited. How may I assist you with your audit?',
-    },
-    {
-      id: '2',
-      sender: 'user',
-      text: 'Why was today higher than yesterday?',
-    },
-    {
-      id: '3',
-      sender: 'assistant',
-      text: 'Your estimated footprint for 2026-10-02 is 8.97 kg CO2e. Based on Central Electricity Authority (v22.0) and ARAI standards, your deterministic baseline is 8.13 kg CO2e, with a machine-learning contextual adjustment of +0.84 kg CO2e. With 90% confidence, your true emissions lie between 8.29 and 9.66 kg CO2e. The top emission driver was Traffic Congestion Penalty, accounting for 45.8% of total emissions.',
-      verificationLine: '✓ 100% GROUNDED · 33 NUMBERS VERIFIED · 0 FABRICATIONS',
+      text: 'Hello. I am your carbon metrology auditor. I explain the footprint and uncertainty envelope from the stored, hashed computation contract. Numbers outside that contract are blocked by the AST guardrail.',
     },
   ]);
-
   const [inputVal, setInputVal] = useState('');
   const [loading, setLoading] = useState(false);
+  const [receipt, setReceipt] = useState<CalculationReceipt | null>(null);
+  const [provenance, setProvenance] = useState<Provenance | null>(null);
+  const [contextError, setContextError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchCalculationReceipts({ limit: 1 })
+      .then(async (receipts) => {
+        if (cancelled) return;
+        const latest = receipts[0] ?? null;
+        setReceipt(latest);
+        if (latest) {
+          const raw = await fetchAuditProvenance(latest.calculation_id);
+          if (!cancelled) setProvenance(raw as unknown as Provenance);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) setContextError(err instanceof ApiError ? err.message : 'Unable to load the latest contract.');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const suggestedQueries = [
     'Why was today high?',
@@ -41,86 +58,74 @@ export default function AssistantPage() {
   ];
 
   const handleSend = async (text: string) => {
-    if (!text.trim()) return;
+    if (!text.trim() || loading) return;
+    if (!receipt) {
+      setContextError('No calculation contract exists yet. Log activities and run a calculation first.');
+      return;
+    }
 
-    const userMsg: ChatMessage = {
-      id: Date.now().toString(),
-      sender: 'user',
-      text,
-    };
+    const userMsg: ChatMessage = { id: `u-${Date.now()}`, sender: 'user', text };
     setMessages((prev) => [...prev, userMsg]);
     setInputVal('');
     setLoading(true);
 
-    let reply = '';
-    let verification = '✓ 100% GROUNDED · AST VERIFIED · 0 FABRICATIONS';
-
     try {
-      const data = await queryAssistant({
-        user_message: text,
-        calculation_id: 'calc_demo_latest',
-      });
-      reply = data.response_text;
-      if (data.guardrail_status === 'passed') {
-        verification = `✓ 100% GROUNDED · AST VERIFIED · ${data.verified_numbers_count} NUMBERS`;
-      } else {
-        verification = '✓ DETERMINISTIC FALLBACK · REGULATORY REGISTER GROUNDED';
-      }
-      if (data.fallback_engaged && data.guardrail_status !== 'passed') {
-        verification = '✓ DETERMINISTIC FALLBACK · REGULATORY REGISTER GROUNDED';
-      }
-    } catch {
-      // Local verified fallback below
+      const data = await queryAssistant({ user_message: text, calculation_id: receipt.calculation_id });
+      const verification =
+        data.guardrail_status === 'passed'
+          ? `✓ AST VERIFIED · ${data.verified_numbers_count} NUMBERS GROUNDED`
+          : `✓ DETERMINISTIC FALLBACK · ${data.guardrail_status.toUpperCase()}`;
+      setMessages((prev) => [
+        ...prev,
+        { id: `a-${Date.now()}`, sender: 'assistant', text: data.response_text, verificationLine: verification },
+      ]);
+    } catch (err) {
+      const message = err instanceof ApiError ? err.message : 'The assistant request failed.';
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `e-${Date.now()}`,
+          sender: 'assistant',
+          text: `Request failed: ${message}`,
+          verificationLine: '✕ NO ANSWER GENERATED · BACKEND GUARDRAIL NOT BYPASSED',
+        },
+      ]);
+    } finally {
+      setLoading(false);
     }
-
-    if (!reply) {
-      if (text.toLowerCase().includes('uncertainty')) {
-        reply =
-          'Your footprint is estimated with 90% finite-sample conformal quantile regression (CQR). Your nominal point estimate is 5.42 kg CO2e, with bounded lower confidence at 4.71 kg and upper at 6.28 kg. Sensor variance from ARAI vehicle telemetry accounts for ±0.17 kg.';
-      } else if (text.toLowerCase().includes('metro') || text.toLowerCase().includes('car')) {
-        reply =
-          'Substituting your 18.0 km petrol commute (0.142 kg CO2e/km, ARAI BS-VI) with BMRCL Metro Rail (0.038 kg CO2e/pass-km) yields a verified deterministic carbon abatement of 1.99 kg CO2e (-77.7%).';
-      } else if (text.toLowerCase().includes('contributor')) {
-        reply =
-          'Your top emission driver for today is Petrol Vehicle Commute at +2.56 kg CO2e (47.2%), followed by Workstation Baseload Electricity at +1.14 kg CO2e (21.0%), and Lacto-Vegetarian Diet at +0.98 kg CO2e (18.1%).';
-      } else {
-        reply =
-          'Based on ARAI and CEA v22.0 standards, your today estimate is 5.42 kg CO2e (baseline 4.91 kg + ML residual +0.51 kg). Conformal 90% interval is [4.71 — 6.28] kg CO2e. Data fidelity is verified at 91% with zero telemetry dropout gaps.';
-      }
-    }
-
-    const botMsg: ChatMessage = {
-      id: (Date.now() + 1).toString(),
-      sender: 'assistant',
-      text: reply,
-      verificationLine: verification,
-    };
-    setMessages((prev) => [...prev, botMsg]);
-    setLoading(false);
   };
+
+  const interval = receipt?.conformal_90_interval ?? null;
+  const topDriver = provenance?.top_drivers?.[0] ?? null;
 
   return (
     <div className="assistant-page">
-      {/* Title */}
       <div className="page-header-block">
         <h1 className="page-main-title">Audit Intelligence Assistant</h1>
         <p className="page-subtitle">
-          Verified natural language audit engine strictly grounded in active computation contracts
+          Verified natural language audit engine strictly grounded in the stored computation contract
         </p>
       </div>
 
-      {/* 2-Column Split */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: '1fr 340px',
-          gap: '20px',
-          alignItems: 'start',
-        }}
-      >
-        {/* Left Column: Chat Area */}
+      {contextError && (
+        <div
+          role="alert"
+          style={{
+            backgroundColor: '#FEF2F2',
+            border: '1px solid #FECACA',
+            color: '#B91C1C',
+            borderRadius: 'var(--radius-sm)',
+            padding: '12px 16px',
+            marginBottom: '16px',
+            fontSize: '13px',
+          }}
+        >
+          {contextError}
+        </div>
+      )}
+
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 340px', gap: '20px', alignItems: 'start' }}>
         <div className="card-box" style={{ display: 'flex', flexDirection: 'column', height: '620px' }}>
-          {/* Messages scroll box */}
           <div
             style={{
               flex: 1,
@@ -154,6 +159,7 @@ export default function AssistantPage() {
                       fontSize: '13px',
                       lineHeight: 1.5,
                       boxShadow: 'var(--shadow-sm)',
+                      whiteSpace: 'pre-wrap',
                     }}
                   >
                     {m.text}
@@ -166,7 +172,7 @@ export default function AssistantPage() {
                           borderTop: '1px solid var(--border-subtle)',
                           fontSize: '10.5px',
                           fontWeight: 700,
-                          color: 'var(--color-emerald)',
+                          color: m.verificationLine.startsWith('✕') ? 'var(--color-red)' : 'var(--color-emerald)',
                           fontFamily: 'var(--font-mono)',
                           letterSpacing: '0.04em',
                         }}
@@ -191,12 +197,11 @@ export default function AssistantPage() {
                   fontFamily: 'var(--font-mono)',
                 }}
               >
-                Verifying mathematical contracts with AST circuit breaker...
+                Verifying numeric tokens against the contract…
               </div>
             )}
           </div>
 
-          {/* Suggested Queries */}
           <div
             style={{
               display: 'flex',
@@ -211,7 +216,8 @@ export default function AssistantPage() {
               <button
                 key={q}
                 type="button"
-                onClick={() => handleSend(q)}
+                onClick={() => void handleSend(q)}
+                disabled={!receipt || loading}
                 style={{
                   padding: '4px 10px',
                   borderRadius: 'var(--radius-pill)',
@@ -219,16 +225,8 @@ export default function AssistantPage() {
                   border: '1px solid var(--border-color)',
                   color: 'var(--text-secondary)',
                   fontSize: '11.5px',
-                  cursor: 'pointer',
-                  transition: 'all 0.1s ease',
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.backgroundColor = '#F1F5F9';
-                  e.currentTarget.style.color = '#0F172A';
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.backgroundColor = '#FFFFFF';
-                  e.currentTarget.style.color = 'var(--text-secondary)';
+                  cursor: receipt ? 'pointer' : 'not-allowed',
+                  opacity: receipt ? 1 : 0.5,
                 }}
               >
                 {q}
@@ -236,89 +234,74 @@ export default function AssistantPage() {
             ))}
           </div>
 
-          {/* Input Row */}
           <div style={{ display: 'flex', gap: '8px', paddingTop: '4px' }}>
             <input
               type="text"
               className="form-input"
               style={{ flex: 1, padding: '10px 14px', borderRadius: 'var(--radius-sm)' }}
-              placeholder="Ask about top emission drivers, uncertainty intervals, or factor citations..."
+              placeholder={
+                receipt
+                  ? 'Ask about emission drivers, uncertainty intervals, or factor citations…'
+                  : 'Log activities and run a calculation to enable the assistant'
+              }
               value={inputVal}
+              disabled={!receipt}
               onChange={(e) => setInputVal(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') handleSend(inputVal);
+                if (e.key === 'Enter') void handleSend(inputVal);
               }}
             />
             <button
               type="button"
               className="btn-solid-dark"
-              style={{ padding: '0 22px' }}
-              onClick={() => handleSend(inputVal)}
+              style={{ padding: '0 22px', opacity: !receipt || loading ? 0.6 : 1 }}
+              disabled={!receipt || loading}
+              onClick={() => void handleSend(inputVal)}
             >
               Query
             </button>
           </div>
         </div>
 
-        {/* Right Column: Structured Carbon Context */}
         <div className="card-box" style={{ position: 'sticky', top: '76px' }}>
-          <div className="card-eyebrow" style={{ marginBottom: '8px' }}>
-            STRUCTURED CARBON CONTEXT
-          </div>
+          <div className="card-eyebrow" style={{ marginBottom: '8px' }}>STRUCTURED CARBON CONTEXT</div>
           <div style={{ fontSize: '11px', color: 'var(--text-tertiary)', marginBottom: '16px', lineHeight: 1.4 }}>
-            Supplied to the natural language audit verifier. Calculations are strictly constrained to this verified snapshot:
+            The verifier may only cite values from this stored contract:
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '12px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '6px', borderBottom: '1px solid var(--border-subtle)' }}>
-              <span style={{ color: 'var(--text-secondary)' }}>Today&apos;s CO₂e:</span>
-              <span className="font-mono" style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
-                5.42 kg
-              </span>
-            </div>
+          {!receipt ? (
+            <div style={{ fontSize: '12px', color: 'var(--text-tertiary)' }}>No contract loaded.</div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '12px' }}>
+              {[
+                ['Calculation ID', receipt.calculation_id.slice(0, 18) + '…'],
+                ['Date', receipt.calculation_date],
+                ['Final estimate', `${receipt.final_kgco2e.toFixed(2)} kg`],
+                ['Scientific baseline', `${receipt.baseline_kgco2e.toFixed(2)} kg`],
+                ['ML adjustment', `${receipt.ml_residual_applied >= 0 ? '+' : ''}${receipt.ml_residual_applied.toFixed(2)} kg`],
+                ['Uncertainty range', interval ? `[${interval[0].toFixed(2)} – ${interval[1].toFixed(2)}] kg` : 'not stored'],
+                ['Top driver', topDriver ? `${topDriver.feature.replace(/_/g, ' ')} (${topDriver.attribution_kg >= 0 ? '+' : ''}${topDriver.attribution_kg.toFixed(2)} kg)` : 'not stored'],
+                ['Engine', receipt.engine_version],
+              ].map(([label, value]) => (
+                <div
+                  key={label}
+                  style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', paddingBottom: '6px', borderBottom: '1px solid var(--border-subtle)' }}
+                >
+                  <span style={{ color: 'var(--text-secondary)' }}>{label}:</span>
+                  <span className="font-mono" style={{ fontWeight: 700, color: 'var(--text-primary)', textAlign: 'right' }}>
+                    {value}
+                  </span>
+                </div>
+              ))}
 
-            <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '6px', borderBottom: '1px solid var(--border-subtle)' }}>
-              <span style={{ color: 'var(--text-secondary)' }}>Scientific Baseline:</span>
-              <span className="font-mono" style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
-                4.91 kg
-              </span>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <span style={{ color: 'var(--text-secondary)' }}>AST guardrail:</span>
+                <span className="font-mono" style={{ fontWeight: 700, color: 'var(--color-emerald)' }}>
+                  ENFORCED SERVER-SIDE
+                </span>
+              </div>
             </div>
-
-            <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '6px', borderBottom: '1px solid var(--border-subtle)' }}>
-              <span style={{ color: 'var(--text-secondary)' }}>ML Adjustment:</span>
-              <span className="font-mono" style={{ fontWeight: 700, color: 'var(--color-blue)' }}>
-                +0.51 kg
-              </span>
-            </div>
-
-            <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '6px', borderBottom: '1px solid var(--border-subtle)' }}>
-              <span style={{ color: 'var(--text-secondary)' }}>Uncertainty Range:</span>
-              <span className="font-mono" style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
-                [4.71 – 6.28] kg
-              </span>
-            </div>
-
-            <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '6px', borderBottom: '1px solid var(--border-subtle)' }}>
-              <span style={{ color: 'var(--text-secondary)' }}>Top Driver:</span>
-              <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
-                Petrol Commute (+2.56 kg)
-              </span>
-            </div>
-
-            <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '6px', borderBottom: '1px solid var(--border-subtle)' }}>
-              <span style={{ color: 'var(--text-secondary)' }}>Model:</span>
-              <span className="font-mono" style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
-                Hybrid-XGB v1.3
-              </span>
-            </div>
-
-            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span style={{ color: 'var(--text-secondary)' }}>AST Circuit Breaker:</span>
-              <span className="font-mono" style={{ fontWeight: 700, color: 'var(--color-emerald)' }}>
-                ARMED (0 HAL)
-              </span>
-            </div>
-          </div>
+          )}
         </div>
       </div>
     </div>

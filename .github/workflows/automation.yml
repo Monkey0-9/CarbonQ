@@ -1,0 +1,79 @@
+name: CarbonQ ML Automation
+
+on:
+  schedule:
+    # Weekly, Monday 02:00 UTC.
+    - cron: "0 2 * * 1"
+  workflow_dispatch:
+    inputs:
+      retrain:
+        description: "Run a governed retrain if the drift policy recommends it"
+        type: boolean
+        default: false
+
+jobs:
+  drift:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          pip install --upgrade pip
+          pip install -e .
+          pip install -r requirements.txt
+
+      - name: Measure drift
+        id: drift
+        run: |
+          set +e
+          python -m carbonq.automation --check --json > drift-report.json
+          status=$?
+          set -e
+          echo "exit_code=$status" >> "$GITHUB_OUTPUT"
+          cat drift-report.json
+
+      - name: Governed retrain
+        if: ${{ inputs.retrain == true }}
+        run: python -m carbonq.automation --retrain --json | tee retrain-report.json
+
+      - name: Publish job summary
+        if: always()
+        run: |
+          python - <<'PY'
+          import json, os
+          path = "drift-report.json"
+          if not os.path.exists(path):
+              print("No drift report produced.")
+              raise SystemExit(0)
+          report = json.load(open(path))
+          lines = [
+              "## CarbonQ ML drift report",
+              f"- status: `{report.get('status')}`",
+              f"- decision: `{report.get('decision')}`",
+              f"- max PSI: `{report.get('max_psi')}`",
+              f"- outlier rate: `{report.get('outlier_rate')}`",
+              f"- reconstruction ratio: `{report.get('recon_ratio')}`",
+              f"- window: `{report.get('window_days')}` days",
+          ]
+          for reason in report.get("reasons", []):
+              lines.append(f"  - {reason}")
+          summary = "\n".join(lines) + "\n"
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as fh:
+              fh.write(summary)
+          print(summary)
+          PY
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: carbonq-drift-report
+          path: |
+            results/automation/
+            drift-report.json
+            retrain-report.json
+          if-no-files-found: warn

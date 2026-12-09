@@ -28,8 +28,9 @@ class Settings(BaseSettings):
     MODEL_PATH: str = "./data/checkpoints"
     FACTOR_REGISTRY_PATH: str = "./data/factors"
     MODEL_VERSION: str = "hybrid-lgbm-residual:v1.3.0"
-    # Auth (must be overridden in production via environment)
+    # Auth & Assurance (must be overridden in production via environment)
     JWT_SECRET: str = "CHANGE_ME_dev_only_insecure_secret"
+    DOSSIER_SIGNING_KEY: str = "CHANGE_ME_dev_only_dossier_signing_key"
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
     # Dynamic grid factor feed (Roadmap #1). Disabled by default so
@@ -62,6 +63,9 @@ class Settings(BaseSettings):
             or self.JWT_SECRET.startswith("CHANGE_ME")
             or "dev_insecure" in self.JWT_SECRET
             or len(self.JWT_SECRET) < 32
+            or self.DOSSIER_SIGNING_KEY.startswith("CHANGE_ME")
+            or self.DOSSIER_SIGNING_KEY == "dev"
+            or len(self.DOSSIER_SIGNING_KEY) < 32
             or not self.DATABASE_URL.startswith("postgresql")
             or self.ALLOWED_ORIGINS.strip() in ("*", "")
         )

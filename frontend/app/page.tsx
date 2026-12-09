@@ -1,77 +1,277 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
-import { fetchSevenDayForecast, fetchActivities } from '../lib/api';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  ApiError,
+  fetchActivities,
+  fetchAuditProvenance,
+  fetchCalculationReceipts,
+  fetchSevenDayForecast,
+} from '../lib/api';
+import type { ActivityRecord, CalculationReceipt, SevenDayForecastResponse } from '../types/carbon';
+import { useAppFilter } from '../lib/filters';
+
+const CATEGORY_COLORS: Record<string, string> = {
+  transport: '#0F172A',
+  electricity: '#2563EB',
+  food: '#64748B',
+  waste: '#94A3B8',
+  consumption: '#CBD5E1',
+};
+
+const CATEGORY_LABELS: Record<string, string> = {
+  transport: 'Transport',
+  electricity: 'Energy',
+  food: 'Diet & Food',
+  waste: 'Waste & MSW',
+  consumption: 'Consumption',
+};
+
+interface Provenance {
+  metrics: { baseline_co2e: number; ml_residual_applied: number; final_hybrid_co2e: number };
+  category_breakdown: Record<string, { co2e: number; percentage: number }>;
+  top_drivers: Array<{ feature: string; attribution_kg: number; direction: string }>;
+}
+
+function isoDaysAgo(iso: string, days: number): string {
+  const d = new Date(`${iso}T00:00:00`);
+  d.setDate(d.getDate() - days);
+  return d.toISOString().slice(0, 10);
+}
+
+function shortDate(iso: string): string {
+  const d = new Date(`${iso}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
 
 export default function OverviewPage() {
+  const { selectedDate } = useAppFilter();
   const [rangeMode, setRangeMode] = useState<'7d' | '30d'>('7d');
   const [hoveredPoint, setHoveredPoint] = useState<{ date: string; val: number } | null>(null);
 
-  const points7d = [
-    { date: 'Sep 26', val: 3.82, x: 50, y: 110 },
-    { date: 'Sep 27', val: 4.85, x: 130, y: 75 },
-    { date: 'Sep 28', val: 4.19, x: 210, y: 98 },
-    { date: 'Sep 29', val: 5.24, x: 290, y: 62 },
-    { date: 'Sep 30', val: 4.68, x: 370, y: 81 },
-    { date: 'Oct 01', val: 5.31, x: 450, y: 59 },
-    { date: 'Today (Oct 02)', val: 5.42, x: 520, y: 55, isToday: true },
-  ];
-
-  const [todayVal, setTodayVal] = useState<number>(5.42);
-  const [lowerVal, setLowerVal] = useState<number>(4.71);
-  const [upperVal, setUpperVal] = useState<number>(6.28);
-  const [activityCount, setActivityCount] = useState<number>(12);
+  const [forecast, setForecast] = useState<SevenDayForecastResponse | null>(null);
+  const [receipts, setReceipts] = useState<CalculationReceipt[]>([]);
+  const [provenance, setProvenance] = useState<Provenance | null>(null);
+  const [activities, setActivities] = useState<ActivityRecord[]>([]);
+  const [history, setHistory] = useState<ActivityRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    fetchSevenDayForecast()
-      .then((fc) => {
-        if (!cancelled && fc.historical && fc.historical.length > 0) {
-          const hist = fc.historical.slice(-7);
-          const lastPoint = hist[hist.length - 1];
-          const val = lastPoint.co2e ?? lastPoint.observed_co2e ?? 5.42;
-          setTodayVal(Number(val.toFixed(2)));
-          if (fc.forecast && fc.forecast.length > 0) {
-            setLowerVal(Number((fc.forecast[0].lower_bound).toFixed(2)));
-            setUpperVal(Number((fc.forecast[0].upper_bound).toFixed(2)));
-          }
+    const load = async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const [forecastRes, receiptRes, dayActs, historyActs] = await Promise.all([
+          fetchSevenDayForecast().catch((e: unknown) => {
+            if (e instanceof ApiError && e.status === 503) return null;
+            throw e;
+          }),
+          fetchCalculationReceipts({ limit: 30 }),
+          fetchActivities({ start_date: selectedDate, end_date: selectedDate, limit: 200 }),
+          fetchActivities({ start_date: isoDaysAgo(selectedDate, 29), end_date: selectedDate, limit: 1000 }),
+        ]);
+        if (cancelled) return;
+        setForecast(forecastRes);
+        setReceipts(receiptRes);
+        setActivities(dayActs.items);
+        setHistory(historyActs.items);
+      } catch (err) {
+        if (!cancelled) {
+          setError(err instanceof ApiError ? err.message : 'Unable to load overview data.');
         }
-      })
-      .catch(() => {});
-
-    fetchActivities({ limit: 100 })
-      .then((acts) => {
-        if (!cancelled && acts.total > 0) {
-          setActivityCount(acts.total);
-        }
-      })
-      .catch(() => {});
-
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+    void load();
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [selectedDate]);
+
+  const selectedReceipt = useMemo(() => {
+    if (receipts.length === 0) return null;
+    return receipts.find((r) => r.calculation_date === selectedDate) ?? receipts[0];
+  }, [receipts, selectedDate]);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!selectedReceipt) {
+      setProvenance(null);
+      return () => {
+        cancelled = true;
+      };
+    }
+    fetchAuditProvenance(selectedReceipt.calculation_id)
+      .then((raw) => {
+        if (!cancelled) setProvenance(raw as unknown as Provenance);
+      })
+      .catch(() => {
+        if (!cancelled) setProvenance(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedReceipt]);
+
+  const dailyObserved = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const act of history) {
+      map.set(act.activity_date, (map.get(act.activity_date) ?? 0) + Number(act.co2e_kg || 0));
+    }
+    return map;
+  }, [history]);
+
+  const dayTotal = useMemo(
+    () => activities.reduce((sum, a) => sum + Number(a.co2e_kg || 0), 0),
+    [activities]
+  );
+
+  const todayVal = selectedReceipt?.final_kgco2e ?? dayTotal;
+  const lowerVal = selectedReceipt?.conformal_90_interval?.[0] ?? null;
+  const upperVal = selectedReceipt?.conformal_90_interval?.[1] ?? null;
+
+  const avg30 = useMemo(() => {
+    const values = Array.from(dailyObserved.values());
+    if (values.length === 0) return null;
+    return values.reduce((a, b) => a + b, 0) / values.length;
+  }, [dailyObserved]);
+
+  const deltaVsAvg = useMemo(() => {
+    if (avg30 === null || avg30 <= 0 || !todayVal) return null;
+    return ((todayVal - avg30) / avg30) * 100;
+  }, [avg30, todayVal]);
+
+  const series = useMemo(() => {
+    if (rangeMode === '7d') {
+      if (forecast?.historical?.length) {
+        return forecast.historical.map((p) => ({ date: p.date, value: p.co2e }));
+      }
+      return Array.from(dailyObserved.entries())
+        .filter(([d]) => d >= isoDaysAgo(selectedDate, 6))
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([date, value]) => ({ date, value }));
+    }
+    return Array.from(dailyObserved.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([date, value]) => ({ date, value }));
+  }, [rangeMode, forecast, dailyObserved, selectedDate]);
+
+  const forecastPoints = rangeMode === '7d' ? forecast?.forecast ?? [] : [];
+
+  const chart = useMemo(() => {
+    const allValues = [
+      ...series.map((p) => p.value),
+      ...forecastPoints.map((p) => p.upper_bound),
+      ...forecastPoints.map((p) => p.lower_bound),
+    ];
+    if (allValues.length === 0) return null;
+    let min = Math.min(...allValues);
+    let max = Math.max(...allValues);
+    if (max - min < 0.5) {
+      min -= 0.5;
+      max += 0.5;
+    }
+    const pad = (max - min) * 0.12;
+    min -= pad;
+    max += pad;
+    const width = 520;
+    const height = 110;
+    const total = series.length + forecastPoints.length;
+    const xFor = (i: number) => 25 + (total <= 1 ? width / 2 : (i / (total - 1)) * width);
+    const yFor = (v: number) => 140 - ((v - min) / (max - min)) * height;
+
+    const observedPts = series.map((p, i) => ({ ...p, x: xFor(i), y: yFor(p.value) }));
+    const futurePts = forecastPoints.map((p, i) => ({
+      date: p.date,
+      value: p.predicted_co2e,
+      x: xFor(series.length + i),
+      y: yFor(p.predicted_co2e),
+      yLower: yFor(p.lower_bound),
+      yUpper: yFor(p.upper_bound),
+    }));
+
+    const bandPoints = futurePts.length
+      ? [
+          ...futurePts.map((p) => `${p.x},${p.yUpper}`),
+          ...futurePts
+            .slice()
+            .reverse()
+            .map((p) => `${p.x},${p.yLower}`),
+        ].join(' ')
+      : null;
+
+    return { observedPts, futurePts, bandPoints };
+  }, [series, forecastPoints]);
+
+  const categoryRows = useMemo(() => {
+    if (provenance?.category_breakdown) {
+      return Object.entries(provenance.category_breakdown)
+        .map(([key, value]) => ({
+          key,
+          label: CATEGORY_LABELS[key] ?? key,
+          co2e: Number(value.co2e),
+          pct: Number(value.percentage),
+        }))
+        .sort((a, b) => b.co2e - a.co2e);
+    }
+    const totals = new Map<string, number>();
+    for (const act of activities) {
+      totals.set(act.category, (totals.get(act.category) ?? 0) + Number(act.co2e_kg || 0));
+    }
+    const sum = Array.from(totals.values()).reduce((a, b) => a + b, 0);
+    return Array.from(totals.entries())
+      .map(([key, co2e]) => ({
+        key,
+        label: CATEGORY_LABELS[key] ?? key,
+        co2e,
+        pct: sum > 0 ? (co2e / sum) * 100 : 0,
+      }))
+      .sort((a, b) => b.co2e - a.co2e);
+  }, [provenance, activities]);
+
+  const telemetry = useMemo(() => {
+    if (activities.length === 0) return null;
+    const verified = activities.filter(
+      (a) => a.quality_grade === 'tier3_sensor_telemetry' || a.quality_grade === 'tier2_receipt_verified'
+    ).length;
+    return Math.round((verified / activities.length) * 100);
+  }, [activities]);
+
+  const drivers = provenance?.top_drivers?.slice(0, 3) ?? [];
 
   return (
     <div className="overview-page">
-      {/* Page Title */}
       <div className="page-header-block">
         <h1 className="page-main-title">Today&apos;s Footprint Overview</h1>
         <p className="page-subtitle">
-          Calculated from {activityCount} verified physical activities · Oct 2, 2026
+          {loading
+            ? 'Loading verified activities…'
+            : `Calculated from ${activities.length} logged activities · ${shortDate(selectedDate)}`}
         </p>
       </div>
 
-      {/* Row 1: Top 3 Metric Cards */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: '1.4fr 1fr 1fr',
-          gap: '16px',
-          marginBottom: '16px',
-        }}
-      >
-        {/* Card 1: Today's CO2e */}
+      {error && (
+        <div
+          role="alert"
+          style={{
+            backgroundColor: '#FEF2F2',
+            border: '1px solid #FECACA',
+            color: '#B91C1C',
+            borderRadius: 'var(--radius-sm)',
+            padding: '12px 16px',
+            marginBottom: '16px',
+            fontSize: '13px',
+          }}
+        >
+          {error}
+        </div>
+      )}
+
+      <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr 1fr', gap: '16px', marginBottom: '16px' }}>
         <div className="card-box" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
           <div>
             <div className="card-header-row" style={{ marginBottom: '10px' }}>
@@ -79,12 +279,20 @@ export default function OverviewPage() {
               <span className="pill-badge pill-badge-neutral">HYBRID ESTIMATE</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: '4px' }}>
-              <span className="big-metric-num tabular-nums">{todayVal}</span>
+              <span className="big-metric-num tabular-nums">{todayVal.toFixed(2)}</span>
               <span className="big-metric-unit">kg</span>
             </div>
             <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '6px' }}>
-              Likely range: <strong>{lowerVal} — {upperVal} kg</strong>{' '}
-              <span style={{ color: 'var(--text-tertiary)' }}>(CQR 90%)</span>
+              {lowerVal !== null && upperVal !== null ? (
+                <>
+                  Likely range: <strong>{lowerVal.toFixed(2)} — {upperVal.toFixed(2)} kg</strong>{' '}
+                  <span style={{ color: 'var(--text-tertiary)' }}>(CQR 90%)</span>
+                </>
+              ) : (
+                <span style={{ color: 'var(--text-tertiary)' }}>
+                  No conformal interval stored for this calculation.
+                </span>
+              )}
             </div>
           </div>
 
@@ -94,207 +302,183 @@ export default function OverviewPage() {
               paddingTop: '10px',
               marginTop: '16px',
               fontSize: '12px',
-              color: 'var(--color-emerald)',
+              color: deltaVsAvg !== null && deltaVsAvg <= 0 ? 'var(--color-emerald)' : 'var(--color-red)',
               fontWeight: 500,
               display: 'flex',
               alignItems: 'center',
               gap: '4px',
             }}
           >
-            <span>↓ 8.3%</span>
-            <span style={{ color: 'var(--text-secondary)' }}>
-              vs your 30-day average (5.91 kg)
-            </span>
+            {deltaVsAvg !== null ? (
+              <>
+                <span>
+                  {deltaVsAvg >= 0 ? '↑' : '↓'} {Math.abs(deltaVsAvg).toFixed(1)}%
+                </span>
+                <span style={{ color: 'var(--text-secondary)' }}>
+                  vs your 30-day average ({avg30?.toFixed(2)} kg)
+                </span>
+              </>
+            ) : (
+              <span style={{ color: 'var(--text-tertiary)' }}>Not enough history for a 30-day comparison.</span>
+            )}
           </div>
         </div>
 
-        {/* Card 2: Transport */}
-        <div className="card-box" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-          <div>
-            <div className="card-header-row" style={{ marginBottom: '10px' }}>
-              <span className="card-eyebrow">TRANSPORT</span>
+        {categoryRows.slice(0, 2).map((row) => (
+          <div key={row.key} className="card-box" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+            <div>
+              <div className="card-header-row" style={{ marginBottom: '10px' }}>
+                <span className="card-eyebrow">{row.label.toUpperCase()}</span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: '4px' }}>
+                <span className="big-metric-num tabular-nums">{row.co2e.toFixed(2)}</span>
+                <span className="big-metric-unit">kg</span>
+              </div>
+              <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '6px' }}>
+                {row.pct.toFixed(0)}% of daily total
+              </div>
             </div>
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: '4px' }}>
-              <span className="big-metric-num tabular-nums">2.91</span>
-              <span className="big-metric-unit">kg</span>
-            </div>
-            <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '6px' }}>
-              54% of daily total
-            </div>
-          </div>
-          <div
-            style={{
-              fontSize: '11.5px',
-              color: 'var(--text-tertiary)',
-              marginTop: '16px',
-              borderTop: '1px solid var(--border-subtle)',
-              paddingTop: '10px',
-            }}
-          >
-            18 km Petrol Car + 15 km Metro
-          </div>
-        </div>
-
-        {/* Card 3: Energy */}
-        <div className="card-box" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-          <div>
-            <div className="card-header-row" style={{ marginBottom: '10px' }}>
-              <span className="card-eyebrow">ENERGY</span>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: '4px' }}>
-              <span className="big-metric-num tabular-nums">1.14</span>
-              <span className="big-metric-unit">kg</span>
-            </div>
-            <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '6px' }}>
-              21% of daily total
+            <div
+              style={{
+                fontSize: '11.5px',
+                color: 'var(--text-tertiary)',
+                marginTop: '16px',
+                borderTop: '1px solid var(--border-subtle)',
+                paddingTop: '10px',
+              }}
+            >
+              {activities.filter((a) => a.category === row.key).length} activities · registry factors
             </div>
           </div>
-          <div
-            style={{
-              fontSize: '11.5px',
-              color: 'var(--text-tertiary)',
-              marginTop: '16px',
-              borderTop: '1px solid var(--border-subtle)',
-              paddingTop: '10px',
-            }}
-          >
-            5.2 kWh grid · CEA v22.0
-          </div>
-        </div>
+        ))}
       </div>
 
-      {/* Row 2: 7-Day Trajectory & Category Breakdown */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: '1.8fr 1.2fr',
-          gap: '16px',
-          marginBottom: '16px',
-        }}
-      >
-        {/* Left: 7-Day Emission Trajectory */}
+      <div style={{ display: 'grid', gridTemplateColumns: '1.8fr 1.2fr', gap: '16px', marginBottom: '16px' }}>
         <div className="card-box">
           <div className="card-header-row" style={{ marginBottom: '4px' }}>
             <div>
               <h2 style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)' }}>
-                7-Day Emission Trajectory
+                {rangeMode === '7d' ? '7-Day Emission Trajectory' : '30-Day Emission Trajectory'}
               </h2>
               <p style={{ fontSize: '11.5px', color: 'var(--text-secondary)' }}>
-                Daily carbon expenditure with 90% conformal band
+                Observed ledger totals; shaded band is the calibrated 7-day forecast
               </p>
             </div>
-            {/* 7 Days / 30 Days pills */}
             <div style={{ display: 'flex', gap: '4px', backgroundColor: '#F1F5F9', padding: '2px', borderRadius: '6px' }}>
-              <button
-                type="button"
-                onClick={() => setRangeMode('7d')}
-                style={{
-                  padding: '3px 8px',
-                  fontSize: '11px',
-                  fontWeight: 600,
-                  border: 'none',
-                  borderRadius: '4px',
-                  cursor: 'pointer',
-                  backgroundColor: rangeMode === '7d' ? '#FFFFFF' : 'transparent',
-                  color: rangeMode === '7d' ? 'var(--text-primary)' : 'var(--text-tertiary)',
-                  boxShadow: rangeMode === '7d' ? '0 1px 2px rgba(0,0,0,0.05)' : 'none',
-                }}
-              >
-                7 Days
-              </button>
-              <button
-                type="button"
-                onClick={() => setRangeMode('30d')}
-                style={{
-                  padding: '3px 8px',
-                  fontSize: '11px',
-                  fontWeight: 600,
-                  border: 'none',
-                  borderRadius: '4px',
-                  cursor: 'pointer',
-                  backgroundColor: rangeMode === '30d' ? '#FFFFFF' : 'transparent',
-                  color: rangeMode === '30d' ? 'var(--text-primary)' : 'var(--text-tertiary)',
-                  boxShadow: rangeMode === '30d' ? '0 1px 2px rgba(0,0,0,0.05)' : 'none',
-                }}
-              >
-                30 Days
-              </button>
+              {(['7d', '30d'] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => setRangeMode(mode)}
+                  style={{
+                    padding: '3px 8px',
+                    fontSize: '11px',
+                    fontWeight: 600,
+                    border: 'none',
+                    borderRadius: '4px',
+                    cursor: 'pointer',
+                    backgroundColor: rangeMode === mode ? '#FFFFFF' : 'transparent',
+                    color: rangeMode === mode ? 'var(--text-primary)' : 'var(--text-tertiary)',
+                    boxShadow: rangeMode === mode ? '0 1px 2px rgba(0,0,0,0.05)' : 'none',
+                  }}
+                >
+                  {mode === '7d' ? '7 Days' : '30 Days'}
+                </button>
+              ))}
             </div>
           </div>
 
-          {/* SVG Trajectory Chart */}
           <div style={{ position: 'relative', width: '100%', height: '170px', marginTop: '10px' }}>
-            <svg
-              viewBox="0 0 570 150"
-              style={{ width: '100%', height: '100%', overflow: 'visible' }}
-            >
-              <defs>
-                <linearGradient id="cqrBandGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#3B82F6" stopOpacity="0.18" />
-                  <stop offset="100%" stopColor="#3B82F6" stopOpacity="0.04" />
-                </linearGradient>
-              </defs>
+            {chart && chart.observedPts.length > 0 ? (
+              <svg viewBox="0 0 570 150" style={{ width: '100%', height: '100%', overflow: 'visible' }}>
+                <defs>
+                  <linearGradient id="cqrBandGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#3B82F6" stopOpacity="0.18" />
+                    <stop offset="100%" stopColor="#3B82F6" stopOpacity="0.04" />
+                  </linearGradient>
+                </defs>
 
-              {/* Conformal ribbon */}
-              <polygon
-                points="50,135 130,95 210,120 290,82 370,105 450,80 520,74 520,38 450,42 370,58 290,44 210,75 130,55 50,85"
-                fill="url(#cqrBandGrad)"
-              />
+                {chart.bandPoints && <polygon points={chart.bandPoints} fill="url(#cqrBandGrad)" />}
 
-              {/* Observed line */}
-              <polyline
-                points="50,110 130,75 210,98 290,62 370,81 450,59 520,55"
-                fill="none"
-                stroke="#0F172A"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
+                <polyline
+                  points={chart.observedPts.map((p) => `${p.x},${p.y}`).join(' ')}
+                  fill="none"
+                  stroke="#0F172A"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
 
-              {/* Historical markers */}
-              {points7d.map((pt, i) => (
-                <g key={i}>
+                {chart.futurePts.length > 0 && (
+                  <polyline
+                    points={chart.futurePts.map((p) => `${p.x},${p.y}`).join(' ')}
+                    fill="none"
+                    stroke="#3B82F6"
+                    strokeWidth="2"
+                    strokeDasharray="4 4"
+                  />
+                )}
+
+                {chart.observedPts.map((pt, i) => (
                   <circle
+                    key={`${pt.date}-${i}`}
                     cx={pt.x}
                     cy={pt.y}
-                    r={pt.isToday ? 5 : 3.5}
-                    fill={pt.isToday ? '#10B981' : '#0F172A'}
-                    stroke={pt.isToday ? '#FFFFFF' : 'none'}
-                    strokeWidth={pt.isToday ? 2 : 0}
+                    r={3.5}
+                    fill="#0F172A"
                     style={{ cursor: 'pointer' }}
-                    onMouseEnter={() => setHoveredPoint({ date: pt.date, val: pt.val })}
+                    onMouseEnter={() => setHoveredPoint({ date: pt.date, val: Number(pt.value.toFixed(2)) })}
                     onMouseLeave={() => setHoveredPoint(null)}
                   />
-                </g>
-              ))}
-            </svg>
+                ))}
+                {chart.futurePts.map((pt, i) => (
+                  <circle
+                    key={`f-${pt.date}-${i}`}
+                    cx={pt.x}
+                    cy={pt.y}
+                    r={3}
+                    fill="#3B82F6"
+                    style={{ cursor: 'pointer' }}
+                    onMouseEnter={() => setHoveredPoint({ date: pt.date, val: Number(pt.value.toFixed(2)) })}
+                    onMouseLeave={() => setHoveredPoint(null)}
+                  />
+                ))}
+              </svg>
+            ) : (
+              <div
+                style={{
+                  height: '100%',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: '12px',
+                  color: 'var(--text-tertiary)',
+                }}
+              >
+                {loading ? 'Loading trajectory…' : 'No ledger history in this window yet.'}
+              </div>
+            )}
 
-            {/* X-axis date labels */}
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                fontSize: '10.5px',
-                color: 'var(--text-tertiary)',
-                fontFamily: 'var(--font-mono)',
-                marginTop: '6px',
-                padding: '0 10px',
-              }}
-            >
-              {points7d.map((pt, i) => (
-                <span
-                  key={i}
-                  style={{
-                    color: pt.isToday ? 'var(--text-primary)' : 'var(--text-tertiary)',
-                    fontWeight: pt.isToday ? 700 : 500,
-                  }}
-                >
-                  {pt.date}
-                </span>
-              ))}
-            </div>
+            {chart && chart.observedPts.length > 0 && (
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  fontSize: '10.5px',
+                  color: 'var(--text-tertiary)',
+                  fontFamily: 'var(--font-mono)',
+                  marginTop: '6px',
+                  padding: '0 10px',
+                }}
+              >
+                <span>{shortDate(series[0].date)}</span>
+                <span>{shortDate(series[series.length - 1].date)}</span>
+                {chart.futurePts.length > 0 && (
+                  <span>{shortDate(chart.futurePts[chart.futurePts.length - 1].date)} (forecast)</span>
+                )}
+              </div>
+            )}
 
-            {/* Hover tooltip */}
             {hoveredPoint && (
               <div
                 style={{
@@ -309,196 +493,128 @@ export default function OverviewPage() {
                   fontFamily: 'var(--font-mono)',
                 }}
               >
-                {hoveredPoint.date}: <strong>{hoveredPoint.val} kg CO₂e</strong>
+                {shortDate(hoveredPoint.date)}: <strong>{hoveredPoint.val} kg CO₂e</strong>
               </div>
             )}
           </div>
         </div>
 
-        {/* Right: Category Breakdown */}
         <div className="card-box" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
           <div>
             <div className="card-header-row" style={{ marginBottom: '16px' }}>
-              <h2 style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)' }}>
-                Category Breakdown
-              </h2>
+              <h2 style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)' }}>Category Breakdown</h2>
               <span className="pill-badge pill-badge-neutral">GHG Scope 1-3</span>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-              {/* Transport */}
-              <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', marginBottom: '5px' }}>
-                  <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>Transport</span>
-                  <span className="tabular-nums" style={{ fontWeight: 500, color: 'var(--text-secondary)' }}>
-                    2.91 kg (54%)
-                  </span>
-                </div>
-                <div style={{ height: '6px', backgroundColor: '#F1F5F9', borderRadius: '3px', overflow: 'hidden' }}>
-                  <div style={{ width: '54%', height: '100%', backgroundColor: '#0F172A', borderRadius: '3px' }}></div>
-                </div>
+            {categoryRows.length === 0 ? (
+              <div style={{ fontSize: '12px', color: 'var(--text-tertiary)' }}>
+                No category data for {shortDate(selectedDate)}.
               </div>
-
-              {/* Energy */}
-              <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', marginBottom: '5px' }}>
-                  <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>Energy</span>
-                  <span className="tabular-nums" style={{ fontWeight: 500, color: 'var(--text-secondary)' }}>
-                    1.14 kg (21%)
-                  </span>
-                </div>
-                <div style={{ height: '6px', backgroundColor: '#F1F5F9', borderRadius: '3px', overflow: 'hidden' }}>
-                  <div style={{ width: '21%', height: '100%', backgroundColor: '#2563EB', borderRadius: '3px' }}></div>
-                </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                {categoryRows.map((row) => (
+                  <div key={row.key}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', marginBottom: '5px' }}>
+                      <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{row.label}</span>
+                      <span className="tabular-nums" style={{ fontWeight: 500, color: 'var(--text-secondary)' }}>
+                        {row.co2e.toFixed(2)} kg ({row.pct.toFixed(0)}%)
+                      </span>
+                    </div>
+                    <div style={{ height: '6px', backgroundColor: '#F1F5F9', borderRadius: '3px', overflow: 'hidden' }}>
+                      <div
+                        style={{
+                          width: `${Math.max(0, Math.min(100, row.pct))}%`,
+                          height: '100%',
+                          backgroundColor: CATEGORY_COLORS[row.key] ?? '#94A3B8',
+                          borderRadius: '3px',
+                        }}
+                      ></div>
+                    </div>
+                  </div>
+                ))}
               </div>
-
-              {/* Diet & Food */}
-              <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', marginBottom: '5px' }}>
-                  <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>Diet &amp; Food</span>
-                  <span className="tabular-nums" style={{ fontWeight: 500, color: 'var(--text-secondary)' }}>
-                    0.98 kg (18%)
-                  </span>
-                </div>
-                <div style={{ height: '6px', backgroundColor: '#F1F5F9', borderRadius: '3px', overflow: 'hidden' }}>
-                  <div style={{ width: '18%', height: '100%', backgroundColor: '#64748B', borderRadius: '3px' }}></div>
-                </div>
-              </div>
-
-              {/* Waste & MSW */}
-              <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', marginBottom: '5px' }}>
-                  <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>Waste &amp; MSW</span>
-                  <span className="tabular-nums" style={{ fontWeight: 500, color: 'var(--text-secondary)' }}>
-                    0.39 kg (7%)
-                  </span>
-                </div>
-                <div style={{ height: '6px', backgroundColor: '#F1F5F9', borderRadius: '3px', overflow: 'hidden' }}>
-                  <div style={{ width: '7%', height: '100%', backgroundColor: '#94A3B8', borderRadius: '3px' }}></div>
-                </div>
-              </div>
-            </div>
+            )}
           </div>
         </div>
       </div>
 
-      {/* Row 3: Top Emission Drivers & Telemetry Data Completeness */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: '1.6fr 1.4fr',
-          gap: '16px',
-        }}
-      >
-        {/* Left: Top Emission Drivers */}
+      <div style={{ display: 'grid', gridTemplateColumns: '1.6fr 1.4fr', gap: '16px' }}>
         <div className="card-box">
           <div className="card-header-row" style={{ marginBottom: '14px' }}>
             <span className="card-eyebrow">TOP EMISSION DRIVERS</span>
             <span className="pill-badge pill-badge-neutral">TREESHAP ATTRIBUTED</span>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                padding: '9px 12px',
-                backgroundColor: '#F8FAFC',
-                borderRadius: '6px',
-                border: '1px solid var(--border-subtle)',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-tertiary)', width: '12px' }}>1</span>
-                <div>
-                  <span style={{ fontWeight: 600, fontSize: '12.5px', color: 'var(--text-primary)' }}>
-                    Petrol vehicle commute
-                  </span>
-                  <span style={{ fontSize: '11px', color: 'var(--text-tertiary)', marginLeft: '6px' }}>
-                    (18 km, idling congestion 1.35x)
+          {drivers.length === 0 ? (
+            <div style={{ fontSize: '12px', color: 'var(--text-tertiary)' }}>
+              No SHAP attribution stored for this calculation.
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              {drivers.map((driver, index) => (
+                <div
+                  key={`${driver.feature}-${index}`}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '9px 12px',
+                    backgroundColor: '#F8FAFC',
+                    borderRadius: '6px',
+                    border: '1px solid var(--border-subtle)',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                    <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-tertiary)', width: '12px' }}>
+                      {index + 1}
+                    </span>
+                    <span style={{ fontWeight: 600, fontSize: '12.5px', color: 'var(--text-primary)' }}>
+                      {driver.feature.replace(/_/g, ' ')}
+                    </span>
+                  </div>
+                  <span
+                    className="tabular-nums"
+                    style={{
+                      fontWeight: 700,
+                      fontSize: '12.5px',
+                      color: driver.attribution_kg >= 0 ? 'var(--text-primary)' : 'var(--color-emerald)',
+                    }}
+                  >
+                    {driver.attribution_kg >= 0 ? '+' : ''}
+                    {driver.attribution_kg.toFixed(2)} kg
                   </span>
                 </div>
-              </div>
-              <span className="tabular-nums" style={{ fontWeight: 700, fontSize: '12.5px', color: 'var(--text-primary)' }}>
-                +2.56 kg
-              </span>
+              ))}
             </div>
-
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                padding: '9px 12px',
-                backgroundColor: '#F8FAFC',
-                borderRadius: '6px',
-                border: '1px solid var(--border-subtle)',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-tertiary)', width: '12px' }}>2</span>
-                <div>
-                  <span style={{ fontWeight: 600, fontSize: '12.5px', color: 'var(--text-primary)' }}>
-                    Baseload electricity
-                  </span>
-                  <span style={{ fontSize: '11px', color: 'var(--text-tertiary)', marginLeft: '6px' }}>
-                    (5.2 kWh grid net)
-                  </span>
-                </div>
-              </div>
-              <span className="tabular-nums" style={{ fontWeight: 700, fontSize: '12.5px', color: 'var(--text-primary)' }}>
-                +1.14 kg
-              </span>
-            </div>
-
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                padding: '9px 12px',
-                backgroundColor: '#F8FAFC',
-                borderRadius: '6px',
-                border: '1px solid var(--border-subtle)',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-tertiary)', width: '12px' }}>3</span>
-                <div>
-                  <span style={{ fontWeight: 600, fontSize: '12.5px', color: 'var(--text-primary)' }}>
-                    Lacto-vegetarian diet
-                  </span>
-                  <span style={{ fontSize: '11px', color: 'var(--text-tertiary)', marginLeft: '6px' }}>
-                    (Standard 3-meal lifecycle)
-                  </span>
-                </div>
-              </div>
-              <span className="tabular-nums" style={{ fontWeight: 700, fontSize: '12.5px', color: 'var(--text-primary)' }}>
-                +0.98 kg
-              </span>
-            </div>
-          </div>
+          )}
         </div>
 
-        {/* Right: Telemetry Data Completeness */}
         <div className="card-box" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
           <div>
             <div className="card-header-row" style={{ marginBottom: '10px' }}>
               <span className="card-eyebrow">TELEMETRY DATA COMPLETENESS</span>
-              <span className="pill-badge pill-badge-green">HIGH FIDELITY</span>
+              <span className="pill-badge pill-badge-green">
+                {telemetry === null ? 'NO DATA' : telemetry >= 70 ? 'HIGH FIDELITY' : 'MIXED'}
+              </span>
             </div>
 
             <div className="big-metric-num tabular-nums" style={{ marginBottom: '8px' }}>
-              91%
+              {telemetry === null ? '—' : `${telemetry}%`}
             </div>
 
             <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginBottom: '14px' }}>
-              12 activities recorded today · 0 sensor dropout gaps detected
+              {activities.length} activities on {shortDate(selectedDate)} · receipts/sensor-verified share
             </div>
 
             <div style={{ height: '7px', backgroundColor: '#F1F5F9', borderRadius: '4px', overflow: 'hidden' }}>
-              <div style={{ width: '91%', height: '100%', backgroundColor: 'var(--color-emerald)', borderRadius: '4px' }}></div>
+              <div
+                style={{
+                  width: `${telemetry ?? 0}%`,
+                  height: '100%',
+                  backgroundColor: 'var(--color-emerald)',
+                  borderRadius: '4px',
+                }}
+              ></div>
             </div>
           </div>
 
@@ -511,7 +627,7 @@ export default function OverviewPage() {
               paddingTop: '8px',
             }}
           >
-            Continuous telemetry validated via Kalman state-space bounds.
+            Derived from stored activity quality grades (PCAF tiers), not a synthetic constant.
           </div>
         </div>
       </div>

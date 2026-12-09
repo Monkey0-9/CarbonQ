@@ -1,82 +1,67 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import {
+  ApiError,
+  fetchFactorRegistry,
+  fetchHealth,
+  updateProfile,
+  type HealthResponse,
+} from '../../lib/api';
+import type { FactorRegistryResponse } from '../../types/carbon';
+import { useAuth } from '../../lib/auth';
+import { REGION_OPTIONS } from '../../lib/filters';
 
 export default function SettingsPage() {
+  const { profile, session, refreshProfile } = useAuth();
+  const [homeRegion, setHomeRegion] = useState('IN-KA');
   const [saved, setSaved] = useState(false);
-  const [profileName, setProfileName] = useState('Lead Auditor');
-  const [profileRole, setProfileRole] = useState('GHG Scope 3 Lead Auditor');
-  const [email, setEmail] = useState('auditor@carbonq.internal');
-  const [organization, setOrganization] = useState('CarbonQ Climate Systems');
-
-  // Metrology & Governance settings
-  const [conformalAlpha, setConformalAlpha] = useState('0.10');
-  const [pcaFTier, setPcaFTier] = useState('tier_2');
-  const [thermoBound, setThermoBound] = useState('0.35');
-  const [autoEncoderImpute, setAutoEncoderImpute] = useState(true);
-  const [defaultGridFactor, setDefaultGridFactor] = useState('cea_v22_net');
-
-  // Safety & Audit settings
-  const [astTolerance, setAstTolerance] = useState('0.05');
-  const [circuitBreakerTimeout, setCircuitBreakerTimeout] = useState('3.5');
-  const [strictAuditMode, setStrictAuditMode] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [health, setHealth] = useState<HealthResponse | null>(null);
+  const [registry, setRegistry] = useState<FactorRegistryResponse | null>(null);
 
   useEffect(() => {
-    try {
-      const stored = typeof window !== 'undefined' ? localStorage.getItem('carbonq_settings') : null;
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (parsed.profileName) setProfileName(parsed.profileName);
-        if (parsed.profileRole) setProfileRole(parsed.profileRole);
-        if (parsed.email) setEmail(parsed.email);
-        if (parsed.organization) setOrganization(parsed.organization);
-        if (parsed.conformalAlpha) setConformalAlpha(parsed.conformalAlpha);
-        if (parsed.pcaFTier) setPcaFTier(parsed.pcaFTier);
-        if (parsed.thermoBound) setThermoBound(parsed.thermoBound);
-        if (parsed.autoEncoderImpute !== undefined) setAutoEncoderImpute(parsed.autoEncoderImpute);
-        if (parsed.defaultGridFactor) setDefaultGridFactor(parsed.defaultGridFactor);
-        if (parsed.astTolerance) setAstTolerance(parsed.astTolerance);
-        if (parsed.circuitBreakerTimeout) setCircuitBreakerTimeout(parsed.circuitBreakerTimeout);
-        if (parsed.strictAuditMode !== undefined) setStrictAuditMode(parsed.strictAuditMode);
-      }
-    } catch {}
+    if (profile?.home_region) setHomeRegion(profile.home_region);
+  }, [profile?.home_region]);
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([fetchHealth().catch(() => null), fetchFactorRegistry().catch(() => null)]).then(([h, r]) => {
+      if (cancelled) return;
+      setHealth(h);
+      setRegistry(r);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  const handleSave = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSave = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setError(null);
+    setSaving(true);
     try {
-      if (typeof window !== 'undefined') {
-        localStorage.setItem(
-          'carbonq_settings',
-          JSON.stringify({
-            profileName,
-            profileRole,
-            email,
-            organization,
-            conformalAlpha,
-            pcaFTier,
-            thermoBound,
-            autoEncoderImpute,
-            defaultGridFactor,
-            astTolerance,
-            circuitBreakerTimeout,
-            strictAuditMode,
-          })
-        );
-      }
-    } catch {}
-    setSaved(true);
-    setTimeout(() => setSaved(false), 3000);
+      await updateProfile({ home_region: homeRegion });
+      await refreshProfile();
+      setSaved(true);
+      setTimeout(() => setSaved(false), 3000);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Unable to persist settings.');
+    } finally {
+      setSaving(false);
+    }
   };
 
+  const isAnonymous = !session || profile?.mode === 'development-legacy';
 
   return (
     <div style={{ maxWidth: '960px', margin: '0 auto' }}>
-      {/* Header Block */}
       <div className="page-header-block" style={{ marginBottom: '24px' }}>
-        <h1 className="page-main-title">System Settings & Governance Controls</h1>
+        <h1 className="page-main-title">Profile &amp; Runtime Configuration</h1>
         <p className="page-subtitle">
-          Configure metrological accounting thresholds, conformal coverage targets, and enterprise auditor parameters.
+          Server-persisted profile fields are editable. Conformal, physics and guardrail parameters are deployment
+          constants owned by the backend — shown here for audit transparency, not editable from a browser.
         </p>
       </div>
 
@@ -93,209 +78,141 @@ export default function SettingsPage() {
             fontWeight: 600,
           }}
         >
-          ✓ System configuration saved and deployed across active calculation pipeline contracts!
+          ✓ Profile saved to the CarbonQ database.
+        </div>
+      )}
+
+      {error && (
+        <div
+          role="alert"
+          style={{
+            backgroundColor: '#FEF2F2',
+            border: '1px solid #FECACA',
+            color: '#B91C1C',
+            padding: '12px 18px',
+            borderRadius: 'var(--radius-sm)',
+            marginBottom: '20px',
+            fontSize: '13px',
+          }}
+        >
+          {error}
         </div>
       )}
 
       <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-        {/* Section 1: Auditor & User Profile */}
         <div className="card-box">
-          <div className="card-eyebrow" style={{ marginBottom: '16px' }}>
-            1. AUDITOR & PROFILE CONFIGURATION
-          </div>
+          <div className="card-eyebrow" style={{ marginBottom: '16px' }}>1. AUDITOR PROFILE</div>
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
             <div>
               <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>
-                Profile Display Name
-              </label>
-              <input
-                type="text"
-                className="form-input"
-                style={{ width: '100%', padding: '10px 14px' }}
-                value={profileName}
-                onChange={(e) => setProfileName(e.target.value)}
-              />
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>
-                Role Title
-              </label>
-              <input
-                type="text"
-                className="form-input"
-                style={{ width: '100%', padding: '10px 14px' }}
-                value={profileRole}
-                onChange={(e) => setProfileRole(e.target.value)}
-              />
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>
-                Auditor Email Address
+                Email address
               </label>
               <input
                 type="email"
+                readOnly
                 className="form-input"
-                style={{ width: '100%', padding: '10px 14px' }}
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                style={{ width: '100%', padding: '10px 14px', backgroundColor: '#F8FAFC' }}
+                value={profile?.email ?? (isAnonymous ? 'anonymous (development)' : 'unavailable')}
               />
             </div>
 
             <div>
               <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>
-                Organization Unit
+                Role
               </label>
               <input
                 type="text"
+                readOnly
+                className="form-input"
+                style={{ width: '100%', padding: '10px 14px', backgroundColor: '#F8FAFC' }}
+                value={profile?.role ?? session?.role ?? 'USER'}
+              />
+            </div>
+
+            <div>
+              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>
+                Home region
+              </label>
+              <select
                 className="form-input"
                 style={{ width: '100%', padding: '10px 14px' }}
-                value={organization}
-                onChange={(e) => setOrganization(e.target.value)}
+                value={homeRegion}
+                disabled={isAnonymous}
+                onChange={(e) => setHomeRegion(e.target.value)}
+              >
+                {REGION_OPTIONS.map((region) => (
+                  <option key={region.code} value={region.code}>
+                    {region.label} ({region.code})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>
+                User ID
+              </label>
+              <input
+                type="text"
+                readOnly
+                className="form-input font-mono"
+                style={{ width: '100%', padding: '10px 14px', backgroundColor: '#F8FAFC', fontSize: '11.5px' }}
+                value={profile?.user_id ?? session?.user_id ?? '—'}
               />
             </div>
           </div>
+
+          {isAnonymous && (
+            <p style={{ marginTop: '14px', fontSize: '12px', color: 'var(--text-tertiary)' }}>
+              Anonymous development identities cannot persist profile changes. Sign in with an account to enable
+              server-side preferences.
+            </p>
+          )}
         </div>
 
-        {/* Section 2: Physics-ML & Conformal Settings */}
         <div className="card-box">
-          <div className="card-eyebrow" style={{ marginBottom: '16px' }}>
-            2. METROLOGY & CONFORMAL UNCERTAINTY PARAMETERS
+          <div className="card-eyebrow" style={{ marginBottom: '16px' }}>2. RUNTIME CONFIGURATION (READ-ONLY)</div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', fontSize: '12.5px' }}>
+            {[
+              ['Environment', health?.environment ?? '—'],
+              ['Model version', health?.model.version ?? '—'],
+              ['Model status', health?.model.status ?? '—'],
+              ['Ollama status', health?.ollama.status ?? '—'],
+              ['Factor registry version', registry ? `${registry.total_factors} factors` : '—'],
+              ['Registry SHA-256', registry ? `${registry.registry_hash.slice(0, 24)}…` : '—'],
+              ['Database', health ? `${health.database.status} (${health.database.latency_ms ?? '—'} ms)` : '—'],
+              ['Conformal target', 'α = 0.10 (90%)'],
+              ['Residual physical clamp', '±35% of baseline'],
+              ['AST grounding tolerance', '0.05 USD/unit (server config)'],
+            ].map(([label, value]) => (
+              <div
+                key={label}
+                style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', paddingBottom: '8px', borderBottom: '1px solid var(--border-subtle)' }}
+              >
+                <span style={{ color: 'var(--text-secondary)' }}>{label}</span>
+                <span className="font-mono" style={{ fontWeight: 600, color: 'var(--text-primary)', textAlign: 'right' }}>
+                  {value}
+                </span>
+              </div>
+            ))}
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>
-                Conformal Coverage Significance Target (α)
-              </label>
-              <select
-                className="form-input"
-                style={{ width: '100%', padding: '10px 14px' }}
-                value={conformalAlpha}
-                onChange={(e) => setConformalAlpha(e.target.value)}
-              >
-                <option value="0.10">α = 0.10 (90% Conformal Coverage Target)</option>
-                <option value="0.05">α = 0.05 (95% Conformal Coverage Target)</option>
-                <option value="0.20">α = 0.20 (80% Conformal Coverage Target)</option>
-              </select>
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>
-                PCAF Accounting Quality Target
-              </label>
-              <select
-                className="form-input"
-                style={{ width: '100%', padding: '10px 14px' }}
-                value={pcaFTier}
-                onChange={(e) => setPcaFTier(e.target.value)}
-              >
-                <option value="tier_2">PCAF Tier 2 (Hybrid Activity + Primary Receipts)</option>
-                <option value="tier_1">PCAF Tier 1 (Audit-Certified Physical Sensors)</option>
-                <option value="tier_3">PCAF Tier 3 (Statistical Model Imputation)</option>
-              </select>
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>
-                Thermodynamic Residual Bounding Limit (|R̂| / E_base)
-              </label>
-              <select
-                className="form-input"
-                style={{ width: '100%', padding: '10px 14px' }}
-                value={thermoBound}
-                onChange={(e) => setThermoBound(e.target.value)}
-              >
-                <option value="0.35">±35% Max Physical Adjustment (Default Standard)</option>
-                <option value="0.25">±25% Conservative Physical Adjustment</option>
-                <option value="0.50">±50% Relaxed Physical Adjustment</option>
-              </select>
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>
-                Default Grid Power Emission Factor Registry
-              </label>
-              <select
-                className="form-input"
-                style={{ width: '100%', padding: '10px 14px' }}
-                value={defaultGridFactor}
-                onChange={(e) => setDefaultGridFactor(e.target.value)}
-              >
-                <option value="cea_v22_net">CEA v22.0 Net Grid (0.7160 kg CO₂e/kWh)</option>
-                <option value="cea_v22_cm">CEA v22.0 Combined Margin (0.7420 kg CO₂e/kWh)</option>
-              </select>
-            </div>
-          </div>
-
-          <div style={{ marginTop: '16px', display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <input
-              type="checkbox"
-              id="autoencoder-impute"
-              checked={autoEncoderImpute}
-              onChange={(e) => setAutoEncoderImpute(e.target.checked)}
-              style={{ width: '16px', height: '16px', accentColor: '#0F172A' }}
-            />
-            <label htmlFor="autoencoder-impute" style={{ fontSize: '13px', fontWeight: 500, cursor: 'pointer' }}>
-              Enable Carbon-Weighted Autoencoder Imputer for missing telemetry logs
-            </label>
-          </div>
+          <p style={{ marginTop: '14px', fontSize: '11.5px', color: 'var(--text-tertiary)', lineHeight: 1.5 }}>
+            These values are enforced by the deployed backend. Changing them requires a configuration rollout, not a
+            browser write — so this page does not pretend otherwise.
+          </p>
         </div>
 
-        {/* Section 3: Natural Language Audit Guardrails */}
-        <div className="card-box">
-          <div className="card-eyebrow" style={{ marginBottom: '16px' }}>
-            3. AUDIT ASSISTANT VERIFICATION & CIRCUIT BREAKER
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>
-                AST Grounding Tolerance
-              </label>
-              <input
-                type="text"
-                className="form-input"
-                style={{ width: '100%', padding: '10px 14px' }}
-                value={astTolerance}
-                onChange={(e) => setAstTolerance(e.target.value)}
-              />
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>
-                Circuit Breaker Timeout (Seconds)
-              </label>
-              <input
-                type="text"
-                className="form-input"
-                style={{ width: '100%', padding: '10px 14px' }}
-                value={circuitBreakerTimeout}
-                onChange={(e) => setCircuitBreakerTimeout(e.target.value)}
-              />
-            </div>
-          </div>
-
-          <div style={{ marginTop: '16px', display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <input
-              type="checkbox"
-              id="strict-audit-mode"
-              checked={strictAuditMode}
-              onChange={(e) => setStrictAuditMode(e.target.checked)}
-              style={{ width: '16px', height: '16px', accentColor: '#0F172A' }}
-            />
-            <label htmlFor="strict-audit-mode" style={{ fontSize: '13px', fontWeight: 500, cursor: 'pointer' }}>
-              Enforce strict zero-math policy on natural language responses (suppress unverified numeric tokens)
-            </label>
-          </div>
-        </div>
-
-        {/* Action Button */}
         <div>
-          <button type="submit" className="btn-solid-dark" style={{ padding: '12px 28px', fontSize: '13px' }}>
-            Save & Deploy Configuration
+          <button
+            type="submit"
+            className="btn-solid-dark"
+            style={{ padding: '12px 28px', fontSize: '13px', opacity: isAnonymous || saving ? 0.6 : 1 }}
+            disabled={isAnonymous || saving}
+          >
+            {saving ? 'Saving…' : 'Save profile'}
           </button>
         </div>
       </form>

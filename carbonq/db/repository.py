@@ -22,13 +22,7 @@ from carbonq.db.models import (
     ShapAttribution,
     User,
 )
-from carbonq.schemas.contracts import (
-    CategorySummary,
-    ComputationMetrics,
-    ConformalUncertainty,
-    ImmutableCarbonComputationContract,
-    ShapDriver,
-)
+from carbonq.schemas.contracts import ImmutableCarbonComputationContract
 
 
 class CarbonRepository:
@@ -377,8 +371,21 @@ class CarbonRepository:
 
         # Persist normalized calculation inputs for bit-exact replay audit
         if contract.raw_activities:
+            from carbonq.core.registry import registry
+
             self.db.query(CalculationInput).filter_by(calculation_id=calc.id).delete()
             for act in contract.raw_activities:
+                raw_fid = act.get("factor_id")
+                fid = str(raw_fid) if raw_fid not in (None, "", "None") else ""
+                if not fid:
+                    try:
+                        fid = str(
+                            registry.find_factor(
+                                str(act.get("category", "")), str(act.get("activity_type", ""))
+                            )["id"]
+                        )
+                    except KeyError:
+                        fid = ""
                 c_in = CalculationInput(
                     calculation_id=calc.id,
                     category=str(act.get("category", "transport")),
@@ -389,7 +396,7 @@ class CarbonRepository:
                         act.get("normalized_quantity", act.get("raw_quantity", 0.0))
                     ),
                     normalized_unit=str(act.get("normalized_unit", act.get("raw_unit", ""))),
-                    factor_id=str(act.get("factor_id", "")),
+                    factor_id=fid,
                 )
                 self.db.add(c_in)
 
@@ -457,49 +464,4 @@ class CarbonRepository:
             data["computation_hash"] = audit.computation_hash
             return ImmutableCarbonComputationContract(**data)
 
-        # Synthesize from child records
-        ci = self.db.query(ConformalInterval).filter_by(calculation_id=calculation_id).first()
-        shap_recs = self.db.query(ShapAttribution).filter_by(calculation_id=calculation_id).all()
-
-        drivers = [
-            ShapDriver(
-                feature=s.feature_name,
-                attribution_kg=s.attribution_kg,
-                direction=s.direction,  # type: ignore
-            )
-            for s in shap_recs
-        ]
-
-        conf_unc = ConformalUncertainty(
-            lower_bound=ci.lower_bound if ci else max(0.0, calc.final_hybrid_co2e * 0.85),
-            upper_bound=ci.upper_bound if ci else calc.final_hybrid_co2e * 1.15,
-            confidence_level=0.90,
-            interval_width=(ci.upper_bound - ci.lower_bound)
-            if ci
-            else (calc.final_hybrid_co2e * 0.30),
-        )
-
-        return ImmutableCarbonComputationContract(
-            computation_id=calc.id,
-            user_id=calc.user_id,
-            calculation_date=calc.calculation_date.isoformat(),
-            region="IN-NAT",
-            metrics=ComputationMetrics(
-                baseline_co2e=calc.baseline_co2e,
-                baseline_std_error=calc.baseline_std_error,
-                ml_residual_applied=calc.ml_residual_bounded,
-                final_hybrid_co2e=calc.final_hybrid_co2e,
-            ),
-            category_breakdown={
-                "transport": CategorySummary(co2e=calc.final_hybrid_co2e * 0.4, percentage=40.0),
-                "electricity": CategorySummary(co2e=calc.final_hybrid_co2e * 0.3, percentage=30.0),
-                "food": CategorySummary(co2e=calc.final_hybrid_co2e * 0.2, percentage=20.0),
-                "waste": CategorySummary(co2e=calc.final_hybrid_co2e * 0.05, percentage=5.0),
-                "consumption": CategorySummary(co2e=calc.final_hybrid_co2e * 0.05, percentage=5.0),
-            },
-            conformal_uncertainty=conf_unc,
-            shap_drivers=drivers,
-            provenance=[],
-            ood_status=getattr(calc, "ood_status", "IN_DISTRIBUTION") or "IN_DISTRIBUTION",
-            ood_score=float(getattr(calc, "ood_score", 0.0) or 0.0),
-        )
+        return None

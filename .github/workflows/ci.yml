@@ -35,9 +35,9 @@ jobs:
           pip install -r requirements.txt
           pip install ruff mypy
       - name: Lint
-        run: ruff check carbonq backend scripts tests
+        run: ruff check carbonq scripts tests
       - name: Format check
-        run: ruff format --check carbonq backend scripts tests
+        run: ruff format --check carbonq scripts tests
       - name: Type check
         run: mypy carbonq/core/config.py carbonq/core/calculation_engine.py carbonq/models/cqr_uncertainty.py
       - name: Migrate (SQLite)

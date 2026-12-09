@@ -1,19 +1,27 @@
 'use client';
 
-import React, { useState } from 'react';
-import { evaluateScenario, ApiError } from '../../lib/api';
+import React, { useEffect, useState } from 'react';
+import { evaluateScenario, fetchFactorRegistry, ApiError } from '../../lib/api';
+import { EmissionFactorMetadata } from '../../types/carbon';
 
 interface ScenarioMode {
   id: string;
+  factorId: string;
   name: string;
   factor: number;
   subtitle: string;
   authority: string;
 }
 
+const BASELINE_FACTOR_ID = 'trans_car_petrol_compact_arai2024';
+const BASELINE_FACTOR = 0.142;
+
+// Static values are loading/offline fallbacks only; once /api/v1/factors
+// answers, every coefficient below is replaced by the certified registry value.
 const scenarioModes: ScenarioMode[] = [
   {
     id: 'metro',
+    factorId: 'trans_metro_bmrcl_dmrc',
     name: 'Metro Rail Transit',
     factor: 0.038,
     subtitle: 'Urban Transit Electric Grid',
@@ -21,6 +29,7 @@ const scenarioModes: ScenarioMode[] = [
   },
   {
     id: 'ev2w',
+    factorId: 'trans_2w_ev_grid2024',
     name: 'Electric 2-Wheeler (EV)',
     factor: 0.0229,
     subtitle: 'Grid Powered 2-Wheeler',
@@ -28,6 +37,7 @@ const scenarioModes: ScenarioMode[] = [
   },
   {
     id: 'bus',
+    factorId: 'trans_bus_urban_diesel',
     name: 'Urban Diesel Bus',
     factor: 0.028,
     subtitle: 'Avg Occupancy 40 passengers',
@@ -35,6 +45,7 @@ const scenarioModes: ScenarioMode[] = [
   },
   {
     id: 'active',
+    factorId: 'trans_active_mobility',
     name: 'Active Mobility (Bicycle / Walk)',
     factor: 0.0,
     subtitle: 'Zero direct tailpipe emissions',
@@ -47,18 +58,47 @@ export default function WhatIfPage() {
   const [selectedScenario, setSelectedScenario] = useState<ScenarioMode>(scenarioModes[0]);
   const [apiDelta, setApiDelta] = useState<{ delta: number; pct: number; current: number; scenario: number } | null>(null);
   const [apiError, setApiError] = useState<string | null>(null);
+  const [registry, setRegistry] = useState<Record<string, EmissionFactorMetadata> | null>(null);
 
-  const currentFactor = 0.142;
-  const localCurrent = distance * currentFactor;
-  const localScenario = distance * selectedScenario.factor;
+  useEffect(() => {
+    let cancelled = false;
+    fetchFactorRegistry()
+      .then((res) => {
+        if (cancelled) return;
+        const map: Record<string, EmissionFactorMetadata> = {};
+        for (const factor of res.factors) map[factor.id] = factor;
+        setRegistry(map);
+      })
+      .catch(() => {
+        // Registry unreachable: fall back to the static coefficients above.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const factorValue = (factorId: string, fallback: number) =>
+    registry?.[factorId]?.co2e_factor ?? fallback;
+
+  const baselineFactor = factorValue(BASELINE_FACTOR_ID, BASELINE_FACTOR);
+  const scenarioFactor = factorValue(selectedScenario.factorId, selectedScenario.factor);
+  const localCurrent = distance * baselineFactor;
+  const localScenario = distance * scenarioFactor;
+  const currentFactor = baselineFactor;
   const currentFootprint = (apiDelta?.current ?? localCurrent).toFixed(2);
   const scenarioFootprint = (apiDelta?.scenario ?? localScenario).toFixed(2);
   const deltaKg = (apiDelta?.delta ?? localScenario - localCurrent).toFixed(2);
-  const deltaPct = (apiDelta?.pct ?? ((localScenario - localCurrent) / localCurrent) * 100).toFixed(1);
+  const rawPct = apiDelta?.pct ?? (localCurrent > 0 ? ((localScenario - localCurrent) / localCurrent) * 100 : 0);
+  const deltaPct = (Number.isFinite(rawPct) ? rawPct : 0).toFixed(1);
 
   React.useEffect(() => {
+    if (distance <= 0) {
+      setApiDelta({ delta: 0, pct: 0, current: 0, scenario: 0 });
+      setApiError(null);
+      return;
+    }
     let cancelled = false;
-    const syncScenarioWithBackend = async () => {
+    const timer = setTimeout(async () => {
       try {
         const res = await evaluateScenario({
           baseline_co2e: distance * currentFactor,
@@ -87,12 +127,12 @@ export default function WhatIfPage() {
           setApiError(err instanceof ApiError ? err.message : 'Scenario API unreachable — showing local preview.');
         }
       }
-    };
-    syncScenarioWithBackend();
+    }, 250);
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
-  }, [distance, selectedScenario]);
+  }, [distance, selectedScenario, baselineFactor]);
 
   return (
     <div className="whatif-page">
@@ -131,10 +171,15 @@ export default function WhatIfPage() {
           </div>
             <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
               Deterministic calculation via verified ARAI &amp; {selectedScenario.authority}
-              <span style={{ marginLeft: '8px', fontWeight: 700, color: apiDelta ? 'var(--color-emerald)' : 'var(--text-tertiary)' }}>
-                {apiDelta ? '● LIVE API' : apiError ? '○ LOCAL PREVIEW (API unreachable)' : '○ LOCAL PREVIEW'}
+              <span style={{ marginLeft: '8px', fontWeight: 700, color: apiDelta ? 'var(--color-emerald)' : 'var(--color-red)' }}>
+                {apiDelta ? '● LIVE API' : apiError ? '✕ PREVIEW ONLY — API REJECTED THE REQUEST' : '○ CALCULATING'}
               </span>
             </div>
+            {apiError && (
+              <div role="alert" style={{ fontSize: '11.5px', color: 'var(--color-red)', marginTop: '6px' }}>
+                {apiError} The figures below are a local preview and are not audit-grade.
+              </div>
+            )}
         </div>
 
         <div
@@ -239,7 +284,7 @@ export default function WhatIfPage() {
               </select>
             </div>
             <span style={{ fontSize: '11.5px', color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)' }}>
-              Factor: {selectedScenario.factor} kg/km
+              Factor: {scenarioFactor} kg/km
             </span>
           </div>
 
@@ -304,7 +349,7 @@ export default function WhatIfPage() {
           <li style={{ display: 'flex', gap: '8px' }}>
             <span style={{ color: 'var(--text-tertiary)' }}>•</span>
             <div>
-              <strong>Factor Grounding:</strong> ARAI BS-VI Petrol (0.142 kg/km) substituted by {selectedScenario.authority} ({selectedScenario.factor} kg/km).
+              <strong>Factor Grounding:</strong> ARAI BS-VI Petrol ({baselineFactor} kg/km) substituted by {selectedScenario.authority} ({scenarioFactor} kg/km).
             </div>
           </li>
           <li style={{ display: 'flex', gap: '8px' }}>

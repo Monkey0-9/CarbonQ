@@ -31,6 +31,11 @@ def sha256_file(path: str) -> str | None:
     return "sha256:" + h.hexdigest()
 
 
+def sha256_file_if_exists(path: str) -> str:
+    """Hashes an optional artifact without failing the registry entry."""
+    return sha256_file(path) if os.path.exists(path) else "missing"
+
+
 def git_commit() -> str:
     try:
         return subprocess.run(
@@ -51,6 +56,10 @@ def main() -> None:
         "cqr_calibrator.pkl": sha256_file(os.path.join(ckpt, "cqr_calibrator.pkl")),
         "forecast_engine.pkl": sha256_file(os.path.join(ckpt, "forecast_engine.pkl")),
         "carbon_autoencoder.pt": sha256_file(os.path.join(ckpt, "carbon_autoencoder.pt")),
+        "ood_detector.pkl": sha256_file_if_exists(os.path.join(ckpt, "ood_detector.pkl")),
+        "stratum_classifier.pkl": sha256_file_if_exists(
+            os.path.join(ckpt, "stratum_classifier.pkl")
+        ),
     }
     dataset = os.path.join("data", "synthetic", "longitudinal_population.parquet")
     entry = {

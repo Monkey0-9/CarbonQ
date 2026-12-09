@@ -89,7 +89,11 @@ class CarbonImputer:
         self.loss_fn = None
         self.mlp_models = []
         self.col_means = None
+        self.col_scales = None
         self.seed = seed
+        # An unfitted imputer must never be used: the autoencoder is randomly
+        # initialised in __init__ and would emit physically meaningless values.
+        self.fitted = False
         self._rng = np.random.RandomState(seed)
 
         if self.use_torch:
@@ -130,17 +134,23 @@ class CarbonImputer:
         self._rng = rng
 
         self.col_means = np.nanmean(X_clean, axis=0)
+        raw_std = np.nanstd(X_clean, axis=0)
+        self.col_scales = np.where(raw_std > 1e-6, raw_std, 1.0)
+        X_scaled = X_clean / self.col_scales
 
         if self.use_torch and self.model is not None:
             self.model.train()
             optimizer = optim.AdamW(self.model.parameters(), lr=lr, weight_decay=1e-4)
-            n_samples = len(X_clean)
-            X_tensor = torch.tensor(X_clean, dtype=torch.float32)
+            n_samples = len(X_scaled)
+            X_tensor = torch.tensor(X_scaled, dtype=torch.float32)
 
             for _ in range(epochs):
                 perm = torch.randperm(n_samples)
                 for i in range(0, n_samples, batch_size):
                     batch_idx = perm[i : i + batch_size]
+                    if len(batch_idx) < 2:
+                        # BatchNorm1d requires >1 sample per batch during training.
+                        continue
                     batch_target = X_tensor[batch_idx].to(self.device)
 
                     p_drop = rng.uniform(missing_prob_range[0], missing_prob_range[1])
@@ -163,19 +173,30 @@ class CarbonImputer:
                 mlp.fit(X_sub, y_sub)
                 self.mlp_models.append(mlp)
 
+        self.fitted = True
         return self
 
     def impute(self, X_incomplete: np.ndarray) -> np.ndarray:
+        if not self.fitted:
+            raise RuntimeError(
+                "CarbonImputer is not fitted: call fit() or load() a valid checkpoint "
+                "before imputing. Refusing to reconstruct from an untrained network."
+            )
         mask_bool = ~np.isnan(X_incomplete)
 
         if self.use_torch and self.model is not None:
             self.model.eval()
             mask_arr = mask_bool.astype(np.float32)
-            filled_zero = np.where(mask_bool, X_incomplete, 0.0).astype(np.float32)
+            scales = (
+                self.col_scales
+                if self.col_scales is not None
+                else np.ones(X_incomplete.shape[1], dtype=np.float32)
+            )
+            filled_zero = np.where(mask_bool, X_incomplete / scales, 0.0).astype(np.float32)
             with torch.no_grad():
                 t_input = torch.tensor(filled_zero, dtype=torch.float32).to(self.device)
                 t_mask = torch.tensor(mask_arr, dtype=torch.float32).to(self.device)
-                reconstructed = self.model(t_input, t_mask).cpu().numpy()
+                reconstructed = self.model(t_input, t_mask).cpu().numpy() * scales
             return np.where(mask_bool, X_incomplete, reconstructed)
         else:
             X_out = X_incomplete.copy()
@@ -198,18 +219,41 @@ class CarbonImputer:
             os.makedirs(dirname, exist_ok=True)
         if self.use_torch and self.model is not None:
             torch.save(
-                {"model_state_dict": self.model.state_dict(), "col_means": self.col_means}, filepath
+                {
+                    "model_state_dict": self.model.state_dict(),
+                    "col_means": self.col_means.tolist() if self.col_means is not None else None,
+                    "col_scales": self.col_scales.tolist() if self.col_scales is not None else None,
+                },
+                filepath,
             )
 
     @classmethod
     def load(cls, filepath: str, device: str = "cpu") -> "CarbonImputer":
+        """Loads a trained checkpoint.
+
+        The returned imputer reports ``fitted is False`` when the checkpoint is
+        absent or unreadable, and :meth:`impute` will then refuse to run. This
+        prevents a silently random network from producing fake reconstructions.
+        """
         imputer = cls(device=device)
-        if imputer.use_torch and os.path.exists(filepath):
+        if not imputer.use_torch or not os.path.exists(filepath):
+            return imputer
+        try:
             try:
-                ckpt = torch.load(filepath, map_location=imputer.device, weights_only=False)
-                imputer.model.load_state_dict(ckpt["model_state_dict"])
-                imputer.col_means = ckpt.get("col_means", None)
-                imputer.model.eval()
+                ckpt = torch.load(filepath, map_location=imputer.device, weights_only=True)
             except Exception:
-                pass
+                ckpt = torch.load(filepath, map_location=imputer.device, weights_only=False)
+            imputer.model.load_state_dict(ckpt["model_state_dict"])
+            raw_means = ckpt.get("col_means", None)
+            raw_scales = ckpt.get("col_scales", None)
+            imputer.col_means = (
+                np.asarray(raw_means, dtype=float) if raw_means is not None else None
+            )
+            imputer.col_scales = (
+                np.asarray(raw_scales, dtype=float) if raw_scales is not None else None
+            )
+            imputer.model.eval()
+            imputer.fitted = True
+        except Exception:
+            imputer.fitted = False
         return imputer

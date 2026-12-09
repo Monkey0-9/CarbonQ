@@ -4,8 +4,10 @@ Provides enterprise monitoring, SLO tracking, calculation receipt exploration,
 data pipeline metrics, and audit log inspection.
 """
 
+import json
+import os
 from datetime import datetime, timezone
-from typing import List
+from typing import List, Optional, cast
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
@@ -13,7 +15,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from carbonq.core.registry import registry
-from carbonq.core.security import require_identity
+from carbonq.core.security import require_identity, require_role
 from carbonq.db.models import Activity, AuditLog, Calculation
 from carbonq.db.session import get_db
 
@@ -51,8 +53,8 @@ class ReceiptSummaryItem(BaseModel):
     calculation_date: str
     baseline_kgco2e: float
     final_kgco2e: float
-    conformal_lower: float
-    conformal_upper: float
+    conformal_lower: float | None = None
+    conformal_upper: float | None = None
     computation_hash: str
     status: str
     created_at: str
@@ -68,7 +70,7 @@ class AuditLogItem(BaseModel):
 @router.get("/metrics", response_model=SLOMetricsResponse)
 def get_operations_metrics(
     db: Session = Depends(get_db),
-    identity: dict = Depends(require_identity),
+    identity: dict = Depends(require_role("ADMIN", "AUDITOR")),
 ):
     """Returns system reliability, SLO, factor registry, and data quality metrics."""
     from carbonq.core.metrics import metrics_collector
@@ -162,21 +164,20 @@ def list_calculation_receipts(
         query = query.filter(Calculation.user_id == user_id)
 
     calcs = query.order_by(Calculation.created_at.desc()).limit(limit).all()
-    results = []
 
+    # One bulk lookup instead of one query per receipt.
+    calc_ids = [c.id for c in calcs]
+    audits_by_calc: dict[str, AuditLog] = {}
+    if calc_ids:
+        for audit in db.query(AuditLog).filter(AuditLog.calculation_id.in_(calc_ids)).all():
+            audits_by_calc.setdefault(str(audit.calculation_id), audit)
+
+    results = []
     for c in calcs:
-        audit = db.query(AuditLog).filter_by(calculation_id=c.id).first()
+        audit = audits_by_calc.get(str(c.id))
         comp_hash = audit.computation_hash if audit else "pending"
-        lower = (
-            c.conformal_interval.lower_bound
-            if c.conformal_interval
-            else round(c.final_hybrid_co2e * 0.85, 2)
-        )
-        upper = (
-            c.conformal_interval.upper_bound
-            if c.conformal_interval
-            else round(c.final_hybrid_co2e * 1.18, 2)
-        )
+        lower = c.conformal_interval.lower_bound if c.conformal_interval else None
+        upper = c.conformal_interval.upper_bound if c.conformal_interval else None
 
         results.append(
             ReceiptSummaryItem(
@@ -189,7 +190,7 @@ def list_calculation_receipts(
                 conformal_upper=upper,
                 computation_hash=comp_hash,
                 status="verified_receipt",
-                created_at=_format_utc_iso(c.created_at),
+                created_at=_format_utc_iso(cast(Optional[datetime], c.created_at)),
             )
         )
 
@@ -217,7 +218,26 @@ def list_audit_events(
             id=a.id,
             calculation_id=a.calculation_id,
             computation_hash=a.computation_hash,
-            created_at=_format_utc_iso(a.created_at),
+            created_at=_format_utc_iso(cast(Optional[datetime], a.created_at)),
         )
         for a in audits
     ]
+
+
+@router.get("/automation")
+def get_automation_status(
+    identity: dict = Depends(require_role("ADMIN", "AUDITOR")),
+):
+    """Returns the most recent ML drift/retraining automation report."""
+    from carbonq.automation.cycle import LATEST_PATH
+
+    if not os.path.exists(LATEST_PATH):
+        return {
+            "status": "not_run",
+            "detail": "No automation report yet. Run `python -m carbonq.automation --check`.",
+        }
+    try:
+        with open(LATEST_PATH, "r", encoding="utf-8") as fh:
+            return json.load(fh)
+    except Exception as exc:  # pragma: no cover - defensive read
+        return {"status": "error", "detail": str(exc)}

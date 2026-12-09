@@ -35,7 +35,7 @@
     "MAE (kg CO2e)":0.304,
     "RMSE":0.564,
     "Physical Violations (%)":0.0,
-    "Coverage (90% target)":"85.4%",
+    "Coverage (90% target)":"89.1%",
     "OOD Awareness":"Interval dilation",
     "Explainability":"Quantile Bounds"
   },
@@ -45,7 +45,7 @@
     "MAE (kg CO2e)":0.304,
     "RMSE":0.564,
     "Physical Violations (%)":0.0,
-    "Coverage (90% target)":"85.4%",
+    "Coverage (90% target)":"89.1%",
     "OOD Awareness":"Feature attribution",
     "Explainability":"Additive TreeSHAP Waterfall"
   },
@@ -55,7 +55,7 @@
     "MAE (kg CO2e)":0.304,
     "RMSE":0.564,
     "Physical Violations (%)":0.0,
-    "Coverage (90% target)":"85.4%",
+    "Coverage (90% target)":"89.1%",
     "OOD Awareness":"Active Mahalanobis Guard",
     "Explainability":"Full Audit Dossier + SHAP"
   }

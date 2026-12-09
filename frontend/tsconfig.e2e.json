@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node", "@playwright/test"],
+    "noEmit": true,
+    "incremental": false
+  },
+  "include": ["e2e/**/*.ts", "playwright.config.ts", "types/**/*.d.ts"],
+  "exclude": ["node_modules", ".next"]
+}

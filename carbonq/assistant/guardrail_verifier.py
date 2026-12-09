@@ -13,17 +13,37 @@ CONVERSATIONAL_CONSTANTS = {0.0, 1.0, 7.0, 24.0, 30.0, 90.0, 100.0, 365.0}
 NUMERICAL_REGEX = re.compile(r"(?<![a-zA-Z_])\b\d+(?:\.\d+)?\b")
 
 
+_NON_NUMERIC_KEYS = {
+    "computation_id",
+    "user_id",
+    "factor_id",
+    "input_hash",
+    "output_hash",
+    "factor_hash",
+    "computation_hash",
+    "id",
+    "engine_version",
+    "model_version",
+}
+
+
 def extract_numbers_from_json(obj: Any) -> Set[float]:
     """
     Recursively collects all numeric values (int and float) from a dictionary or list.
+    Skips identifier/hash/version keys so UUIDs and SHA-256 digests never whitelist
+    unrelated numbers.
     """
     numbers = set()
 
+    if isinstance(obj, bool):
+        return numbers
     if isinstance(obj, (int, float)):
         if not math.isnan(obj) and not math.isinf(obj):
             numbers.add(round(float(obj), 4))
     elif isinstance(obj, dict):
         for k, v in obj.items():
+            if k in _NON_NUMERIC_KEYS:
+                continue
             numbers.update(extract_numbers_from_json(v))
     elif isinstance(obj, (list, tuple, set)):
         for item in obj:

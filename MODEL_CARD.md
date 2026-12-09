@@ -182,6 +182,28 @@ To meet enterprise compliance criteria (JP Morgan ESG, Amazon Sustainability, Ap
 | **Exp B** | Missing Activity Imputation | Mean, MICE, **Carbon-Weighted Autoencoder** | Carbon-Weighted Autoencoder achieves **-37.2% error reduction** over MICE at 50% MNAR missingness ($2.33\text{ kg}$ vs $3.71\text{ kg}$). |
 | **Exp C** | Generalization Across Splits | Random (70/15/15), Temporal Holdout, Participant-Disjoint | Participant-Disjoint MAE **0.304 kg**, confirming zero data leakage across distinct user populations. |
 | **Exp D** | Uncertainty Calibration | Uncalibrated QR, Gaussian Variance, Pooled CQR, **Mondrian CQR (Ours)** | **PICP 89.1%** (per-group guarantee under participant shift), **MPIW 1.32 kg**, Winkler score $1.75$ (vs Gaussian $8.58$). See §4 for scope and limitations. |
+| **Exp G** | 7-Day Forecasting Backtest | **CarbonQ CQR (Ours)**, Persistence, Rolling-7d Mean | Test MAE **1.4503 kg** (RMSE 2.0843) vs persistence 1.6152 kg (**10.2% better**) and rolling-7d mean 1.3802 kg (**5.1% worse**). Empirical conformal coverage 94.98% at 90% nominal, MPIW 9.13 kg. See the honesty note below. |
+
+**Exp G honesty note.** The 7-day forecaster is a real, leakage-safe direct multi-horizon model
+(LightGBM per horizon, `objective=regression_l1`, regularised with `num_leaves=15`,
+`min_child_samples=60`, `reg_lambda=2.0`). It beats the persistence baseline but does **not** beat a
+rolling-7-day mean on this synthetic longitudinal population. The served point estimate is a
+convex blend `w · f_model + (1 − w) · rolling_mean_7`, where `w` is chosen per horizon on a
+held-out calibration slice; on the current dataset that selector is driven to `w ≈ 1.0`, so the
+model is served as-is. We publish the negative delta rather than tuning against the test split,
+because tuning on the evaluation window would invalidate the backtest. The path to a genuine win
+is richer exogenous features (weather, calendar, mobility demand) and per-persona fine-tuning,
+not another hyperparameter sweep. Artifacts: `results/forecast_evaluation.json`;
+regenerate with `python carbonq/benchmarks/exp_g_forecast.py`.
+
+**Coverage reconciliation.** A previous revision of `results/ablation.json` calibrated its
+conformal quantiles on the **training** residuals and therefore reported 85.4% coverage for tiers
+A3–A5, including the line labelled “production”. Training residuals are systematically smaller
+than test residuals, so that number measured an optimistic calibration bug, not the shipped
+estimator. The ablation now fits on train and calibrates on the held-out calibration split with
+Mondrian (per-stratum) grouping, and predicts with the same grouping. It reports **89.1%**, which
+matches `results/uncertainty.json` for the served model. The research UI reads each artifact
+dynamically, so no surface hardcodes a coverage figure.
 
 ---
 

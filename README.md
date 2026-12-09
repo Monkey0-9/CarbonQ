@@ -190,7 +190,7 @@ npm run dev
 ### **Option B: One-Command Automated Live HTTP Verification**
 To verify end-to-end backend startup, health check, emission calculation, what-if counterfactual simulation, and AI assistant chat over live HTTP:
 ```bash
-python launch_verify.py
+python scripts/verify_backend_launch.py
 ```
 *Output Proof:*
 ```
@@ -402,6 +402,8 @@ For detailed mathematical formulations, finite-sample conformal metrics, factor 
 - **[docs/threat-model.md](docs/threat-model.md)**: Security architecture, tenant isolation, and prompt injection controls.
 - **[docs/reproducibility.md](docs/reproducibility.md)**: Exact commands to reproduce benchmark tables and receipt replays.
 - **[docs/limitations.md](docs/limitations.md)**: Explicit non-claims, synthetic dataset scope, and adapted PCAF disclosures.
+- **[docs/AUTOMATION.md](docs/AUTOMATION.md)**: ML drift monitoring and governed retraining automation.
+- **[docs/audits/](docs/audits/)**: Historical architecture, gap, ownership, and release-audit records.
 - **[MODEL_CARD.md](MODEL_CARD.md)**: Formal machine learning governance card.
 
 ---
@@ -427,3 +429,40 @@ templates in [`.github/ISSUE_TEMPLATE/`](.github/ISSUE_TEMPLATE/):
 | **#10** | **Activity Logging & Lifecycle** | `feat(activities): Schema-Driven Activity CRUD, Deterministic GUM Calculation, Idempotent Writes & Audit Trail` | ✅ Done · `carbonq/api/v1/activities.py`, `005_activity_lifecycle.py` |
 | **#11** | **Forecasting Engine & Backtesting** | `feat(forecasting): Direct Multi-Horizon 7-Day Forecast Engine, Conformal Calibration & Exp G Benchmark` | ✅ Done · `carbonq/models/forecast_engine.py`, `exp_g_forecast.py` |
 
+
+---
+
+## 12. ML Automation & Repository Layout
+
+The ML stack monitors itself. `carbonq/automation/` fuses three independent
+signals — per-feature Population Stability Index, a Mahalanobis outlier rate
+calibrated on the reference population, and the carbon autoencoder's neural
+reconstruction error — into a single `none | watch | retrain` decision. Reports
+are written to `results/automation/`; a retrain only runs when the policy says
+`retrain`, at most once per 24 hours, and stops with
+`manual_review_required` if drift has not improved since the previous retrain.
+
+```bash
+make automation-check    # measure drift, write results/automation/latest.json
+make automation-retrain  # governed retrain + registry re-registration
+```
+
+`GET /api/v1/operations/automation` (ADMIN/AUDITOR) serves the latest report;
+`.github/workflows/automation.yml` runs the weekly check. Details:
+[docs/AUTOMATION.md](docs/AUTOMATION.md).
+
+### Repository map
+
+| Path | Responsibility |
+|---|---|
+| `carbonq/api/` | FastAPI gateway: auth, activities, calculations, factors, forecast, assurance, operations |
+| `carbonq/core/` | Metrology engine, invariants, factor registry, security, config, metrics |
+| `carbonq/models/` | Hybrid residual model, Mondrian/ACI conformal intervals, OOD detector, autoencoder, forecast engine |
+| `carbonq/automation/` | Drift detection, decision policy, governed retraining CLI |
+| `carbonq/assurance/` | Merkle-tree assurance dossiers |
+| `carbonq/assistant/` | Zero-hallucination LLM guardrail |
+| `carbonq/benchmarks/` | Reproducible Experiments A–G |
+| `frontend/` | Next.js 14 App Router dashboard |
+| `scripts/` | Verification gates, model registration, release checks |
+| `tests/` | API, security, ML, invariant, and automation suites |
+| `docs/` | Methodology, governance, threat model, automation, ADRs |

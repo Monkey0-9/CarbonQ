@@ -13,11 +13,12 @@ the path and fails closed on mismatch.
 from __future__ import annotations
 
 import hashlib
+import hmac
 import io
 import json
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from sqlalchemy.orm import Session
 
@@ -95,10 +96,20 @@ def verify_proof(leaf: str, proof: List[MerkleProofStep], root: str) -> bool:
     return current == root
 
 
-def build_dossier(db: Session, batch_id: str, signing_key: str = "dev") -> Dict[str, Any]:
+def build_dossier(db: Session, batch_id: str, signing_key: Optional[str] = None) -> Dict[str, Any]:
     """Bundle calculations for batch_id (calculation id, else user id)."""
+    from carbonq.core.config import get_settings
     from carbonq.db.models import Activity, AuditLog, Calculation
     from carbonq.db.repository import CarbonRepository
+
+    settings = get_settings()
+    key = signing_key if signing_key is not None else settings.DOSSIER_SIGNING_KEY
+    if settings.APP_ENV == "production" and (
+        not key or key == "dev" or key.startswith("CHANGE_ME") or len(key) < 32
+    ):
+        raise RuntimeError(
+            "Production dossier signing requires a strong DOSSIER_SIGNING_KEY (>= 32 chars)."
+        )
 
     repo = CarbonRepository(db)
     calculations: List[Calculation] = []
@@ -122,7 +133,7 @@ def build_dossier(db: Session, batch_id: str, signing_key: str = "dev") -> Dict[
         contract = repo.get_computation_contract(calc_id)
         acts = (
             db.query(Activity)
-            .filter_by(user_id=calc.user_id, activity_date=calc.calculation_date)
+            .filter_by(user_id=calc.user_id, activity_date=calc.calculation_date, is_deleted=False)
             .all()
         )
         activity_records = [
@@ -182,7 +193,7 @@ def build_dossier(db: Session, batch_id: str, signing_key: str = "dev") -> Dict[
         "entries": entries,
         "merkle_proofs": proofs,
     }
-    signature = sha256_hex(root + signing_key)
+    signature = hmac.new(key.encode("utf-8"), root.encode("utf-8"), hashlib.sha256).hexdigest()
     dossier_body["signature"] = signature
     return dossier_body
 

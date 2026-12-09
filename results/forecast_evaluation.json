@@ -1,5 +1,5 @@
 {
-  "evaluation_timestamp": "2026-10-12T15:13:50.990625+00:00",
+  "evaluation_timestamp": "2026-12-08T11:15:23.262178+00:00",
   "model_version": "carbonq-forecast-cqr:v1.0.0",
   "dataset_name": "longitudinal_population.parquet",
   "dataset_sha256": "599c0f832f8ed56ba811b30e80705affb4f52efbee1e4ce4e476e956c5813563",
@@ -7,16 +7,16 @@
   "evaluated_sample_count": 5600,
   "evaluated_personas_count": 50,
   "nominal_coverage_pct": 90.0,
-  "empirical_coverage_pct": 94.96,
-  "mean_interval_width_kg": 8.9835,
+  "empirical_coverage_pct": 94.98,
+  "mean_interval_width_kg": 9.1253,
   "validation_status": "Pass",
   "overall_models": {
     "carbonq_forecast_cqr": {
-      "mae_kg": 1.4717,
-      "rmse_kg": 2.0911,
-      "wape_pct": 20.69,
-      "empirical_coverage_pct": 94.96,
-      "mean_interval_width_kg": 8.9835
+      "mae_kg": 1.4503,
+      "rmse_kg": 2.0843,
+      "wape_pct": 20.39,
+      "empirical_coverage_pct": 94.98,
+      "mean_interval_width_kg": 9.1253
     },
     "persistence_naive_baseline": {
       "mae_kg": 1.6152,
@@ -30,92 +30,99 @@
     }
   },
   "relative_advantage": {
-    "mae_reduction_vs_persistence_pct": 8.88,
-    "mae_reduction_vs_rolling7_pct": -6.63
+    "mae_reduction_vs_persistence_pct": 10.21,
+    "mae_reduction_vs_rolling7_pct": -5.08
   },
   "by_horizon": {
     "day_1": {
-      "forecast_mae": 1.296,
-      "forecast_rmse": 1.9299,
+      "forecast_mae": 1.3021,
+      "forecast_rmse": 1.9382,
       "persistence_mae": 1.4374,
       "rolling7_mae": 1.2292,
       "coverage_pct": 95.88,
-      "interval_width_kg": 8.7787,
+      "interval_width_kg": 8.8979,
       "sample_count": 800
     },
     "day_2": {
-      "forecast_mae": 1.3573,
-      "forecast_rmse": 2.1567,
+      "forecast_mae": 1.3399,
+      "forecast_rmse": 2.1637,
       "persistence_mae": 1.7266,
       "rolling7_mae": 1.3918,
       "coverage_pct": 93.88,
-      "interval_width_kg": 8.8442,
+      "interval_width_kg": 9.0094,
       "sample_count": 800
     },
     "day_3": {
-      "forecast_mae": 1.5262,
-      "forecast_rmse": 2.0982,
+      "forecast_mae": 1.5485,
+      "forecast_rmse": 2.1112,
       "persistence_mae": 1.6508,
       "rolling7_mae": 1.3762,
       "coverage_pct": 95.12,
-      "interval_width_kg": 8.8132,
+      "interval_width_kg": 9.3008,
       "sample_count": 800
     },
     "day_4": {
-      "forecast_mae": 1.5324,
-      "forecast_rmse": 2.1917,
+      "forecast_mae": 1.5056,
+      "forecast_rmse": 2.1795,
       "persistence_mae": 1.7687,
       "rolling7_mae": 1.4329,
       "coverage_pct": 93.88,
-      "interval_width_kg": 8.7526,
+      "interval_width_kg": 8.6422,
       "sample_count": 800
     },
     "day_5": {
-      "forecast_mae": 1.4869,
-      "forecast_rmse": 2.057,
+      "forecast_mae": 1.4733,
+      "forecast_rmse": 2.0559,
       "persistence_mae": 1.7276,
       "rolling7_mae": 1.4384,
       "coverage_pct": 95.12,
-      "interval_width_kg": 8.7345,
+      "interval_width_kg": 8.7871,
       "sample_count": 800
     },
     "day_6": {
-      "forecast_mae": 1.4486,
-      "forecast_rmse": 2.0738,
+      "forecast_mae": 1.4285,
+      "forecast_rmse": 2.0729,
       "persistence_mae": 1.5337,
       "rolling7_mae": 1.379,
-      "coverage_pct": 94.88,
-      "interval_width_kg": 9.4703,
+      "coverage_pct": 95.0,
+      "interval_width_kg": 9.5932,
       "sample_count": 800
     },
     "day_7": {
-      "forecast_mae": 1.6548,
-      "forecast_rmse": 2.1205,
+      "forecast_mae": 1.554,
+      "forecast_rmse": 2.059,
       "persistence_mae": 1.4619,
       "rolling7_mae": 1.4139,
       "coverage_pct": 96.0,
-      "interval_width_kg": 9.4911,
+      "interval_width_kg": 9.6464,
       "sample_count": 800
     }
   },
   "calibration_offsets": {
-    "horizon_1_radius_kg": 4.3893,
-    "horizon_2_radius_kg": 4.4221,
-    "horizon_3_radius_kg": 4.4066,
-    "horizon_4_radius_kg": 4.3763,
-    "horizon_5_radius_kg": 4.3672,
-    "horizon_6_radius_kg": 4.7351,
-    "horizon_7_radius_kg": 4.7456
+    "horizon_1_radius_kg": 4.449,
+    "horizon_1_blend_weight": 1.0,
+    "horizon_2_radius_kg": 4.5047,
+    "horizon_2_blend_weight": 1.0,
+    "horizon_3_radius_kg": 4.6504,
+    "horizon_3_blend_weight": 1.0,
+    "horizon_4_radius_kg": 4.3211,
+    "horizon_4_blend_weight": 1.0,
+    "horizon_5_radius_kg": 4.3935,
+    "horizon_5_blend_weight": 1.0,
+    "horizon_6_radius_kg": 4.7966,
+    "horizon_6_blend_weight": 1.0,
+    "horizon_7_radius_kg": 4.8232,
+    "horizon_7_blend_weight": 0.95
   },
   "external_real_world_validation": {
     "dataset_name": "uk_desnz_household_energy_transport_2023.csv",
     "authority": "UK Department for Energy Security and Net Zero (DESNZ)",
     "sample_households": 10,
-    "forecaster_mae_kg": 1.5236,
-    "forecaster_rmse_kg": 1.9342,
+    "forecaster_mae_kg": 1.4989,
+    "forecaster_rmse_kg": 1.8759,
     "persistence_mae_kg": 0.539,
     "empirical_coverage_pct": 100.0,
     "validation_status": "Pass"
   },
-  "duration_seconds": 5.05
+  "duration_seconds": 17.12
 }

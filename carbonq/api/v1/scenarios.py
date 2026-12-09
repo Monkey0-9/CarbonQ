@@ -3,6 +3,8 @@ FastAPI Route: Deterministic Counterfactual What-If Sandbox
 POST /api/v1/scenarios/what-if
 """
 
+from typing import Optional
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
@@ -34,6 +36,20 @@ def _check_calculation_ownership(repo: CarbonRepository, calc_id: str, identity:
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Access denied: calculation contract belongs to another user",
             )
+
+
+def _resolve_factor(category: Optional[str], activity_type: str) -> dict:
+    """Resolve a certified factor or fail closed with a 422 (never a raw 500)."""
+    try:
+        return registry.find_factor(category, activity_type)
+    except KeyError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=(
+                f"No certified emission factor registered for activity type "
+                f"'{activity_type}' in category '{category}'."
+            ),
+        ) from exc
 
 
 @router.post("/what-if", response_model=WhatIfResponse, status_code=status.HTTP_200_OK)
@@ -71,10 +87,10 @@ def evaluate_what_if_scenario(
 
     for mod in payload.modifications:
         # Original Factor
-        orig_factor = registry.find_factor(mod.original_category, mod.original_type)
+        orig_factor = _resolve_factor(mod.original_category, mod.original_type)
         orig_cat = mod.original_category or orig_factor.get("category", "transport")
         # Target Factor
-        target_factor = registry.find_factor(orig_cat, mod.target_type)
+        target_factor = _resolve_factor(orig_cat, mod.target_type)
 
         unit = mod.unit or orig_factor["primary_unit"]
         # Normalize quantity
@@ -144,8 +160,8 @@ def evaluate_compound_interventions(
     breakdown = []
 
     for item in payload.interventions:
-        orig_factor = registry.find_factor(item.category, item.original_type)
-        target_factor = registry.find_factor(item.category, item.target_type)
+        orig_factor = _resolve_factor(item.category, item.original_type)
+        target_factor = _resolve_factor(item.category, item.target_type)
 
         unit = item.unit or orig_factor["primary_unit"]
         norm_orig_q, _, _ = normalize_quantity(item.quantity, unit, orig_factor["primary_unit"])

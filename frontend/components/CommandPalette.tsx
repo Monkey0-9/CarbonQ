@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   OverviewIcon,
@@ -42,6 +42,7 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const router = useRouter();
+  const itemRefs = useRef<Array<HTMLDivElement | null>>([]);
 
   const filtered = commands.filter(
     (c) =>
@@ -52,6 +53,12 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
   useEffect(() => {
     setSelectedIndex(0);
   }, [query]);
+
+  // Arrow-key navigation must keep the active row visible inside the scrollable list.
+  useEffect(() => {
+    if (!isOpen) return;
+    itemRefs.current[selectedIndex]?.scrollIntoView({ block: 'nearest' });
+  }, [isOpen, selectedIndex]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -92,7 +99,13 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
 
   return (
     <div className="command-palette-backdrop" onClick={onClose}>
-      <div className="command-palette-modal" onClick={(e) => e.stopPropagation()}>
+      <div
+        className="command-palette-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Command palette"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="command-palette-search-row">
           <SearchIcon />
           <input
@@ -117,6 +130,9 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
               return (
                 <div
                   key={item.id}
+                  ref={(el) => {
+                    itemRefs.current[idx] = el;
+                  }}
                   className={`command-palette-item ${isSelected ? 'selected' : ''}`}
                   onClick={() => handleSelect(item.href)}
                   onMouseEnter={() => setSelectedIndex(idx)}

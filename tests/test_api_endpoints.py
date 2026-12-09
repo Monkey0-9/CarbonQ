@@ -164,8 +164,17 @@ def test_batch_activity_and_emission_calculation_flow():
 
 def test_operations_endpoints():
     """Validates Enterprise Console operations, SLO metrics, and receipts."""
-    # 1. SLO metrics
-    m_res = client.get("/api/v1/operations/metrics")
+    from carbonq.core.security import create_access_token
+
+    auditor_headers = {"Authorization": f"Bearer {create_access_token('ops-auditor', 'AUDITOR')}"}
+    user_headers = {"Authorization": f"Bearer {create_access_token('ops-user', 'USER')}"}
+
+    # 0. Regular USER role cannot access global operations metrics
+    forbidden_res = client.get("/api/v1/operations/metrics", headers=user_headers)
+    assert forbidden_res.status_code == 403
+
+    # 1. SLO metrics (ADMIN/AUDITOR only)
+    m_res = client.get("/api/v1/operations/metrics", headers=auditor_headers)
     assert m_res.status_code == 200
     m_data = m_res.json()
     assert m_data["status"] == "healthy"
@@ -187,6 +196,13 @@ def test_operations_endpoints():
     assert a_res.status_code == 200
     a_list = a_res.json()
     assert isinstance(a_list, list)
+
+    # 4. ML automation report (ADMIN/AUDITOR only)
+    auto_forbidden = client.get("/api/v1/operations/automation", headers=user_headers)
+    assert auto_forbidden.status_code == 403
+    auto_res = client.get("/api/v1/operations/automation", headers=auditor_headers)
+    assert auto_res.status_code == 200
+    assert "status" in auto_res.json()
 
 
 def test_forecast_provenance_and_cold_start_priors():

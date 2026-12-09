@@ -6,6 +6,7 @@ GET /api/v1/forecast/evaluation
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 from datetime import date, datetime, timedelta, timezone
@@ -31,15 +32,58 @@ from carbonq.schemas.contracts import (
 
 router = APIRouter(prefix="/forecast", tags=["Forecasting"])
 
+_REPO_ROOT = os.path.dirname(
+    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+)
 _ENGINE_CACHE: Optional[CarbonForecastEngine] = None
-CHECKPOINT_PATH = "data/checkpoints/forecast_engine.pkl"
-EVALUATION_PATH = "results/forecast_evaluation.json"
+CHECKPOINT_PATH = os.path.join(_REPO_ROOT, "data", "checkpoints", "forecast_engine.pkl")
+EVALUATION_PATH = os.path.join(_REPO_ROOT, "results", "forecast_evaluation.json")
+REGISTRY_PATH = os.path.join(_REPO_ROOT, "models", "registry", "carbonq-forecast-cqr_v1.0.0.json")
+
+
+def _sha256_file(path: str) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            digest.update(chunk)
+    return "sha256:" + digest.hexdigest()
+
+
+def _verify_forecast_artifact() -> None:
+    """Refuse to unpickle a checkpoint that diverges from its registry entry.
+
+    The forecast model is loaded with joblib (arbitrary code execution), so the
+    shipped bytes must be the registered bytes. A mismatch fails closed rather
+    than serving an unexplained model.
+    """
+    if not os.path.exists(REGISTRY_PATH):
+        raise RuntimeError(f"Forecast registry entry missing: {REGISTRY_PATH}")
+    with open(REGISTRY_PATH, "r") as fh:
+        entry = json.load(fh)
+    expected = (entry.get("artifacts") or {}).get(os.path.basename(CHECKPOINT_PATH)) or entry.get(
+        "artifact_hash"
+    )
+    if not expected:
+        raise RuntimeError("Forecast registry entry carries no artifact hash.")
+    actual = _sha256_file(CHECKPOINT_PATH)
+    if actual != expected:
+        raise RuntimeError(
+            "Forecast artifact hash mismatch: "
+            f"registry={expected} actual={actual}. "
+            "Re-register the artifact via scripts/register_model.py."
+        )
 
 
 def _get_forecast_engine() -> CarbonForecastEngine:
     global _ENGINE_CACHE
     if _ENGINE_CACHE is None:
         if os.path.exists(CHECKPOINT_PATH):
+            try:
+                _verify_forecast_artifact()
+            except RuntimeError as exc:
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)
+                ) from exc
             _ENGINE_CACHE = CarbonForecastEngine.load(CHECKPOINT_PATH)
         else:
             _ENGINE_CACHE = CarbonForecastEngine()
@@ -50,6 +94,7 @@ def _get_forecast_engine() -> CarbonForecastEngine:
 def get_seven_day_forecast(
     user_id: Optional[str] = Query(None),
     horizon_days: int = Query(7, ge=1, le=14),
+    reference_date: Optional[date] = Query(None),
     db: Session = Depends(get_db),
     identity: dict = Depends(require_identity),
 ):
@@ -67,13 +112,24 @@ def get_seven_day_forecast(
             detail="Forecast engine model artifact is not loaded or calibrated.",
         )
 
-    today = date.today()
+    # The served engine supports a fixed horizon set; never echo a horizon the
+    # model cannot produce (previously horizon_days=14 returned 7 points while
+    # reporting 14).
+    max_supported_horizon = max(engine.horizons)
+    effective_horizon = min(horizon_days, max_supported_horizon)
 
-    # Query historical daily emissions for user
+    today = reference_date or datetime.now(timezone.utc).date()
+    history_cutoff = today - timedelta(days=30)
+
+    # Query historical daily emissions for user (bounded to recent 30-day window)
     # 1. Check calculations table
     calc_rows = (
         db.query(Calculation.calculation_date, Calculation.final_hybrid_co2e)
-        .filter(Calculation.user_id == resolved_id)
+        .filter(
+            Calculation.user_id == resolved_id,
+            Calculation.calculation_date >= history_cutoff,
+            Calculation.calculation_date <= today,
+        )
         .order_by(Calculation.calculation_date.asc())
         .all()
     )
@@ -81,7 +137,12 @@ def get_seven_day_forecast(
     # 2. Check activities table
     act_rows = (
         db.query(Activity.activity_date, func.sum(Activity.co2e_kg))
-        .filter(Activity.user_id == resolved_id, Activity.is_deleted.is_(False))
+        .filter(
+            Activity.user_id == resolved_id,
+            Activity.is_deleted.is_(False),
+            Activity.activity_date >= history_cutoff,
+            Activity.activity_date <= today,
+        )
         .group_by(Activity.activity_date)
         .order_by(Activity.activity_date.asc())
         .all()
@@ -154,7 +215,7 @@ def get_seven_day_forecast(
     forecast_series: List[ForecastPoint] = []
     for p in preds:
         h = int(p["horizon"])
-        if h > horizon_days:
+        if h > effective_horizon:
             continue
         fut_dt = (today + timedelta(days=h)).isoformat()
         forecast_series.append(
@@ -175,7 +236,7 @@ def get_seven_day_forecast(
         status="success",
         user_id=resolved_id,
         origin_date=today.isoformat(),
-        horizon_days=horizon_days,
+        horizon_days=effective_horizon,
         model_version=FORECAST_MODEL_VERSION,
         confidence_level=CONFIDENCE_LEVEL,
         nominal_coverage_pct=90.0,

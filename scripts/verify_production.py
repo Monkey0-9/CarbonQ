@@ -15,7 +15,7 @@ if 'allow_origins=["*"]' in src:
 
 # 2. No MOCK_OLLAMA reads in backend source
 r = subprocess.run(
-    ["git", "grep", "-n", "MOCK_OLLAMA", "--", "carbonq", "backend"],
+    ["git", "grep", "-n", "MOCK_OLLAMA", "--", "carbonq"],
     capture_output=True,
     text=True,
 )
@@ -40,6 +40,7 @@ finally:
 os.environ["APP_ENV"] = "production"
 os.environ["DATABASE_URL"] = "sqlite:///./carbonq_prod.db"
 os.environ["JWT_SECRET"] = "a" * 32
+os.environ["DOSSIER_SIGNING_KEY"] = "b" * 32
 try:
     from carbonq.core.config import Settings
 
@@ -58,6 +59,7 @@ os.environ["DATABASE_URL"] = (
     "postgresql+psycopg://carbonq:secure_test_password@localhost:5432/carbonq"
 )
 os.environ["JWT_SECRET"] = "a" * 32
+os.environ["DOSSIER_SIGNING_KEY"] = "b" * 32
 try:
     from fastapi import HTTPException
 

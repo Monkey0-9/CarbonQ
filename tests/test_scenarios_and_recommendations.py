@@ -117,3 +117,49 @@ def test_actionable_recommendations_pareto_ranking():
 def test_recommendations_fail_closed_on_empty():
     response = client.post("/api/v1/scenarios/recommendations", json={"activities": []})
     assert response.status_code == 422
+
+
+import pytest
+
+
+@pytest.mark.parametrize("target_type", ["metro", "ev2w", "bus", "active"])
+def test_what_if_accepts_dashboard_aliases(target_type: str):
+    """Regression: the dashboard's shorthand target types must resolve, never 500."""
+    response = client.post(
+        "/api/v1/scenarios/what-if",
+        json={
+            "baseline_co2e": 10.0,
+            "modifications": [
+                {
+                    "original_category": "transport",
+                    "original_type": "car_petrol_compact",
+                    "target_type": target_type,
+                    "quantity": 25.0,
+                    "unit": "km",
+                }
+            ],
+        },
+    )
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["scenario_emissions_kg"] <= 10.0
+    assert len(data["factor_provenance_citations"]) == 1
+
+
+def test_what_if_unknown_target_is_422_not_500():
+    response = client.post(
+        "/api/v1/scenarios/what-if",
+        json={
+            "baseline_co2e": 10.0,
+            "modifications": [
+                {
+                    "original_category": "transport",
+                    "original_type": "car_petrol_compact",
+                    "target_type": "hyperloop_not_registered",
+                    "quantity": 25.0,
+                    "unit": "km",
+                }
+            ],
+        },
+    )
+    assert response.status_code == 422

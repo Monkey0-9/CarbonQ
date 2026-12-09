@@ -1,9 +1,10 @@
 """Authentication routes: register, login, token refresh, identity."""
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy.orm import Session
 
+from carbonq.api.rate_limit import limiter
 from carbonq.core.security import (
     create_access_token,
     get_user_record,
@@ -35,8 +36,13 @@ class TokenResponse(BaseModel):
     role: str
 
 
+class ProfileUpdateRequest(BaseModel):
+    home_region: str = Field(min_length=2, max_length=32)
+
+
 @router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
-def register(payload: RegisterRequest, db: Session = Depends(get_db)):
+@limiter.limit("10/minute")
+def register(request: Request, payload: RegisterRequest, db: Session = Depends(get_db)):
     if db.query(User).filter_by(email=str(payload.email)).first():
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already registered")
     user = User(
@@ -54,11 +60,34 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
 
 
 @router.post("/login", response_model=TokenResponse)
-def login(payload: LoginRequest, db: Session = Depends(get_db)):
+@limiter.limit("10/minute")
+def login(request: Request, payload: LoginRequest, db: Session = Depends(get_db)):
     user = db.query(User).filter_by(email=str(payload.email)).first()
     stored = str(user.password_hash) if user is not None and user.password_hash is not None else ""
     if user is None or stored == "" or not verify_password(payload.password, stored):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
+    if user.is_active is False:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Account disabled")
+    uid, role = str(user.id), str(user.role or "USER")
+    return TokenResponse(access_token=create_access_token(uid, role), user_id=uid, role=role)
+
+
+@router.post("/refresh", response_model=TokenResponse)
+@limiter.limit("30/minute")
+def refresh_token(
+    request: Request,
+    identity: dict = Depends(require_identity),
+    db: Session = Depends(get_db),
+):
+    """Issue a fresh access token for an authenticated, active user."""
+    if identity.get("sub") == "dev-anonymous":
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Anonymous development identities cannot refresh tokens.",
+        )
+    user = get_user_record(db, str(identity["sub"]))
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
     if user.is_active is False:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Account disabled")
     uid, role = str(user.id), str(user.role or "USER")
@@ -72,6 +101,32 @@ def me(identity: dict = Depends(require_identity), db: Session = Depends(get_db)
     user = get_user_record(db, str(identity["sub"]))
     if user is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+    return {
+        "user_id": str(user.id),
+        "email": user.email,
+        "role": user.role,
+        "home_region": user.home_region,
+    }
+
+
+@router.patch("/me")
+def update_me(
+    payload: ProfileUpdateRequest,
+    identity: dict = Depends(require_identity),
+    db: Session = Depends(get_db),
+):
+    """Persist the caller's profile preferences server-side."""
+    if identity.get("sub") == "dev-anonymous":
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Anonymous development identities cannot persist profile settings.",
+        )
+    user = get_user_record(db, str(identity["sub"]))
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+    user.home_region = payload.home_region
+    db.commit()
+    db.refresh(user)
     return {
         "user_id": str(user.id),
         "email": user.email,

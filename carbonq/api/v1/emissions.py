@@ -69,15 +69,19 @@ def calculate_daily_emissions(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
                 detail="Invalid calculation_date format (YYYY-MM-DD)",
             ) from exc
-        db_acts = db.query(Activity).filter_by(user_id=str(user.id), activity_date=act_date).all()
+        db_acts = (
+            db.query(Activity)
+            .filter_by(user_id=str(user.id), activity_date=act_date, is_deleted=False)
+            .all()
+        )
         act_list = [
             {
-                "category": a.category,
-                "activity_type": a.activity_type,
-                "raw_quantity": a.raw_quantity,
-                "raw_unit": a.raw_unit,
-                "factor_id": a.factor_id,
-                "quality_grade": a.quality_grade,
+                "category": str(a.category),
+                "activity_type": str(a.activity_type),
+                "raw_quantity": float(a.raw_quantity),
+                "raw_unit": str(a.raw_unit),
+                "factor_id": str(a.factor_id) if a.factor_id else None,
+                "quality_grade": str(a.quality_grade),
             }
             for a in db_acts
         ]

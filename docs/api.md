@@ -363,3 +363,20 @@ Streams append-only audit events emitted by the calculation pipeline.
 ```json
 []
 ```
+
+### `GET /api/v1/operations/automation`
+Returns the latest ML drift and retraining report (ADMIN / AUDITOR only).
+Read-only: retraining itself runs through `python -m carbonq.automation --retrain`.
+
+#### Response `200 OK`
+```json
+{
+  "status": "ok",
+  "decision": "watch",
+  "max_psi": 0.226,
+  "outlier_rate": 0.01,
+  "recon_ratio": 0.998,
+  "window_days": 30,
+  "reasons": ["PSI[kwh_elec]=0.226 >= 0.1"]
+}
+```
