@@ -2,7 +2,7 @@
 
 [![Reference: GHG Protocol](https://img.shields.io/badge/Reference-GHG_Protocol_Scope_3-10b981.svg)](docs/methodology.md)
 [![Framework: ISO 14064-1 & Adapted PCAF](https://img.shields.io/badge/Framework-ISO_14064--1_|_Adapted_PCAF-38bdf8.svg)](docs/limitations.md)
-[![CI Tests: 129 Passing](https://img.shields.io/badge/CI_Tests-129_Passing-brightgreen.svg)](tests/)
+[![CI Tests: 180 Passing](https://img.shields.io/badge/CI_Tests-180_Passing-brightgreen.svg)](tests/)
 [![Enterprise Gates: 12/12 Passing](https://img.shields.io/badge/Enterprise_Gates-12%2F12_Passing-brightgreen.svg)](scripts/verify_all.py)
 [![P0 Milestones: 13/13 Verified](https://img.shields.io/badge/P0_Milestones-13%2F13_Verified-brightgreen.svg)](scripts/verify_p0_issues.py)
 [![Critical User Journey: 12 Stages Passing](https://img.shields.io/badge/CUJ-12_Stages_Passing-brightgreen.svg)](tests/test_critical_user_journey.py)
@@ -119,14 +119,14 @@ flowchart TD
 | **Explainability** | **TreeSHAP (shap)** | Exact additive C++ feature attribution satisfying local additive efficiency axiom ($\sum \phi_j + \phi_0 = f(x)$). |
 | **Uncertainty** | **Mondrian CQR** | Non-parametric split conformal calibration with finite-sample coverage per demographic stratum. |
 | **Safety & Audit** | **AST Grounding & Circuit Breaker** | Strict regex/AST guardrail validating LLM output numbers against physical JSON contracts (zero hallucinations). |
-| **Testing & QA** | **Pytest & Playwright E2E** | 126 backend pytest tests + 7 Playwright Chromium E2E tests + 22 advanced PostgreSQL concurrency checks + 7 research benchmarks (A–G) + strict fail-closed CI. |
+| **Testing & QA** | **Pytest & Playwright E2E** | 180 backend pytest tests + 7 Playwright Chromium E2E tests + 22 advanced PostgreSQL concurrency checks + 7 research benchmarks (A–G) + strict fail-closed CI. |
 
 ---
 
 ## 4. Detailed Step-by-Step Setup & How to Run
 
 ### **Prerequisites**
-- **Python:** `3.10` or `3.11` (Python 3.11.9 recommended)
+- **Python:** `3.11` or `3.12` (Python 3.11.9 recommended)
 - **Node.js:** `v18.x` or `v20.x` (`npm v10+`)
 - **Git** & optional **Docker / Docker Compose**
 
@@ -220,13 +220,13 @@ docker compose up --build
 ```bash
 python scripts/verify_all.py
 ```
-*Executes all 11 enterprise verification gates sequentially (Ruff lint/format, Mypy typing, 126 Pytest tests, 12-stage Critical User Journey, production security guards, PostgreSQL 16 critical path, 22-gate advanced PostgreSQL concurrency & isolation suite, empirical benchmarks A–G, and frontend TypeScript build).*
+*Executes all 11 enterprise verification gates sequentially (Ruff lint/format, Mypy typing, 180 Pytest tests, 12-stage Critical User Journey, production security guards, PostgreSQL 16 critical path, 22-gate advanced PostgreSQL concurrency & isolation suite, empirical benchmarks A–G, and frontend TypeScript build).*
 
-### **1. Run Full Backend Test Suite (126 Passing Tests — 100% Green)**
+### **1. Run Full Backend Test Suite (180 Passing Tests — 100% Green)**
 ```bash
 pytest tests/ -v
 ```
-*Validates dimensional normalization, GUM analytical error propagation, Mondrian conformal calibration, OOD detection propagation, property invariants, LLM guardrails, schema-driven activity lifecycle CRUD & immutable audit delta tracking, and direct multi-horizon 7-day forecasting across 126 automated tests.*
+*Validates dimensional normalization, GUM analytical error propagation, Mondrian conformal calibration, OOD detection propagation, property invariants, LLM guardrails, schema-driven activity lifecycle CRUD & immutable audit delta tracking, and direct multi-horizon 7-day forecasting across 180 automated tests.*
 
 ### **2. Run 12-Stage Critical User Journey & Fault Injections**
 ```bash
@@ -269,11 +269,11 @@ python carbonq/benchmarks/run_all.py
 
 ### **7. Run Lint, Format & Static Type Checks (Fail-Closed CI Standard)**
 ```bash
-# Linter (0 errors across 113 files)
-ruff check carbonq backend scripts tests
+# Linter (0 errors)
+ruff check carbonq scripts tests
 
 # Code format check (100% formatted)
-ruff format --check carbonq backend scripts tests
+ruff format --check carbonq scripts tests
 
 # Type check
 mypy carbonq/core/config.py carbonq/core/calculation_engine.py carbonq/models/cqr_uncertainty.py
@@ -361,8 +361,12 @@ The CarbonQ dashboard (CarbonLab UI) features 10 specialized views:
 | `GET` | `/api/v1/forecast/7-day` | Query params: `user_id`, `start_date` | Generates 7-day multi-horizon carbon forecast ($y_{t+1} \dots y_{t+7}$) with 90% CQR conformal prediction intervals ($lower \le point \le upper$). |
 | `GET` | `/api/v1/forecast/evaluation` | None | Retrieves empirical backtest evaluation report across 5,600 forecast points (MAE, RMSE, baseline comparisons, empirical coverage, freshness). |
 | `POST` | `/api/v1/emissions/calculate` | `{"user_id": "...", "calculation_date": "YYYY-MM-DD", "context": {"stratum": 1}}` | Executes end-to-end hybrid estimation, GUM error propagation, CQR 90% interval, and TreeSHAP waterfall decomposition. |
+| `POST` | `/api/v1/auth/register`, `/login`, `/refresh` | `{"email": "...", "password": "..."}` | Rate-limited JWT registration, login, and active-user token refresh (15-minute expiry). |
+| `GET` | `/api/v1/calculations` | Query params: `limit` (1–100), `offset` | Bulk-loaded, tenant-isolated calculation receipts list. |
 | `GET` | `/api/v1/calculations/{id}` | Path param `id` | Fetches immutable calculation contract with pinned factor lineages and cryptographic receipt hash. |
 | `POST` | `/api/v1/calculations/{id}/replay` | Path param `id` | Deterministic replay engine verifying mathematical reproducibility down to $\Delta = 0.000000\text{ kg}$. |
+| `GET`/`POST` | `/api/v1/uncertainty/adaptive`, `/feedback` | `{"observations": [...], "persist": true}` | Inspects and updates online Gibbs & Candès Adaptive Conformal Inference (ACI) per-stratum $\alpha_t^{(k)}$. |
+| `GET` | `/api/v1/research/artifacts` | None | Serves measured benchmark JSON artifacts from `results/` with explicit availability flags. |
 | `GET` | `/api/v1/operations/metrics` | None | Live operational telemetry via `OperationalMetricsCollector`: dynamic P50/P95/P99 latency percentiles, availability %, replay consistency %, OOD detection counters, database volume, and zero invariant violations. |
 | `GET` | `/api/v1/operations/receipts` | None | Fetches chronological calculation receipts. Enforces strict tenant isolation: regular users only view their own receipts; ADMIN/AUDITOR roles view platform receipts. |
 | `GET` | `/api/v1/operations/audit-events` | None | Fetches tamper-evident activity and calculation audit trails with tenant isolation and RBAC access control. |
