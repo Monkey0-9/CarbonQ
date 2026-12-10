@@ -331,7 +331,8 @@ test.describe('CarbonQ Frontend Browser E2E Suite', () => {
 
     const svgChart = page.locator('svg').first();
     await expect(svgChart).toBeVisible();
-    await expect(page.locator('text=TODAY')).toBeVisible();
+    await expect(page.locator('text=TODAY').first()).toBeVisible();
+    await expect(page.locator('text=3D CONFORMAL TRAJECTORY MANIFOLD')).toBeVisible();
 
     await expect(page.locator('text=CUMULATIVE 7-DAY EMISSIONS')).toBeVisible();
     await expect(page.locator('text=BACKTESTED MODEL ERROR')).toBeVisible();
@@ -375,5 +376,32 @@ test.describe('CarbonQ Frontend Browser E2E Suite', () => {
 
     const content = page.locator('main, .factors-page, table, .card-box').first();
     await expect(content).toBeVisible();
+  });
+
+  test('8. Hybrid hero, theme toggle, Ctrl+K palette, and 3D manifold controls work', async ({ page }) => {
+    await page.goto('/');
+
+    // Signature hybrid physics-ML equation hero & TreeSHAP waterfall
+    await expect(page.locator('text=PHYSICS-FIRST HYBRID EQUATION')).toBeVisible();
+    await expect(page.locator('text=TREESHAP WATERFALL ATTRIBUTION')).toBeVisible();
+
+    // Default White/Blue/Orange light theme + dark mode toggle
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    const themeBtn = page.getByRole('button', { name: /Switch to dark theme/i });
+    await themeBtn.click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+
+    // Global Ctrl+K opens Command Palette
+    await page.keyboard.press('Control+k');
+    const dialog = page.getByRole('dialog', { name: /Command palette/i });
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).not.toBeVisible();
+
+    // Emission manifold 2D/3D toggle
+    await expect(page.locator('text=SPATIAL EMISSION & CONFORMAL MANIFOLD')).toBeVisible();
+    const btn2d = page.getByRole('button', { name: '2D', exact: true });
+    await btn2d.click();
+    await expect(page.locator('.manifold-2d-list')).toBeVisible();
   });
 });

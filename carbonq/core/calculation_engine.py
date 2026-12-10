@@ -232,6 +232,26 @@ def extract_features(
     )
 
 
+def extract_extended_features(
+    base_items: List[Dict[str, Any]],
+    context: Optional[Dict[str, Any]],
+    calc_date: Any,
+    region: str = "IN-NAT",
+) -> np.ndarray:
+    """18-D feature tensor: 15-D baseline + [ef_grid_marginal, avg_velocity_kmh, idle_minutes]."""
+    base_15 = extract_features(base_items, context, calc_date)
+    ctx = context or {}
+    ef_grid = ctx.get("ef_grid_marginal")
+    if ef_grid is None:
+        from carbonq.core.dynamic_grid import get_default_provider
+
+        ef_grid = get_default_provider().get_factor(region).factor
+    avg_vel = float(ctx.get("avg_velocity_kmh") or 0.0)
+    idle_min = float(ctx.get("idle_minutes") or 0.0)
+    extra = np.array([[float(ef_grid), avg_vel, idle_min]], dtype=float)
+    return np.hstack([base_15, extra])
+
+
 def run_calculation(
     *,
     user_id: str,
@@ -286,6 +306,7 @@ def run_calculation(
     factor_hash = registry.registry_hash
 
     feats = extract_features(base_res["items"], context, calc_dt)
+    feats_ext = extract_extended_features(base_res["items"], context, calc_dt, region=region)
     from carbonq.models.ood_detector import get_ood_detector
 
     ood_score, ood_status, conf_rating, ood_warning = get_ood_detector().score_features(feats)
@@ -324,7 +345,7 @@ def run_calculation(
         shap_drivers: List[Any] = []
     else:
         if has_hybrid:
-            raw_residual = float(hybrid_engine.predict_residual(feats)[0])
+            raw_residual = float(hybrid_engine.predict_residual(feats_ext)[0])
         else:
             raw_residual = 0.0
         final_hybrid, ml_residual_applied = compute_hybrid_emission(
@@ -376,6 +397,15 @@ def run_calculation(
         )
         for p in base_res["provenance"]
     ]
+    adj_lower = max(0.0, round(lower_b * (0.85 if ood_status == "FAR_OOD" else 1.0), 4))
+    adj_upper = max(
+        adj_lower,
+        round(
+            upper_b
+            * (1.35 if ood_status == "FAR_OOD" else (1.15 if ood_status == "NEAR_OOD" else 1.0)),
+            4,
+        ),
+    )
     contract_kwargs: Dict[str, Any] = {
         "user_id": user_id,
         "calculation_date": calculation_date,
@@ -390,29 +420,12 @@ def run_calculation(
         ),
         "category_breakdown": cat_summary,
         "conformal_uncertainty": ConformalUncertainty(
-            lower_bound=max(0.0, round(lower_b * (0.85 if ood_status == "FAR_OOD" else 1.0), 4)),
-            upper_bound=round(
-                upper_b
-                * (
-                    1.35 if ood_status == "FAR_OOD" else (1.15 if ood_status == "NEAR_OOD" else 1.0)
-                ),
-                4,
-            ),
+            lower_bound=adj_lower,
+            upper_bound=adj_upper,
             confidence_level=0.70
             if ood_status == "FAR_OOD"
             else (0.80 if ood_status == "NEAR_OOD" else 0.90),
-            interval_width=round(
-                (
-                    upper_b
-                    * (
-                        1.35
-                        if ood_status == "FAR_OOD"
-                        else (1.15 if ood_status == "NEAR_OOD" else 1.0)
-                    )
-                )
-                - max(0.0, lower_b * (0.85 if ood_status == "FAR_OOD" else 1.0)),
-                4,
-            ),
+            interval_width=round(adj_upper - adj_lower, 4),
         ),
         "shap_drivers": shap_drivers,
         "provenance": prov_list,

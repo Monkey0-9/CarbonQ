@@ -6,6 +6,8 @@ import {
   ForecastEvaluationResponse,
   SevenDayForecastResponse,
 } from '../../types/carbon';
+import { ForecastManifold3D } from '../../components/three/ForecastManifold3D';
+import { QuantTrajectory2DChart } from '../../components/charts/QuantTrajectory2DChart';
 
 function fmt(value: number | null | undefined, digits = 2): string {
   if (value === null || value === undefined || Number.isNaN(value)) return '—';
@@ -31,7 +33,7 @@ export default function ForecastPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [hoveredPoint, setHoveredPoint] = useState<ChartPoint | null>(null);
-  const [selectedHorizonTab, setSelectedHorizonTab] = useState<'chart' | 'table'>('chart');
+  const [selectedHorizonTab, setSelectedHorizonTab] = useState<'3d' | 'chart' | 'table'>('3d');
   const cqrMetrics = evaluationData?.overall_models?.carbonq_forecast_cqr;
   const persistenceMetrics = evaluationData?.overall_models?.persistence_naive_baseline;
   const evaluatedCount = evaluationData?.evaluated_sample_count;
@@ -241,17 +243,24 @@ export default function ForecastPage() {
                 ? 'Calibration Validated (Pass)'
                 : 'Calibration Pending'}
             </span>
-            <div style={{ display: 'flex', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-sm)' }}>
+            <div className="segmented-control">
               <button
-                className={`btn-outline ${selectedHorizonTab === 'chart' ? 'btn-solid-dark' : ''}`}
-                style={{ padding: '4px 10px', fontSize: '11px', border: 'none' }}
-                onClick={() => setSelectedHorizonTab('chart')}
+                type="button"
+                className={`segmented-btn ${selectedHorizonTab === '3d' ? 'active' : ''}`}
+                onClick={() => setSelectedHorizonTab('3d')}
               >
-                Chart
+                3D Manifold
               </button>
               <button
-                className={`btn-outline ${selectedHorizonTab === 'table' ? 'btn-solid-dark' : ''}`}
-                style={{ padding: '4px 10px', fontSize: '11px', border: 'none' }}
+                type="button"
+                className={`segmented-btn ${selectedHorizonTab === 'chart' ? 'active' : ''}`}
+                onClick={() => setSelectedHorizonTab('chart')}
+              >
+                2D Chart
+              </button>
+              <button
+                type="button"
+                className={`segmented-btn ${selectedHorizonTab === 'table' ? 'active' : ''}`}
                 onClick={() => setSelectedHorizonTab('table')}
               >
                 Horizon Table
@@ -295,246 +304,10 @@ export default function ForecastPage() {
           >
             Loading 7-day multi-horizon projection and conformal bands...
           </div>
+        ) : selectedHorizonTab === '3d' ? (
+          <ForecastManifold3D points={chartPoints} />
         ) : selectedHorizonTab === 'chart' ? (
-          <div style={{ position: 'relative', width: '100%', height: `${svgHeight}px` }}>
-            <svg
-              viewBox={`0 0 ${svgWidth} ${svgHeight}`}
-              role="img"
-              aria-label="Observed historical emissions with seven-day predicted values and a 90% conformal interval band"
-              style={{ width: '100%', height: '100%', overflow: 'visible' }}
-            >
-              <defs>
-                <linearGradient id="forecastBandGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#2563EB" stopOpacity="0.28" />
-                  <stop offset="100%" stopColor="#2563EB" stopOpacity="0.06" />
-                </linearGradient>
-              </defs>
-
-              {/* Horizontal Grid Lines & Y-Axis Numeric Labels */}
-              {yTicks.map((yVal, i) => {
-                const yPos = getY(yVal);
-                return (
-                  <g key={`y-tick-${i}`}>
-                    <line
-                      x1={padLeft}
-                      y1={yPos}
-                      x2={svgWidth - padRight}
-                      y2={yPos}
-                      stroke="#E2E8F0"
-                      strokeWidth="1"
-                      strokeDasharray="2,2"
-                    />
-                    <text
-                      x={padLeft - 10}
-                      y={yPos + 4}
-                      textAnchor="end"
-                      fill="#64748B"
-                      fontSize="10.5"
-                      fontFamily="var(--font-mono)"
-                    >
-                      {yVal.toFixed(1)}
-                    </text>
-                  </g>
-                );
-              })}
-
-              {/* Y-Axis Title */}
-              <text
-                x={12}
-                y={padTop + chartH / 2}
-                textAnchor="middle"
-                transform={`rotate(-90 12 ${padTop + chartH / 2})`}
-                fill="#64748B"
-                fontSize="10.5"
-                fontWeight="600"
-              >
-                Emissions (kg CO₂e/day)
-              </text>
-
-              {/* Conformal Prediction Ribbon */}
-              {ribbonPolygon && (
-                <polygon points={ribbonPolygon} fill="url(#forecastBandGrad)" />
-              )}
-
-              {/* Upper & Lower Boundary Dashed Lines */}
-              {upperLinePath && (
-                <path
-                  d={upperLinePath}
-                  fill="none"
-                  stroke="#3B82F6"
-                  strokeWidth="1.2"
-                  strokeDasharray="3,3"
-                  opacity="0.85"
-                />
-              )}
-              {lowerLinePath && (
-                <path
-                  d={lowerLinePath}
-                  fill="none"
-                  stroke="#3B82F6"
-                  strokeWidth="1.2"
-                  strokeDasharray="3,3"
-                  opacity="0.85"
-                />
-              )}
-
-              {/* Today Vertical Origin Divider */}
-              {todayIdx >= 0 && (
-                <g>
-                  <line
-                    x1={getX(todayIdx)}
-                    y1={padTop - 5}
-                    x2={getX(todayIdx)}
-                    y2={padTop + chartH + 5}
-                    stroke="#0F172A"
-                    strokeWidth="1.5"
-                    strokeDasharray="4,4"
-                  />
-                  <rect
-                    x={getX(todayIdx) - 34}
-                    y={padTop - 18}
-                    width="68"
-                    height="16"
-                    rx="3"
-                    fill="#0F172A"
-                  />
-                  <text
-                    x={getX(todayIdx)}
-                    y={padTop - 6}
-                    textAnchor="middle"
-                    fill="#FFFFFF"
-                    fontSize="9.5"
-                    fontWeight="700"
-                    fontFamily="var(--font-mono)"
-                  >
-                    TODAY
-                  </text>
-                </g>
-              )}
-
-              {/* Observed Historical Line */}
-              {histPath && (
-                <path
-                  d={histPath}
-                  fill="none"
-                  stroke="#0F172A"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              )}
-
-              {/* Predicted Future Line */}
-              {futurePath && (
-                <path
-                  d={futurePath}
-                  fill="none"
-                  stroke="#2563EB"
-                  strokeWidth="2.5"
-                  strokeDasharray="6,4"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              )}
-
-              {/* Data Point Circles and X-Axis Labels */}
-              {chartPoints.map((p, idx) => {
-                const x = getX(idx);
-                const y = getY(p.value);
-                const isHovered = hoveredPoint?.date === p.date;
-
-                return (
-                  <g key={`pt-${p.date}`}>
-                    {/* X-axis date label */}
-                    <text
-                      x={x}
-                      y={padTop + chartH + 20}
-                      textAnchor="middle"
-                      fill={p.isToday ? '#0F172A' : '#64748B'}
-                      fontWeight={p.isToday ? '800' : '500'}
-                      fontSize="10"
-                      fontFamily="var(--font-mono)"
-                    >
-                      {p.displayDate}
-                    </text>
-
-                    {/* Point Circle */}
-                    <circle
-                      cx={x}
-                      cy={y}
-                      r={p.isToday ? 5.5 : isHovered ? 5 : 3.5}
-                      fill={p.isFuture ? '#2563EB' : '#0F172A'}
-                      stroke="#FFFFFF"
-                      strokeWidth={p.isToday ? 2 : 1.5}
-                      style={{ cursor: 'pointer', transition: 'r 0.15s ease' }}
-                      onMouseEnter={() => setHoveredPoint(p)}
-                      onMouseLeave={() => setHoveredPoint(null)}
-                    />
-                  </g>
-                );
-              })}
-            </svg>
-
-            {/* Accessible Interactive Floating Tooltip */}
-            {hoveredPoint && (
-              <div
-                style={{
-                  position: 'absolute',
-                  top: '12px',
-                  right: '18px',
-                  backgroundColor: '#FFFFFF',
-                  border: '1px solid var(--border-color)',
-                  boxShadow: '0 4px 12px rgba(0,0,0,0.08)',
-                  borderRadius: 'var(--radius-sm)',
-                  padding: '10px 14px',
-                  fontSize: '12px',
-                  minWidth: '190px',
-                  pointerEvents: 'none',
-                  zIndex: 20,
-                }}
-              >
-                <div
-                  style={{
-                    fontWeight: 700,
-                    marginBottom: '4px',
-                    color: hoveredPoint.isFuture ? '#2563EB' : '#0F172A',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                  }}
-                >
-                  <span>{hoveredPoint.displayDate}</span>
-                  <span style={{ fontSize: '10.5px', textTransform: 'uppercase' }}>
-                    {hoveredPoint.isFuture
-                      ? 'Predicted'
-                      : hoveredPoint.isToday
-                      ? 'Today'
-                      : 'Observed'}
-                  </span>
-                </div>
-                <div style={{ fontSize: '15px', fontWeight: 800, color: 'var(--text-primary)' }}>
-                  {hoveredPoint.value.toFixed(2)} kg CO₂e
-                </div>
-                {hoveredPoint.isFuture && hoveredPoint.lower !== undefined && hoveredPoint.upper !== undefined && (
-                  <div
-                    style={{
-                      marginTop: '6px',
-                      paddingTop: '6px',
-                      borderTop: '1px solid var(--border-subtle)',
-                      fontSize: '11px',
-                      color: 'var(--text-secondary)',
-                    }}
-                  >
-                    <div>
-                      <strong>90% CQR Band:</strong> [{hoveredPoint.lower.toFixed(2)} – {hoveredPoint.upper.toFixed(2)}] kg
-                    </div>
-                    <div>
-                      <strong>Band Width:</strong> {hoveredPoint.width?.toFixed(2)} kg
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
+          <QuantTrajectory2DChart points={chartPoints} height={410} />
         ) : (
           /* Multi-Horizon Table View */
           <div style={{ overflowX: 'auto' }}>
@@ -614,7 +387,7 @@ export default function ForecastPage() {
               style={{
                 width: '18px',
                 height: '3px',
-                backgroundColor: '#0F172A',
+                backgroundColor: 'var(--text-primary)',
                 borderRadius: '2px',
               }}
             />
@@ -626,8 +399,7 @@ export default function ForecastPage() {
               style={{
                 width: '18px',
                 height: '3px',
-                backgroundColor: '#2563EB',
-                borderTop: '1px dashed #2563EB',
+                backgroundColor: 'var(--climate-baseline)',
               }}
             />
             <span style={{ color: 'var(--text-secondary)' }}>
@@ -640,9 +412,9 @@ export default function ForecastPage() {
               style={{
                 width: '18px',
                 height: '10px',
-                backgroundColor: 'rgba(37, 99, 235, 0.22)',
+                backgroundColor: 'var(--climate-conformal-fill)',
                 borderRadius: '2px',
-                border: '1px solid #3B82F6',
+                border: '1px solid var(--climate-conformal-border)',
               }}
             />
             <span style={{ color: 'var(--text-secondary)' }}>

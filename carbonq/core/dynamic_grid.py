@@ -38,6 +38,34 @@ SOURCE_EF: Dict[str, float] = {
 STATIC_CEA_FACTOR = 0.716  # CEA v22.0 weighted national average, kg CO2e/kWh
 STATIC_FACTOR_ID = "elec_grid_in_cea_v22_net"
 
+# Regional static grid emission factors (kg CO2e/kWh) from CEA v22.0, Ember/OWID, US EPA, UK DESNZ
+REGIONAL_STATIC_FACTORS: Dict[str, float] = {
+    "IN-NAT": 0.716,
+    "IND": 0.716,
+    "CN": 0.582,
+    "CN-NAT": 0.582,
+    "CHN": 0.582,
+    "US": 0.369,
+    "US-NAT": 0.369,
+    "USA": 0.369,
+    "GB": 0.207,
+    "UK": 0.207,
+    "GBR": 0.207,
+    "EU": 0.242,
+    "DE": 0.381,
+    "DEU": 0.381,
+    "FR": 0.056,
+    "FRA": 0.056,
+    "JP": 0.462,
+    "JPN": 0.462,
+    "AU": 0.549,
+    "AUS": 0.549,
+    "BR": 0.104,
+    "BRA": 0.104,
+    "GLOBAL": 0.481,
+    "WLD": 0.481,
+}
+
 
 @dataclass
 class GridFactorReading:
@@ -94,13 +122,18 @@ class DynamicGridFactorProvider:
     # ------------------------------------------------------------------
 
     def _resolve(self, region: str, now: float) -> GridFactorReading:
+        fallback_ef = (
+            self.static_factor
+            if region == "IN-NAT" or self.static_factor != STATIC_CEA_FACTOR
+            else REGIONAL_STATIC_FACTORS.get(region.upper(), self.static_factor)
+        )
         if not self.enabled or not self.feed_url:
             return GridFactorReading(
-                factor=self.static_factor,
+                factor=fallback_ef,
                 provenance="static",
                 region=region,
                 as_of=now,
-                source="CEA v22.0 (static registry)",
+                source="Regional static registry (CEA/EPA/DESNZ/Ember)",
                 latency_s=0.0,
             )
         started = time.monotonic()
@@ -122,11 +155,11 @@ class DynamicGridFactorProvider:
         except Exception:
             self.fallback_count += 1
             return GridFactorReading(
-                factor=self.static_factor,
+                factor=fallback_ef,
                 provenance="fallback",
                 region=region,
                 as_of=now,
-                source="CEA v22.0 (static registry fallback)",
+                source="Regional static registry fallback",
                 latency_s=time.monotonic() - started,
             )
 

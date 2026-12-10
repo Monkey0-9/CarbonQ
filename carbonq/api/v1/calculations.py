@@ -302,13 +302,13 @@ def list_calculation_receipts(
 
     # Bulk-load every dependency once instead of ~7 queries per receipt.
     latest_audit: dict[str, AuditLog] = {}
-    for audit in (
+    for audit_row in (
         db.query(AuditLog)
         .filter(AuditLog.calculation_id.in_(calc_ids))
         .order_by(AuditLog.created_at.desc())
         .all()
     ):
-        latest_audit.setdefault(str(audit.calculation_id), audit)
+        latest_audit.setdefault(str(audit_row.calculation_id), audit_row)
 
     inputs_map: dict[str, List[CalculationInput]] = {}
     for inp in (

@@ -162,6 +162,7 @@ class NeuralCompletenessAnalyzer:
         reported: Mapping[str, float],
         *,
         ood_status: str = "IN_DISTRIBUTION",
+        context: Optional[np.ndarray] = None,
     ) -> CompletenessReport:
         """Reconstruct unreported activity channels for one calculation day.
 
@@ -240,7 +241,7 @@ class NeuralCompletenessAnalyzer:
             row[0, ACTIVITY_COLS.index(name)] = quantity
 
         try:
-            reconstructed_matrix = imputer.impute(row)
+            reconstructed_matrix = imputer.impute(row, context=context)
         except RuntimeError:
             return CompletenessReport(
                 model_loaded=False,

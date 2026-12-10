@@ -91,13 +91,24 @@ def calculate_daily_emissions(
                 detail=f"No activity records found for user '{payload.user_id}' on {payload.calculation_date}. At least one activity is required.",
             )
 
-    ctx = payload.context.model_dump() if payload.context else None
+    from carbonq.core.config import get_settings
+
+    region = payload.region or getattr(user, "home_region", None) or "IN-NAT"
+    ctx = payload.context.model_dump() if payload.context else {}
+    if payload.live_weather or get_settings().LIVE_WEATHER_CONTEXT_ENABLED:
+        from carbonq.data_engine.live_sources import fetch_live_temperature_for_region
+
+        live_temp = fetch_live_temperature_for_region(region)
+        if live_temp is not None:
+            ctx["ambient_temp_c"] = live_temp
+
     try:
         result = run_calculation(
             user_id=str(user.id),
             calculation_date=payload.calculation_date,
             activities=act_list,
-            context=ctx,
+            context=ctx or None,
+            region=region,
             db=db,
         )
     except ValueError as exc:

@@ -1,18 +1,18 @@
 {
   "model_id": "carbonq-forecast-cqr",
   "model_version": "v1.0.0",
-  "training_dataset_hash": "sha256:599c0f832f8ed56ba811b30e80705affb4f52efbee1e4ce4e476e956c5813563",
-  "code_commit": "e9e54abe41479b804cc197b4e0d7bb982677b4df",
-  "training_timestamp": "2026-12-09T16:53:30.658825+00:00",
+  "training_dataset_hash": "sha256:a7e47ccdf597279d4dce63152479bf7f053fcd5b9d9b02ab49de7936a1f5a5b4",
+  "code_commit": "4ed3bfae7352015dce4532b3a3593c9dd6a43c3e",
+  "training_timestamp": "2026-12-10T03:49:46.938018+00:00",
   "metrics": {
     "mae_kg": 1.47,
     "rmse_kg": 2.09,
     "nominal_coverage_pct": 90.0,
     "empirical_coverage_pct": 94.96
   },
-  "artifact_hash": "sha256:002da10cd749d6e16f893bf70fddf54b5bba4aea3fb27d89483bf386e2482055",
+  "artifact_hash": "sha256:9ff958b2c75f3287ee60d487b50e685f3f94f47129368a6e4af5d8e718d7e2dd",
   "artifacts": {
-    "forecast_engine.pkl": "sha256:002da10cd749d6e16f893bf70fddf54b5bba4aea3fb27d89483bf386e2482055"
+    "forecast_engine.pkl": "sha256:9ff958b2c75f3287ee60d487b50e685f3f94f47129368a6e4af5d8e718d7e2dd"
   },
   "status": "production"
 }

@@ -83,19 +83,8 @@ export default function SettingsPage() {
       )}
 
       {error && (
-        <div
-          role="alert"
-          style={{
-            backgroundColor: '#FEF2F2',
-            border: '1px solid #FECACA',
-            color: '#B91C1C',
-            padding: '12px 18px',
-            borderRadius: 'var(--radius-sm)',
-            marginBottom: '20px',
-            fontSize: '13px',
-          }}
-        >
-          {error}
+        <div role="alert" className="alert-banner">
+          <span>{error}</span>
         </div>
       )}
 
@@ -112,7 +101,7 @@ export default function SettingsPage() {
                 type="email"
                 readOnly
                 className="form-input"
-                style={{ width: '100%', padding: '10px 14px', backgroundColor: '#F8FAFC' }}
+                style={{ width: '100%', padding: '10px 14px', backgroundColor: 'var(--bg-elevated)' }}
                 value={profile?.email ?? (isAnonymous ? 'anonymous (development)' : 'unavailable')}
               />
             </div>
@@ -125,7 +114,7 @@ export default function SettingsPage() {
                 type="text"
                 readOnly
                 className="form-input"
-                style={{ width: '100%', padding: '10px 14px', backgroundColor: '#F8FAFC' }}
+                style={{ width: '100%', padding: '10px 14px', backgroundColor: 'var(--bg-elevated)' }}
                 value={profile?.role ?? session?.role ?? 'USER'}
               />
             </div>

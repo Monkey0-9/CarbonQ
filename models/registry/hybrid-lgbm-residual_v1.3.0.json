@@ -1,10 +1,10 @@
 {
   "model_id": "hybrid-lgbm-residual",
   "model_version": "v1.3.0",
-  "training_dataset_hash": "sha256:599c0f832f8ed56ba811b30e80705affb4f52efbee1e4ce4e476e956c5813563",
+  "training_dataset_hash": "sha256:a7e47ccdf597279d4dce63152479bf7f053fcd5b9d9b02ab49de7936a1f5a5b4",
   "feature_schema_hash": null,
-  "code_commit": "e9e54abe41479b804cc197b4e0d7bb982677b4df",
-  "training_timestamp": "2026-12-09T16:53:30.641050+00:00",
+  "code_commit": "4ed3bfae7352015dce4532b3a3593c9dd6a43c3e",
+  "training_timestamp": "2026-12-10T03:49:46.915226+00:00",
   "metrics": {
     "mae_kg": 0.304,
     "rmse_kg": 0.468,
@@ -17,14 +17,14 @@
     "objective": "regression_l1",
     "n_estimators": 300
   },
-  "artifact_hash": "sha256:e3ab3e1e868d279a049650d5a23014d817b54b5e02f406e1e93bd0065bb37bca",
+  "artifact_hash": "sha256:48c1e0775e015aecb6563768f1224dc908a95f79dbff37d0c7a2158b6c5b3abd",
   "artifacts": {
-    "hybrid_residual_lgb.pkl": "sha256:e3ab3e1e868d279a049650d5a23014d817b54b5e02f406e1e93bd0065bb37bca",
-    "cqr_calibrator.pkl": "sha256:ff45687645d241f1477d965335b85184a94a78a16804bd4e13d0268a31099c5d",
-    "forecast_engine.pkl": "sha256:002da10cd749d6e16f893bf70fddf54b5bba4aea3fb27d89483bf386e2482055",
-    "carbon_autoencoder.pt": "sha256:7a786c5797988f2c7b19924dd4036b943fb6f32f7c06e65a6a86af8204f041f7",
-    "ood_detector.pkl": "sha256:12b50b9181dfb78eaf066f99a41cebcef65e98f876ca837e97796652fdbe586a",
-    "stratum_classifier.pkl": "sha256:29cced877597f9c8836778fcacc48094c539b765eea65872bb5b576792a562be"
+    "hybrid_residual_lgb.pkl": "sha256:48c1e0775e015aecb6563768f1224dc908a95f79dbff37d0c7a2158b6c5b3abd",
+    "cqr_calibrator.pkl": "sha256:f1b24b291a6b69793e4251444216967c114f8b2665aaeed0d3329974dcf5698f",
+    "forecast_engine.pkl": "sha256:9ff958b2c75f3287ee60d487b50e685f3f94f47129368a6e4af5d8e718d7e2dd",
+    "carbon_autoencoder.pt": "sha256:5f3b57df1feb480a97a8f413ec24b8eb70a9f9366b0d9324f6616111d969c319",
+    "ood_detector.pkl": "sha256:148b1c841ca5c671fb1a52c01bd37a34281e1cebfd550d3b3f231c2c478cdda9",
+    "stratum_classifier.pkl": "sha256:ced1c4ccf865959619bb8eb6e444ab9167d7054a4565e1473e2923760a9e1e06"
   },
   "status": "production"
 }

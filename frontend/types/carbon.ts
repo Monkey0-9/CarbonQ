@@ -88,11 +88,21 @@ export interface EmissionFactorMetadata {
   valid_to: string | null;
 }
 
+export interface LiveMarginalGridFactor {
+  factor_kg_per_kwh: number;
+  provenance: string;
+  region: string;
+  as_of: number;
+  source: string;
+}
+
 export interface FactorRegistryResponse {
   registry_hash: string;
   total_factors: number;
   standards: string[];
   factors: EmissionFactorMetadata[];
+  live_marginal_grid_factor?: LiveMarginalGridFactor;
+  global_regional_grid_factors_kg_per_kwh?: Record<string, number>;
 }
 
 export interface WhatIfModification {

@@ -1,12 +1,18 @@
 """Authentication routes: register, login, token refresh, identity."""
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from typing import Optional
+
+from fastapi import APIRouter, Body, Depends, HTTPException, Request, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy.orm import Session
 
 from carbonq.api.rate_limit import limiter
 from carbonq.core.security import (
+    REFRESH_TOKEN_TYPE,
     create_access_token,
+    create_refresh_token,
+    decode_token,
     get_user_record,
     hash_password,
     require_identity,
@@ -16,6 +22,10 @@ from carbonq.db.models import User
 from carbonq.db.session import get_db
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
+
+# auto_error=False so a client that posts its refresh token in the body still
+# works when no Authorization header is present.
+_refresh_bearer = HTTPBearer(auto_error=False)
 
 
 class RegisterRequest(BaseModel):
@@ -34,6 +44,13 @@ class TokenResponse(BaseModel):
     token_type: str = "bearer"
     user_id: str
     role: str
+    # Long-lived credential for POST /auth/refresh. Optional for backwards
+    # compatibility with older clients that only read access_token.
+    refresh_token: Optional[str] = None
+
+
+class RefreshRequest(BaseModel):
+    refresh_token: Optional[str] = None
 
 
 class ProfileUpdateRequest(BaseModel):
@@ -56,7 +73,12 @@ def register(request: Request, payload: RegisterRequest, db: Session = Depends(g
     db.commit()
     db.refresh(user)
     uid = str(user.id)
-    return TokenResponse(access_token=create_access_token(uid, "USER"), user_id=uid, role="USER")
+    return TokenResponse(
+        access_token=create_access_token(uid, "USER"),
+        refresh_token=create_refresh_token(uid, "USER"),
+        user_id=uid,
+        role="USER",
+    )
 
 
 @router.post("/login", response_model=TokenResponse)
@@ -69,29 +91,58 @@ def login(request: Request, payload: LoginRequest, db: Session = Depends(get_db)
     if user.is_active is False:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Account disabled")
     uid, role = str(user.id), str(user.role or "USER")
-    return TokenResponse(access_token=create_access_token(uid, role), user_id=uid, role=role)
+    return TokenResponse(
+        access_token=create_access_token(uid, role),
+        refresh_token=create_refresh_token(uid, role),
+        user_id=uid,
+        role=role,
+    )
 
 
 @router.post("/refresh", response_model=TokenResponse)
 @limiter.limit("30/minute")
 def refresh_token(
     request: Request,
-    identity: dict = Depends(require_identity),
+    payload: Optional[RefreshRequest] = Body(default=None),
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(_refresh_bearer),
     db: Session = Depends(get_db),
 ):
-    """Issue a fresh access token for an authenticated, active user."""
-    if identity.get("sub") == "dev-anonymous":
+    """Exchange a long-lived refresh token for a fresh access token.
+
+    Deliberately *not* guarded by ``require_identity``: that dependency rejects
+    an expired access token, which is exactly the state a sleeping laptop wakes
+    up in. The refresh token is validated for its own, longer horizon and its
+    ``typ`` claim, so a short-lived access token cannot be replayed here.
+    """
+    raw = (payload.refresh_token if payload else None) or (
+        credentials.credentials if credentials else None
+    )
+    if not raw:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Refresh token required (body field or bearer token).",
+        )
+
+    claims = decode_token(raw, expected_type=REFRESH_TOKEN_TYPE)
+    subject = str(claims.get("sub", ""))
+    if not subject or subject == "dev-anonymous":
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Anonymous development identities cannot refresh tokens.",
         )
-    user = get_user_record(db, str(identity["sub"]))
+
+    user = get_user_record(db, subject)
     if user is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
     if user.is_active is False:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Account disabled")
     uid, role = str(user.id), str(user.role or "USER")
-    return TokenResponse(access_token=create_access_token(uid, role), user_id=uid, role=role)
+    return TokenResponse(
+        access_token=create_access_token(uid, role),
+        refresh_token=create_refresh_token(uid, role),
+        user_id=uid,
+        role=role,
+    )
 
 
 @router.get("/me")

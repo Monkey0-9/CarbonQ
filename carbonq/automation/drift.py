@@ -61,7 +61,10 @@ class DriftReport:
 
 
 def population_stability_index(
-    reference: Sequence[float], current: Sequence[float], bins: int = 10, eps: float = 1e-6
+    reference: Sequence[float] | np.ndarray,
+    current: Sequence[float] | np.ndarray,
+    bins: int = 10,
+    eps: float = 1e-6,
 ) -> float:
     """PSI between a reference and a current 1-D sample.
 

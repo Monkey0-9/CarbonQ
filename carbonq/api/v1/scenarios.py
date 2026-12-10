@@ -93,9 +93,16 @@ def evaluate_what_if_scenario(
         target_factor = _resolve_factor(orig_cat, mod.target_type)
 
         unit = mod.unit or orig_factor["primary_unit"]
-        # Normalize quantity
-        norm_orig_q, _, _ = normalize_quantity(mod.quantity, unit, orig_factor["primary_unit"])
-        norm_target_q, _, _ = normalize_quantity(mod.quantity, unit, target_factor["primary_unit"])
+        # Normalize quantity — incompatible units are client error, not a 500.
+        try:
+            norm_orig_q, _, _ = normalize_quantity(mod.quantity, unit, orig_factor["primary_unit"])
+            norm_target_q, _, _ = normalize_quantity(
+                mod.quantity, unit, target_factor["primary_unit"]
+            )
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
+            ) from exc
 
         orig_co2e = norm_orig_q * float(orig_factor["co2e_factor"])
         target_co2e = norm_target_q * float(target_factor["co2e_factor"])
@@ -164,8 +171,15 @@ def evaluate_compound_interventions(
         target_factor = _resolve_factor(item.category, item.target_type)
 
         unit = item.unit or orig_factor["primary_unit"]
-        norm_orig_q, _, _ = normalize_quantity(item.quantity, unit, orig_factor["primary_unit"])
-        norm_target_q, _, _ = normalize_quantity(item.quantity, unit, target_factor["primary_unit"])
+        try:
+            norm_orig_q, _, _ = normalize_quantity(item.quantity, unit, orig_factor["primary_unit"])
+            norm_target_q, _, _ = normalize_quantity(
+                item.quantity, unit, target_factor["primary_unit"]
+            )
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
+            ) from exc
 
         orig_co2e = norm_orig_q * float(orig_factor["co2e_factor"])
         target_co2e = norm_target_q * float(target_factor["co2e_factor"])
@@ -246,7 +260,12 @@ def get_actionable_recommendations(
         if current_emissions <= 0.0:
             from carbonq.core.metrology_engine import calculate_baseline
 
-            base_calc = calculate_baseline(activities)
+            try:
+                base_calc = calculate_baseline(activities)
+            except ValueError as exc:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
+                ) from exc
             current_emissions = base_calc["baseline_co2e"]
 
     if not activities or current_emissions <= 0.0:

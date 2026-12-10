@@ -152,13 +152,23 @@ def test_uncertainty_api_routes_wired_and_update_state():
         assert get_resp.status_code == 200
         assert get_resp.json()["status"] == "adaptive_state_current"
 
+        feedback_body = {
+            "observations": [{"stratum": "a", "covered": False}],
+            "persist": False,
+        }
+
+        # The ACI error budget is global: an ordinary USER must not be able to
+        # shift the coverage intervals served to every other tenant.
+        forbidden = client.post(
+            "/api/v1/uncertainty/feedback", json=feedback_body, headers=headers
+        )
+        assert forbidden.status_code == 403
+
+        researcher_token = create_access_token("aci-tester", "RESEARCHER")
         post_resp = client.post(
             "/api/v1/uncertainty/feedback",
-            json={
-                "observations": [{"stratum": "a", "covered": False}],
-                "persist": False,
-            },
-            headers=headers,
+            json=feedback_body,
+            headers={"Authorization": f"Bearer {researcher_token}"},
         )
         assert post_resp.status_code == 200
         body = post_resp.json()

@@ -330,11 +330,34 @@ class OperationalContextInput(BaseModel):
         le=4,
         description="Population stratum used for group-conditional (Mondrian) conformal calibration",
     )
+    ef_grid_marginal: Optional[float] = Field(
+        None,
+        ge=0.0,
+        description="Live or regional marginal grid emission factor (kg CO2e/kWh)",
+    )
+    avg_velocity_kmh: Optional[float] = Field(
+        None,
+        ge=0.0,
+        description="Telematics trip average velocity (km/h)",
+    )
+    idle_minutes: Optional[float] = Field(
+        None,
+        ge=0.0,
+        description="Telematics trip idling duration (minutes)",
+    )
 
 
 class CalculateEmissionsRequest(BaseModel):
     user_id: str
     calculation_date: str
+    region: Optional[str] = Field(
+        None,
+        description="Grid/country region code (e.g. IN-NAT, CN, US, GB, EU, GLOBAL)",
+    )
+    live_weather: bool = Field(
+        False,
+        description="When true, enrich ambient_temp_c from live Open-Meteo telemetry for region",
+    )
     context: Optional[OperationalContextInput] = Field(
         default_factory=lambda: OperationalContextInput()
     )

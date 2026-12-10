@@ -33,12 +33,16 @@ class Settings(BaseSettings):
     DOSSIER_SIGNING_KEY: str = "CHANGE_ME_dev_only_dossier_signing_key"
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
+    # Refresh tokens outlive a laptop sleep / backgrounded tab. They are only
+    # accepted by /auth/refresh and never by a resource endpoint.
+    REFRESH_TOKEN_EXPIRE_DAYS: int = 14
     # Dynamic grid factor feed (Roadmap #1). Disabled by default so
     # offline/dev/test runs always resolve the certified CEA static factor.
     GRID_FEED_ENABLED: bool = False
     GRID_FEED_URL: str = ""
     GRID_FEED_TIMEOUT_S: float = 1.5
     GRID_CACHE_TTL_S: int = 900
+    LIVE_WEATHER_CONTEXT_ENABLED: bool = False
 
     @property
     def allowed_origins(self) -> List[str]:

@@ -295,16 +295,12 @@ class CarbonRepository:
         """Persists the full calculation contract with conformal intervals, SHAP drivers, and audit hash."""
         calc_dt = datetime.strptime(contract.calculation_date, "%Y-%m-%d").date()
 
-        # Check if already exists for this date and user
-        calc = (
-            self.db.query(Calculation)
-            .filter_by(user_id=contract.user_id, calculation_date=calc_dt)
-            .first()
-        )
+        # Check if this exact computation was already persisted
+        calc = self.db.query(Calculation).filter_by(id=contract.computation_id).first()
 
         actual_id = contract.computation_id
         if calc:
-            # Update existing with matching computation_id
+            # Idempotent replay of the same computation_id: refresh it in place
             actual_id = calc.id
             calc.baseline_co2e = contract.metrics.baseline_co2e
             calc.baseline_std_error = contract.metrics.baseline_std_error or 0.0
@@ -320,9 +316,12 @@ class CarbonRepository:
             calc.ood_status = contract.ood_status
             calc.ood_score = contract.ood_score
 
-            # Remove old conformal and shap records
+            # Remove old derived rows before re-materialising this computation.
+            # Inputs are cleared unconditionally: an idempotent re-save that no
+            # longer carries raw activities must not keep stale replay inputs.
             self.db.query(ConformalInterval).filter_by(calculation_id=calc.id).delete()
             self.db.query(ShapAttribution).filter_by(calculation_id=calc.id).delete()
+            self.db.query(CalculationInput).filter_by(calculation_id=calc.id).delete()
         else:
             calc = Calculation(
                 id=actual_id,
@@ -373,7 +372,6 @@ class CarbonRepository:
         if contract.raw_activities:
             from carbonq.core.registry import registry
 
-            self.db.query(CalculationInput).filter_by(calculation_id=calc.id).delete()
             for act in contract.raw_activities:
                 raw_fid = act.get("factor_id")
                 fid = str(raw_fid) if raw_fid not in (None, "", "None") else ""
@@ -455,7 +453,7 @@ class CarbonRepository:
 
         audit = (
             self.db.query(AuditLog)
-            .filter_by(calculation_id=calculation_id)
+            .filter_by(calculation_id=calc.id)
             .order_by(AuditLog.created_at.desc())
             .first()
         )

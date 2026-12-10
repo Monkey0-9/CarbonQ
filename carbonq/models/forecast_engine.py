@@ -7,7 +7,7 @@ with Conformal Prediction coverage guarantees (ISO 14064-1 compliant).
 from __future__ import annotations
 
 import os
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import joblib
 import numpy as np
@@ -126,6 +126,10 @@ class HorizonModel:
         self.regressor: Any = None
         self.conformal_radius: float = 0.0
         self.blend_weight: float = 1.0
+        self.calibration_residuals: np.ndarray = np.array([], dtype=float)
+        self.nominal_alpha: float = 1.0 - CALIBRATION_QUANTILE
+        self.aci_alpha: float = self.nominal_alpha
+        self.aci_gamma: float = 0.01
 
     def fit(self, X: np.ndarray, y: np.ndarray) -> None:
         if _LGBM_AVAILABLE:
@@ -177,12 +181,31 @@ class HorizonModel:
         """
         preds = self._blend(self.regressor.predict(X_calib), X_calib)
         residuals = np.abs(y_calib - preds)
+        self.calibration_residuals = np.sort(np.asarray(residuals, dtype=float))
+        self.nominal_alpha = 1.0 - float(quantile)
+        self.aci_alpha = self.nominal_alpha
         n = len(residuals)
         if n == 0:
             self.conformal_radius = 2.0
             return self.conformal_radius
         q_idx = min(1.0, np.ceil((n + 1) * quantile) / n)
         self.conformal_radius = float(np.quantile(residuals, q_idx, method="higher"))
+        return self.conformal_radius
+
+    def update_aci_outcomes(self, covered: Sequence[bool], gamma: Optional[float] = None) -> float:
+        """Online Adaptive Conformal Inference step for this horizon."""
+        if not covered:
+            return self.conformal_radius
+        step = self.aci_gamma if gamma is None else min(0.05, max(0.001, float(gamma)))
+        err = 1.0 - float(np.mean(np.asarray(covered, dtype=bool)))
+        self.aci_alpha = min(0.50, max(0.01, self.aci_alpha + step * (self.nominal_alpha - err)))
+        n = len(self.calibration_residuals)
+        if n > 0:
+            q_level = 1.0 - self.aci_alpha
+            q_idx = min(1.0, max(0.0, float(np.ceil((n + 1) * q_level) / n)))
+            self.conformal_radius = float(
+                np.quantile(self.calibration_residuals, q_idx, method="higher")
+            )
         return self.conformal_radius
 
     def predict(self, X: np.ndarray) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -240,6 +263,15 @@ class CarbonForecastEngine:
             calibration_results[f"horizon_{h}_blend_weight"] = round(model.blend_weight, 2)
 
         return calibration_results
+
+    def update_horizon_aci(
+        self, horizon: int, covered: Sequence[bool], gamma: Optional[float] = None
+    ) -> Optional[float]:
+        """Update online ACI miscoverage level for a single forecast horizon."""
+        model = self.horizon_models.get(horizon)
+        if model is None:
+            return None
+        return model.update_aci_outcomes(covered, gamma=gamma)
 
     def predict_from_features(self, X: np.ndarray) -> List[Dict[str, float]]:
         """Given origin features X (1, n_features), returns 7-day forecast array."""

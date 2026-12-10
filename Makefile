@@ -3,11 +3,12 @@
 # Reference: GHG Protocol Scope 3 | ISO 14064-1 | ISO 14064-3
 # ==============================================================================
 
-.PHONY: help install lint format format-fix typecheck test test-cuj test-pg test-pg-adv benchmarks retrain automation-check automation-retrain verify-prod verify-all frontend-check frontend-build frontend-test migrate dev clean
+.PHONY: help install quickstart lint format format-fix typecheck test test-cuj test-pg test-pg-adv benchmarks retrain automation-check automation-retrain verify-prod verify-all frontend-check frontend-build frontend-test migrate dev clean
 
 help:
 	@echo "CarbonQ Enterprise Engineering Command Center"
 	@echo "--------------------------------------------------"
+	@echo "  make quickstart     - 1-command zero-config setup + launch (Backend + Frontend)"
 	@echo "  make test           - Run full pytest suite"
 	@echo "  make test-cuj       - Run 12-stage Critical User Journey & fault injections"
 	@echo "  make test-pg        - Run PostgreSQL 16 critical path verification (15 checks)"
@@ -32,6 +33,9 @@ install:
 	pip install --upgrade pip
 	pip install -r requirements.txt
 	cd frontend && npm install
+
+quickstart:
+	python scripts/setup_and_run.py
 
 lint:
 	ruff check carbonq scripts tests

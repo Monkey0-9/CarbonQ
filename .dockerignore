@@ -1,0 +1,33 @@
+# Git & IDE
+.git/
+.github/
+.vscode/
+.devin/
+.freebuff/
+.trunk/
+
+# Python caches & virtualenvs
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+
+# Secrets & local SQLite databases (never bake into images)
+.env
+.env.*
+!.env.example
+*.db
+
+# Frontend build & node_modules (backend image does not need these)
+frontend/node_modules/
+frontend/.next/
+frontend/test-results/
+.playwright-mcp/
+
+# Generated exports
+exports/*.docx

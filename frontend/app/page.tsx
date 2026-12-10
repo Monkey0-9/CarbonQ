@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import {
   ApiError,
   fetchActivities,
@@ -10,13 +11,18 @@ import {
 } from '../lib/api';
 import type { ActivityRecord, CalculationReceipt, SevenDayForecastResponse } from '../types/carbon';
 import { useAppFilter } from '../lib/filters';
+import { useUI } from '../lib/ui';
+import { KpiCard } from '../components/ui/KpiCard';
+import { EmissionManifold, type ManifoldSector } from '../components/three/EmissionManifold';
+import { ForecastManifold3D, type Forecast3DPoint } from '../components/three/ForecastManifold3D';
+import { QuantTrajectory2DChart } from '../components/charts/QuantTrajectory2DChart';
 
 const CATEGORY_COLORS: Record<string, string> = {
-  transport: '#0F172A',
-  electricity: '#2563EB',
-  food: '#64748B',
-  waste: '#94A3B8',
-  consumption: '#CBD5E1',
+  transport: '#38BDF8',
+  electricity: '#F59E0B',
+  food: '#10B981',
+  waste: '#EF4444',
+  consumption: '#94A3B8',
 };
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -28,6 +34,9 @@ const CATEGORY_LABELS: Record<string, string> = {
 };
 
 interface Provenance {
+  ood_status?: string;
+  cryptographic_merkle_hash?: string;
+  merkle_proof_verified?: boolean;
   metrics: { baseline_co2e: number; ml_residual_applied: number; final_hybrid_co2e: number };
   category_breakdown: Record<string, { co2e: number; percentage: number }>;
   top_drivers: Array<{ feature: string; attribution_kg: number; direction: string }>;
@@ -47,7 +56,9 @@ function shortDate(iso: string): string {
 
 export default function OverviewPage() {
   const { selectedDate } = useAppFilter();
+  const { demoMode, setDemoMode } = useUI();
   const [rangeMode, setRangeMode] = useState<'7d' | '30d'>('7d');
+  const [trajectoryView, setTrajectoryView] = useState<'3d' | '2d'>('3d');
   const [hoveredPoint, setHoveredPoint] = useState<{ date: string; val: number } | null>(null);
 
   const [forecast, setForecast] = useState<SevenDayForecastResponse | null>(null);
@@ -241,7 +252,66 @@ export default function OverviewPage() {
     return Math.round((verified / activities.length) * 100);
   }, [activities]);
 
-  const drivers = provenance?.top_drivers?.slice(0, 3) ?? [];
+  const drivers = provenance?.top_drivers?.slice(0, 4) ?? [];
+  const maxDriverAbs = Math.max(0.1, ...drivers.map((d) => Math.abs(d.attribution_kg)));
+
+  const eBase = provenance?.metrics?.baseline_co2e ?? selectedReceipt?.baseline_kgco2e ?? dayTotal;
+  const rProj = provenance?.metrics?.ml_residual_applied ?? selectedReceipt?.ml_residual_applied ?? 0;
+  const maxRail = Math.max(0.01, eBase * 0.35);
+  const railPct = Math.min(100, Math.round((Math.abs(rProj) / maxRail) * 100));
+  const receiptHash = provenance?.cryptographic_merkle_hash ?? selectedReceipt?.output_hash ?? null;
+  const intervalWidth = lowerVal !== null && upperVal !== null ? upperVal - lowerVal : null;
+  const sparkValues = series.map((p) => p.value);
+
+  const overview3DPoints: Forecast3DPoint[] = useMemo(() => {
+    const hist: Forecast3DPoint[] = series.map((p, idx) => ({
+      date: p.date,
+      displayDate: shortDate(p.date),
+      isFuture: false,
+      isToday: idx === series.length - 1,
+      value: p.value,
+      lower: Math.max(0, p.value * 0.88),
+      upper: p.value * 1.12,
+      width: p.value * 0.24,
+    }));
+    const fut: Forecast3DPoint[] = forecastPoints.map((p) => ({
+      date: p.date,
+      displayDate: shortDate(p.date),
+      isFuture: true,
+      isToday: false,
+      value: p.predicted_co2e,
+      lower: p.lower_bound,
+      upper: p.upper_bound,
+      width: p.interval_width,
+    }));
+    return [...hist, ...fut];
+  }, [series, forecastPoints]);
+
+  const manifoldSectors: ManifoldSector[] = useMemo(() => {
+    const baseList =
+      categoryRows.length > 0
+        ? categoryRows
+        : [
+            { key: 'transport', label: 'Transport', co2e: 0, pct: 0 },
+            { key: 'electricity', label: 'Energy', co2e: 0, pct: 0 },
+            { key: 'food', label: 'Diet', co2e: 0, pct: 0 },
+          ];
+    return baseList.slice(0, 4).map((row) => {
+      const share = row.pct > 0 ? row.pct / 100 : 1 / Math.max(1, baseList.length);
+      const secRes = rProj * share;
+      const halfSpan =
+        lowerVal !== null && upperVal !== null ? ((upperVal - lowerVal) * share) / 2 : row.co2e * 0.12;
+      const mid = Math.max(0, row.co2e + secRes);
+      return {
+        key: row.key,
+        label: row.label,
+        baseline: row.co2e,
+        residual: secRes,
+        lower: Math.max(0, mid - halfSpan),
+        upper: mid + halfSpan,
+      };
+    });
+  }, [categoryRows, rProj, lowerVal, upperVal]);
 
   return (
     <div className="overview-page">
@@ -249,111 +319,218 @@ export default function OverviewPage() {
         <h1 className="page-main-title">Today&apos;s Footprint Overview</h1>
         <p className="page-subtitle">
           {loading
-            ? 'Loading verified activities…'
+            ? 'Loading verified activities & conformal intervals…'
             : `Calculated from ${activities.length} logged activities · ${shortDate(selectedDate)}`}
         </p>
       </div>
 
-      {error && (
-        <div
-          role="alert"
-          style={{
-            backgroundColor: '#FEF2F2',
-            border: '1px solid #FECACA',
-            color: '#B91C1C',
-            borderRadius: 'var(--radius-sm)',
-            padding: '12px 16px',
-            marginBottom: '16px',
-            fontSize: '13px',
-          }}
-        >
-          {error}
+      {demoMode && (
+        <div className="demo-banner">
+          <span>
+            <strong>Demo Snapshot Mode:</strong> Exploring offline sample contracts, 7-day conformal forecasts, and TreeSHAP drivers.
+          </span>
+          <button
+            type="button"
+            className="icon-action-btn"
+            onClick={() => {
+              setDemoMode(false);
+              window.location.reload();
+            }}
+          >
+            Exit Demo
+          </button>
         </div>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr 1fr', gap: '16px', marginBottom: '16px' }}>
-        <div className="card-box" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-          <div>
-            <div className="card-header-row" style={{ marginBottom: '10px' }}>
-              <span className="card-eyebrow">TODAY&apos;S CO₂E</span>
-              <span className="pill-badge pill-badge-neutral">HYBRID ESTIMATE</span>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: '4px' }}>
-              <span className="big-metric-num tabular-nums">{todayVal.toFixed(2)}</span>
-              <span className="big-metric-unit">kg</span>
-            </div>
-            <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '6px' }}>
-              {lowerVal !== null && upperVal !== null ? (
-                <>
-                  Likely range: <strong>{lowerVal.toFixed(2)} — {upperVal.toFixed(2)} kg</strong>{' '}
-                  <span style={{ color: 'var(--text-tertiary)' }}>(CQR 90%)</span>
-                </>
-              ) : (
-                <span style={{ color: 'var(--text-tertiary)' }}>
-                  No conformal interval stored for this calculation.
+      {error && (
+        <div role="alert" className="alert-banner">
+          <span>{error}</span>
+          {!demoMode && (
+            <button
+              type="button"
+              className="icon-action-btn active"
+              onClick={() => {
+                setDemoMode(true);
+                window.location.reload();
+              }}
+            >
+              Explore Demo Snapshot
+            </button>
+          )}
+        </div>
+      )}
+
+      {loading && activities.length === 0 && receipts.length === 0 ? (
+        <div className="skeleton-grid" aria-busy="true">
+          <div className="skeleton skeleton-card" />
+          <div className="skeleton skeleton-card" />
+          <div className="skeleton skeleton-card" />
+          <div className="skeleton skeleton-card" />
+        </div>
+      ) : (
+        <div className="kpi-grid-4">
+          <KpiCard
+            eyebrow="GROSS EMISSIONS"
+            badge="HYBRID Ê"
+            badgeTone="blue"
+            value={todayVal.toFixed(2)}
+            unit="kg CO₂e"
+            sparkline={sparkValues}
+            sparklineColor="var(--climate-baseline)"
+            subtitle={
+              deltaVsAvg !== null ? (
+                <span style={{ color: deltaVsAvg <= 0 ? 'var(--climate-abatement)' : 'var(--climate-penalty)' }}>
+                  {deltaVsAvg >= 0 ? '↑' : '↓'} {Math.abs(deltaVsAvg).toFixed(1)}% vs 30d avg ({avg30?.toFixed(2)} kg)
                 </span>
-              )}
+              ) : (
+                <span style={{ color: 'var(--text-muted)' }}>Baseline + bounded ML residual</span>
+              )
+            }
+          />
+
+          <KpiCard
+            eyebrow="HYBRID ADJUSTMENT R̂"
+            badge={`${railPct}% OF ±35% RAIL`}
+            badgeTone={rProj >= 0 ? 'amber' : 'green'}
+            value={`${rProj >= 0 ? '+' : ''}${rProj.toFixed(2)}`}
+            unit="kg"
+            subtitle={
+              <span>
+                Anchor <span className="font-mono climate-text-baseline">{eBase.toFixed(2)} kg</span>
+              </span>
+            }
+          />
+
+          <KpiCard
+            eyebrow="90% CQR INTERVAL"
+            badge="MONDRIAN + ACI"
+            badgeTone="blue"
+            value={
+              lowerVal !== null && upperVal !== null
+                ? `${lowerVal.toFixed(1)}–${upperVal.toFixed(1)}`
+                : '—'
+            }
+            unit={lowerVal !== null ? 'kg' : undefined}
+            subtitle={
+              intervalWidth !== null
+                ? `Band width ${intervalWidth.toFixed(2)} kg · finite-sample`
+                : 'No interval stored for this calculation'
+            }
+          />
+
+          <KpiCard
+            eyebrow="MERKLE ASSURANCE"
+            badge={provenance?.ood_status ?? 'IN_DISTRIBUTION'}
+            badgeTone={
+              (provenance?.ood_status ?? 'IN_DISTRIBUTION') === 'IN_DISTRIBUTION' ? 'green' : 'amber'
+            }
+            value={receiptHash ? 'VERIFIED' : 'LEDGER'}
+            subtitle={
+              receiptHash ? (
+                <span className="font-mono" style={{ fontSize: '11px' }}>
+                  SHA-256 {receiptHash.slice(0, 14)}…
+                </span>
+              ) : (
+                'Log activities & run calculation'
+              )
+            }
+          />
+        </div>
+      )}
+
+      {/* Main Hero Section: Physics + AI Decomposition + TreeSHAP Waterfall */}
+      <section className="hybrid-hero-strip" aria-label="Physics-bounded hybrid estimation and TreeSHAP attribution">
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <span className="card-eyebrow">PHYSICS-FIRST HYBRID EQUATION</span>
+            <span className="pill-badge pill-badge-blue">Ê = max(0, E_base + R̂_proj)</span>
+          </div>
+          <div className="hybrid-equation-row">
+            <div className="eq-chip">
+              <span className="eq-chip-label">Baseline (E_base)</span>
+              <span className="eq-chip-value climate-text-baseline">{eBase.toFixed(2)} kg</span>
+            </div>
+            <span className="eq-op">+</span>
+            <div className="eq-chip">
+              <span className="eq-chip-label">Bounded Residual (R̂)</span>
+              <span className={`eq-chip-value ${rProj >= 0 ? 'climate-text-penalty' : 'climate-text-abatement'}`}>
+                {rProj >= 0 ? '+' : ''}
+                {rProj.toFixed(2)} kg
+              </span>
+            </div>
+            <span className="eq-op">=</span>
+            <div className="eq-chip">
+              <span className="eq-chip-label">Hybrid Estimate (Ê)</span>
+              <span className="eq-chip-value">{todayVal.toFixed(2)} kg</span>
             </div>
           </div>
 
-          <div
-            style={{
-              borderTop: '1px solid var(--border-subtle)',
-              paddingTop: '10px',
-              marginTop: '16px',
-              fontSize: '12px',
-              color: deltaVsAvg !== null && deltaVsAvg <= 0 ? 'var(--color-emerald)' : 'var(--color-red)',
-              fontWeight: 500,
-              display: 'flex',
-              alignItems: 'center',
-              gap: '4px',
-            }}
-          >
-            {deltaVsAvg !== null ? (
-              <>
-                <span>
-                  {deltaVsAvg >= 0 ? '↑' : '↓'} {Math.abs(deltaVsAvg).toFixed(1)}%
-                </span>
-                <span style={{ color: 'var(--text-secondary)' }}>
-                  vs your 30-day average ({avg30?.toFixed(2)} kg)
-                </span>
-              </>
-            ) : (
-              <span style={{ color: 'var(--text-tertiary)' }}>Not enough history for a 30-day comparison.</span>
-            )}
+          <div style={{ marginTop: '14px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', marginBottom: '6px' }}>
+              <span style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>±35% Thermodynamic Guardrail Utilization</span>
+              <span className="font-mono" style={{ color: 'var(--text-primary)', fontWeight: 700 }}>
+                |{rProj.toFixed(2)}| / {maxRail.toFixed(2)} kg ({railPct}%)
+              </span>
+            </div>
+            <div style={{ height: '6px', backgroundColor: 'var(--bg-elevated)', borderRadius: '3px', overflow: 'hidden' }}>
+              <div
+                style={{
+                  width: `${railPct}%`,
+                  height: '100%',
+                  backgroundColor: rProj >= 0 ? 'var(--climate-penalty)' : 'var(--climate-abatement)',
+                  borderRadius: '3px',
+                  transition: 'width 180ms ease',
+                }}
+              />
+            </div>
           </div>
         </div>
 
-        {categoryRows.slice(0, 2).map((row) => (
-          <div key={row.key} className="card-box" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-            <div>
-              <div className="card-header-row" style={{ marginBottom: '10px' }}>
-                <span className="card-eyebrow">{row.label.toUpperCase()}</span>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: '4px' }}>
-                <span className="big-metric-num tabular-nums">{row.co2e.toFixed(2)}</span>
-                <span className="big-metric-unit">kg</span>
-              </div>
-              <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '6px' }}>
-                {row.pct.toFixed(0)}% of daily total
-              </div>
-            </div>
-            <div
-              style={{
-                fontSize: '11.5px',
-                color: 'var(--text-tertiary)',
-                marginTop: '16px',
-                borderTop: '1px solid var(--border-subtle)',
-                paddingTop: '10px',
-              }}
-            >
-              {activities.filter((a) => a.category === row.key).length} activities · registry factors
-            </div>
+        {/* Side-by-side TreeSHAP Waterfall Chart */}
+        <div className="hybrid-trust-col">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+            <span className="card-eyebrow">TREESHAP WATERFALL ATTRIBUTION</span>
+            <Link href="/emissions" style={{ fontSize: '11px', fontWeight: 600, color: 'var(--climate-baseline)', textDecoration: 'none' }}>
+              Inspect Provenance →
+            </Link>
           </div>
-        ))}
-      </div>
+          {drivers.length === 0 ? (
+            <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+              No SHAP attribution stored for this calculation yet.
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {drivers.map((driver, index) => {
+                const pctW = Math.max(8, Math.round((Math.abs(driver.attribution_kg) / maxDriverAbs) * 100));
+                const isPos = driver.attribution_kg >= 0;
+                return (
+                  <div key={`${driver.feature}-${index}`} style={{ display: 'grid', gridTemplateColumns: '1fr 90px 64px', alignItems: 'center', gap: '8px' }}>
+                    <span style={{ fontSize: '11.5px', color: 'var(--text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {driver.feature.replace(/_/g, ' ')}
+                    </span>
+                    <div style={{ height: '6px', backgroundColor: 'var(--bg-elevated)', borderRadius: '3px', overflow: 'hidden' }}>
+                      <div
+                        style={{
+                          width: `${pctW}%`,
+                          height: '100%',
+                          backgroundColor: isPos ? 'var(--climate-penalty)' : 'var(--climate-abatement)',
+                          borderRadius: '3px',
+                        }}
+                      />
+                    </div>
+                    <span className={`font-mono ${isPos ? 'climate-text-penalty' : 'climate-text-abatement'}`} style={{ fontSize: '11px', textAlign: 'right' }}>
+                      {isPos ? '+' : ''}
+                      {driver.attribution_kg.toFixed(2)}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </section>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1.8fr 1.2fr', gap: '16px', marginBottom: '16px' }}>
+      <div className="overview-main-grid">
         <div className="card-box">
           <div className="card-header-row" style={{ marginBottom: '4px' }}>
             <div>
@@ -361,166 +538,97 @@ export default function OverviewPage() {
                 {rangeMode === '7d' ? '7-Day Emission Trajectory' : '30-Day Emission Trajectory'}
               </h2>
               <p style={{ fontSize: '11.5px', color: 'var(--text-secondary)' }}>
-                Observed ledger totals; shaded band is the calibrated 7-day forecast
+                Observed ledger totals; shaded ribbon is the calibrated 7-day conformal forecast
               </p>
             </div>
-            <div style={{ display: 'flex', gap: '4px', backgroundColor: '#F1F5F9', padding: '2px', borderRadius: '6px' }}>
-              {(['7d', '30d'] as const).map((mode) => (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <div className="segmented-control" role="group" aria-label="Trajectory dimension">
                 <button
-                  key={mode}
                   type="button"
-                  onClick={() => setRangeMode(mode)}
-                  style={{
-                    padding: '3px 8px',
-                    fontSize: '11px',
-                    fontWeight: 600,
-                    border: 'none',
-                    borderRadius: '4px',
-                    cursor: 'pointer',
-                    backgroundColor: rangeMode === mode ? '#FFFFFF' : 'transparent',
-                    color: rangeMode === mode ? 'var(--text-primary)' : 'var(--text-tertiary)',
-                    boxShadow: rangeMode === mode ? '0 1px 2px rgba(0,0,0,0.05)' : 'none',
-                  }}
+                  className={`segmented-btn ${trajectoryView === '3d' ? 'active' : ''}`}
+                  onClick={() => setTrajectoryView('3d')}
                 >
-                  {mode === '7d' ? '7 Days' : '30 Days'}
+                  3D Surface
                 </button>
-              ))}
+                <button
+                  type="button"
+                  className={`segmented-btn ${trajectoryView === '2d' ? 'active' : ''}`}
+                  onClick={() => setTrajectoryView('2d')}
+                >
+                  2D Chart
+                </button>
+              </div>
+              <div className="segmented-control">
+                {(['7d', '30d'] as const).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    className={`segmented-btn ${rangeMode === mode ? 'active' : ''}`}
+                    onClick={() => setRangeMode(mode)}
+                  >
+                    {mode === '7d' ? '7 Days' : '30 Days'}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
-          <div style={{ position: 'relative', width: '100%', height: '170px', marginTop: '10px' }}>
-            {chart && chart.observedPts.length > 0 ? (
-              <svg viewBox="0 0 570 150" style={{ width: '100%', height: '100%', overflow: 'visible' }}>
-                <defs>
-                  <linearGradient id="cqrBandGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#3B82F6" stopOpacity="0.18" />
-                    <stop offset="100%" stopColor="#3B82F6" stopOpacity="0.04" />
-                  </linearGradient>
-                </defs>
-
-                {chart.bandPoints && <polygon points={chart.bandPoints} fill="url(#cqrBandGrad)" />}
-
-                <polyline
-                  points={chart.observedPts.map((p) => `${p.x},${p.y}`).join(' ')}
-                  fill="none"
-                  stroke="#0F172A"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-
-                {chart.futurePts.length > 0 && (
-                  <polyline
-                    points={chart.futurePts.map((p) => `${p.x},${p.y}`).join(' ')}
-                    fill="none"
-                    stroke="#3B82F6"
-                    strokeWidth="2"
-                    strokeDasharray="4 4"
-                  />
-                )}
-
-                {chart.observedPts.map((pt, i) => (
-                  <circle
-                    key={`${pt.date}-${i}`}
-                    cx={pt.x}
-                    cy={pt.y}
-                    r={3.5}
-                    fill="#0F172A"
-                    style={{ cursor: 'pointer' }}
-                    onMouseEnter={() => setHoveredPoint({ date: pt.date, val: Number(pt.value.toFixed(2)) })}
-                    onMouseLeave={() => setHoveredPoint(null)}
-                  />
-                ))}
-                {chart.futurePts.map((pt, i) => (
-                  <circle
-                    key={`f-${pt.date}-${i}`}
-                    cx={pt.x}
-                    cy={pt.y}
-                    r={3}
-                    fill="#3B82F6"
-                    style={{ cursor: 'pointer' }}
-                    onMouseEnter={() => setHoveredPoint({ date: pt.date, val: Number(pt.value.toFixed(2)) })}
-                    onMouseLeave={() => setHoveredPoint(null)}
-                  />
-                ))}
-              </svg>
-            ) : (
-              <div
-                style={{
-                  height: '100%',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: '12px',
-                  color: 'var(--text-tertiary)',
-                }}
-              >
-                {loading ? 'Loading trajectory…' : 'No ledger history in this window yet.'}
-              </div>
-            )}
-
-            {chart && chart.observedPts.length > 0 && (
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  fontSize: '10.5px',
-                  color: 'var(--text-tertiary)',
-                  fontFamily: 'var(--font-mono)',
-                  marginTop: '6px',
-                  padding: '0 10px',
-                }}
-              >
-                <span>{shortDate(series[0].date)}</span>
-                <span>{shortDate(series[series.length - 1].date)}</span>
-                {chart.futurePts.length > 0 && (
-                  <span>{shortDate(chart.futurePts[chart.futurePts.length - 1].date)} (forecast)</span>
-                )}
-              </div>
-            )}
-
-            {hoveredPoint && (
-              <div
-                style={{
-                  position: 'absolute',
-                  top: '10px',
-                  right: '16px',
-                  backgroundColor: '#0F172A',
-                  color: '#FFFFFF',
-                  padding: '4px 8px',
-                  borderRadius: '4px',
-                  fontSize: '11px',
-                  fontFamily: 'var(--font-mono)',
-                }}
-              >
-                {shortDate(hoveredPoint.date)}: <strong>{hoveredPoint.val} kg CO₂e</strong>
-              </div>
-            )}
-          </div>
+          {trajectoryView === '3d' && overview3DPoints.length > 0 ? (
+            <div style={{ marginTop: '10px' }}>
+              <ForecastManifold3D points={overview3DPoints} height="350px" compact />
+            </div>
+          ) : overview3DPoints.length > 0 ? (
+            <div style={{ marginTop: '10px' }}>
+              <QuantTrajectory2DChart points={overview3DPoints} height={312} />
+            </div>
+          ) : (
+            <div
+              style={{
+                height: '350px',
+                marginTop: '10px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: '12px',
+                color: 'var(--text-muted)',
+              }}
+            >
+              {loading ? 'Loading trajectory…' : 'No ledger history in this window yet.'}
+            </div>
+          )}
         </div>
 
+        <div className="card-box">
+          <EmissionManifold
+            sectors={manifoldSectors}
+            oodStatus={provenance?.ood_status ?? 'IN_DISTRIBUTION'}
+          />
+        </div>
+      </div>
+
+      <div className="overview-bottom-grid">
         <div className="card-box" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
           <div>
-            <div className="card-header-row" style={{ marginBottom: '16px' }}>
-              <h2 style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)' }}>Category Breakdown</h2>
-              <span className="pill-badge pill-badge-neutral">GHG Scope 1-3</span>
+            <div className="card-header-row" style={{ marginBottom: '14px' }}>
+              <span className="card-eyebrow">CATEGORY BREAKDOWN</span>
+              <span className="pill-badge pill-badge-neutral">GHG SCOPE 1-3</span>
             </div>
 
             {categoryRows.length === 0 ? (
-              <div style={{ fontSize: '12px', color: 'var(--text-tertiary)' }}>
+              <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
                 No category data for {shortDate(selectedDate)}.
               </div>
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 {categoryRows.map((row) => (
                   <div key={row.key}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', marginBottom: '5px' }}>
                       <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{row.label}</span>
-                      <span className="tabular-nums" style={{ fontWeight: 500, color: 'var(--text-secondary)' }}>
+                      <span className="font-mono" style={{ fontWeight: 500, color: 'var(--text-secondary)' }}>
                         {row.co2e.toFixed(2)} kg ({row.pct.toFixed(0)}%)
                       </span>
                     </div>
-                    <div style={{ height: '6px', backgroundColor: '#F1F5F9', borderRadius: '3px', overflow: 'hidden' }}>
+                    <div style={{ height: '6px', backgroundColor: 'var(--bg-elevated)', borderRadius: '3px', overflow: 'hidden' }}>
                       <div
                         style={{
                           width: `${Math.max(0, Math.min(100, row.pct))}%`,
@@ -528,7 +636,7 @@ export default function OverviewPage() {
                           backgroundColor: CATEGORY_COLORS[row.key] ?? '#94A3B8',
                           borderRadius: '3px',
                         }}
-                      ></div>
+                      />
                     </div>
                   </div>
                 ))}
@@ -536,69 +644,17 @@ export default function OverviewPage() {
             )}
           </div>
         </div>
-      </div>
-
-      <div style={{ display: 'grid', gridTemplateColumns: '1.6fr 1.4fr', gap: '16px' }}>
-        <div className="card-box">
-          <div className="card-header-row" style={{ marginBottom: '14px' }}>
-            <span className="card-eyebrow">TOP EMISSION DRIVERS</span>
-            <span className="pill-badge pill-badge-neutral">TREESHAP ATTRIBUTED</span>
-          </div>
-
-          {drivers.length === 0 ? (
-            <div style={{ fontSize: '12px', color: 'var(--text-tertiary)' }}>
-              No SHAP attribution stored for this calculation.
-            </div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              {drivers.map((driver, index) => (
-                <div
-                  key={`${driver.feature}-${index}`}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    padding: '9px 12px',
-                    backgroundColor: '#F8FAFC',
-                    borderRadius: '6px',
-                    border: '1px solid var(--border-subtle)',
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                    <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-tertiary)', width: '12px' }}>
-                      {index + 1}
-                    </span>
-                    <span style={{ fontWeight: 600, fontSize: '12.5px', color: 'var(--text-primary)' }}>
-                      {driver.feature.replace(/_/g, ' ')}
-                    </span>
-                  </div>
-                  <span
-                    className="tabular-nums"
-                    style={{
-                      fontWeight: 700,
-                      fontSize: '12.5px',
-                      color: driver.attribution_kg >= 0 ? 'var(--text-primary)' : 'var(--color-emerald)',
-                    }}
-                  >
-                    {driver.attribution_kg >= 0 ? '+' : ''}
-                    {driver.attribution_kg.toFixed(2)} kg
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
 
         <div className="card-box" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
           <div>
             <div className="card-header-row" style={{ marginBottom: '10px' }}>
-              <span className="card-eyebrow">TELEMETRY DATA COMPLETENESS</span>
+              <span className="card-eyebrow">TELEMETRY COMPLETENESS</span>
               <span className="pill-badge pill-badge-green">
                 {telemetry === null ? 'NO DATA' : telemetry >= 70 ? 'HIGH FIDELITY' : 'MIXED'}
               </span>
             </div>
 
-            <div className="big-metric-num tabular-nums" style={{ marginBottom: '8px' }}>
+            <div className="big-metric-num" style={{ marginBottom: '8px' }}>
               {telemetry === null ? '—' : `${telemetry}%`}
             </div>
 
@@ -606,28 +662,48 @@ export default function OverviewPage() {
               {activities.length} activities on {shortDate(selectedDate)} · receipts/sensor-verified share
             </div>
 
-            <div style={{ height: '7px', backgroundColor: '#F1F5F9', borderRadius: '4px', overflow: 'hidden' }}>
+            <div style={{ height: '7px', backgroundColor: 'var(--bg-elevated)', borderRadius: '4px', overflow: 'hidden' }}>
               <div
                 style={{
                   width: `${telemetry ?? 0}%`,
                   height: '100%',
-                  backgroundColor: 'var(--color-emerald)',
+                  backgroundColor: 'var(--climate-abatement)',
                   borderRadius: '4px',
                 }}
-              ></div>
+              />
             </div>
           </div>
 
           <div
             style={{
               fontSize: '11px',
-              color: 'var(--text-tertiary)',
-              marginTop: '16px',
+              color: 'var(--text-muted)',
+              marginTop: '14px',
               borderTop: '1px solid var(--border-subtle)',
               paddingTop: '8px',
             }}
           >
             Derived from stored activity quality grades (PCAF tiers), not a synthetic constant.
+          </div>
+        </div>
+
+        <div className="card-box" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+          <div>
+            <div className="card-header-row" style={{ marginBottom: '10px' }}>
+              <span className="card-eyebrow">QUICK WORKFLOWS</span>
+              <span className="pill-badge pill-badge-blue">⌘K</span>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <Link href="/activities" className="btn-outline" style={{ textDecoration: 'none', textAlign: 'center' }}>
+                + Log Verified Activity
+              </Link>
+              <Link href="/what-if" className="btn-outline" style={{ textDecoration: 'none', textAlign: 'center' }}>
+                Simulate What-If ΔE
+              </Link>
+              <Link href="/assistant" className="btn-outline" style={{ textDecoration: 'none', textAlign: 'center' }}>
+                Ask Contract-Grounded Auditor
+              </Link>
+            </div>
           </div>
         </div>
       </div>

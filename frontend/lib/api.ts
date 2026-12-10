@@ -30,6 +30,30 @@ import {
   WhatIfResponse,
 } from '../types/carbon';
 
+import {
+  DEMO_ACTIVITIES,
+  DEMO_FACTORS,
+  DEMO_FORECAST,
+  DEMO_FORECAST_EVAL,
+  DEMO_PROVENANCE,
+  DEMO_RECEIPTS,
+  demoAssistantReply,
+  demoWhatIf,
+} from './demo-snapshot';
+
+export const DEMO_STORAGE_KEY = 'carbonq_demo_mode';
+
+export function isDemoModeEnabled(): boolean {
+  if (typeof window === 'undefined') return false;
+  return window.localStorage.getItem(DEMO_STORAGE_KEY) === 'true';
+}
+
+export function setDemoModeStorage(enabled: boolean): void {
+  if (typeof window === 'undefined') return;
+  if (enabled) window.localStorage.setItem(DEMO_STORAGE_KEY, 'true');
+  else window.localStorage.removeItem(DEMO_STORAGE_KEY);
+}
+
 const API_BASE = (
   process.env.NEXT_PUBLIC_API_URL ||
   process.env.NEXT_PUBLIC_API ||
@@ -110,25 +134,38 @@ function authHeader(): Record<string, string> {
 
 let refreshPromise: Promise<AuthTokenResponse | null> | null = null;
 
+/** Read the long-lived refresh credential persisted alongside the session. */
+function storedRefreshToken(): string | null {
+  if (typeof window === 'undefined') return null;
+  const raw = window.localStorage.getItem(USER_STORAGE_KEY);
+  if (!raw) return null;
+  try {
+    return (JSON.parse(raw) as AuthTokenResponse).refresh_token ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /**
- * Exchanges the current access token for a fresh one.
+ * Exchanges the long-lived refresh token for a fresh access token.
  *
- * The backend token lives 15 minutes, so a browser session outlives it.
- * Concurrent callers share one in-flight request: a burst of 401s must not
- * stampede /auth/refresh and invalidate the token it just minted.
+ * The access token lives 15 minutes while a tab can sleep for hours, and the
+ * backend rejects an expired bearer at /auth/refresh. Sending the refresh
+ * token (issued at login/register) lets a woken tab recover instead of being
+ * logged out mid-action. Concurrent callers share one in-flight request: a
+ * burst of 401s must not stampede /auth/refresh.
  */
 export function refreshAccessToken(): Promise<AuthTokenResponse | null> {
   if (refreshPromise) return refreshPromise;
-  const token =
-    authToken ??
-    (typeof window !== 'undefined' ? window.localStorage.getItem(TOKEN_STORAGE_KEY) : null);
-  if (!token) return Promise.resolve(null);
+  const refreshToken = storedRefreshToken();
+  if (!refreshToken) return Promise.resolve(null);
 
   const attempt = (async (): Promise<AuthTokenResponse | null> => {
     try {
       const response = await fetch(`${API_BASE}/api/v1/auth/refresh`, {
         method: 'POST',
-        headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refresh_token: refreshToken }),
         cache: 'no-store',
       });
       if (!response.ok) return null;
@@ -227,6 +264,64 @@ async function performRequest<T>(
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  if (isDemoModeEnabled()) {
+    if (path.startsWith('/api/v1/activities/preview')) {
+      const body = init?.body ? JSON.parse(String(init.body)) : {};
+      const qty = Number(body.quantity ?? 10);
+      return {
+        category: body.category ?? 'transport',
+        activity_type: body.activity_type ?? 'car_petrol_compact',
+        raw_quantity: qty,
+        raw_unit: body.unit ?? 'km',
+        normalized_quantity: qty,
+        normalized_unit: body.unit ?? 'km',
+        factor_id: 'trans_car_petrol_compact_arai2024',
+        factor_value: 0.142,
+        authority: 'ARAI BS-VI Type Approval',
+        region: 'IN-NAT',
+        version: '2024.1',
+        uncertainty_pct: 6.5,
+        co2e_kg: Number((qty * 0.142).toFixed(4)),
+        uncertainty_kg: Number((qty * 0.142 * 0.065).toFixed(4)),
+        trace_equation: `${qty} × 0.14200 = ${(qty * 0.142).toFixed(4)} kg CO2e (Demo Snapshot)`,
+        calculation_engine_version: '1.3.0',
+      } as T;
+    }
+    if (path.startsWith('/api/v1/activities')) return DEMO_ACTIVITIES as T;
+    if (path.startsWith('/api/v1/calculations')) return DEMO_RECEIPTS as T;
+    if (path.startsWith('/api/v1/audit/provenance/')) return DEMO_PROVENANCE as T;
+    if (path.startsWith('/api/v1/forecast/7-day')) return DEMO_FORECAST as T;
+    if (path.startsWith('/api/v1/forecast/evaluation')) return DEMO_FORECAST_EVAL as T;
+    if (path.startsWith('/api/v1/factors')) return DEMO_FACTORS as T;
+    if (path.startsWith('/api/v1/scenarios/what-if')) {
+      const body = init?.body ? JSON.parse(String(init.body)) : {};
+      const mod = body.modifications?.[0];
+      const factorMap: Record<string, number> = {
+        metro: 0.038,
+        ev2w: 0.0229,
+        bus: 0.028,
+        active: 0.0,
+      };
+      return demoWhatIf(
+        Number(body.baseline_co2e ?? 2.556),
+        0.142,
+        factorMap[mod?.target_type ?? 'metro'] ?? 0.038,
+        Number(mod?.quantity ?? 18)
+      ) as T;
+    }
+    if (path.startsWith('/api/v1/assistant/chat')) return demoAssistantReply() as T;
+    if (path.startsWith('/health')) {
+      return {
+        status: 'demo_snapshot',
+        environment: 'offline-demo',
+        database: { status: 'demo', latency_ms: 0.1 },
+        model: { status: 'loaded', version: 'hybrid-lgbm-residual:v1.3.0' },
+        factor_registry: { status: 'healthy', factors_loaded: 4, hash: DEMO_FACTORS.registry_hash },
+        ollama: { status: 'disabled' },
+      } as T;
+    }
+  }
+
   const isGet = (init?.method ?? 'GET').toUpperCase() === 'GET';
 
   if (isGet) {
@@ -283,8 +378,8 @@ export function queryAssistant(payload: {
   return postJson<AssistantChatResponse>('/api/v1/assistant/chat', payload);
 }
 
-export function fetchFactorRegistry(): Promise<FactorRegistryResponse> {
-  return request<FactorRegistryResponse>('/api/v1/factors');
+export function fetchFactorRegistry(region = 'IN-NAT'): Promise<FactorRegistryResponse> {
+  return request<FactorRegistryResponse>(`/api/v1/factors?region=${encodeURIComponent(region)}`);
 }
 
 export interface HealthResponse {
@@ -415,6 +510,8 @@ export interface AuthTokenResponse {
   token_type: string;
   user_id: string;
   role: string;
+  /** Long-lived credential used by refreshAccessToken; absent on legacy sessions. */
+  refresh_token?: string | null;
 }
 
 export interface CurrentUser {

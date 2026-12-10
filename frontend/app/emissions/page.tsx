@@ -140,11 +140,11 @@ export default function EmissionsPage() {
                   textAlign: 'left',
                   padding: '7px 10px',
                   borderRadius: 'var(--radius-sm)',
-                  border: 'none',
                   fontSize: '12.5px',
                   fontWeight: selectedCategory === 'All' ? 700 : 500,
-                  backgroundColor: selectedCategory === 'All' ? '#0F172A' : 'transparent',
-                  color: selectedCategory === 'All' ? '#FFFFFF' : 'var(--text-secondary)',
+                  backgroundColor: selectedCategory === 'All' ? 'var(--climate-baseline-soft)' : 'transparent',
+                  color: selectedCategory === 'All' ? 'var(--climate-baseline)' : 'var(--text-secondary)',
+                  border: selectedCategory === 'All' ? '1px solid var(--climate-baseline-border)' : '1px solid transparent',
                   cursor: 'pointer',
                 }}
               >
@@ -161,11 +161,11 @@ export default function EmissionsPage() {
                       textAlign: 'left',
                       padding: '7px 10px',
                       borderRadius: 'var(--radius-sm)',
-                      border: 'none',
                       fontSize: '12.5px',
                       fontWeight: selectedCategory === cat ? 700 : 500,
-                      backgroundColor: selectedCategory === cat ? '#0F172A' : 'transparent',
-                      color: selectedCategory === cat ? '#FFFFFF' : 'var(--text-secondary)',
+                      backgroundColor: selectedCategory === cat ? 'var(--climate-baseline-soft)' : 'transparent',
+                      color: selectedCategory === cat ? 'var(--climate-baseline)' : 'var(--text-secondary)',
+                      border: selectedCategory === cat ? '1px solid var(--climate-baseline-border)' : '1px solid transparent',
                       cursor: 'pointer',
                     }}
                   >
@@ -198,18 +198,8 @@ export default function EmissionsPage() {
         {/* Column 2: Chronological Activity Stream */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
           {error && (
-            <div
-              role="alert"
-              style={{
-                backgroundColor: '#FEF2F2',
-                border: '1px solid #FECACA',
-                color: '#B91C1C',
-                borderRadius: 'var(--radius-sm)',
-                padding: '12px 16px',
-                fontSize: '13px',
-              }}
-            >
-              {error}
+            <div role="alert" className="alert-banner">
+              <span>{error}</span>
             </div>
           )}
           {loading && (
@@ -231,12 +221,12 @@ export default function EmissionsPage() {
                 style={{
                   display: 'flex',
                   alignItems: 'center',
-                  padding: '16px 20px',
-                  backgroundColor: isSelected ? '#EFF6FF' : '#FFFFFF',
-                  border: isSelected ? '1.5px solid #3B82F6' : '1px solid var(--border-color)',
+                  padding: '14px 18px',
+                  backgroundColor: isSelected ? 'var(--climate-baseline-soft)' : 'var(--bg-surface)',
+                  border: isSelected ? '1px solid var(--climate-baseline-border)' : '1px solid var(--border-hairline)',
                   borderRadius: 'var(--radius-md)',
                   cursor: 'pointer',
-                  transition: 'all 0.15s ease',
+                  transition: 'background-color 150ms ease, border-color 150ms ease',
                   boxShadow: 'var(--shadow-card)',
                 }}
               >
@@ -344,8 +334,8 @@ export default function EmissionsPage() {
           {/* Deterministic Calculation Box */}
           <div
             style={{
-              backgroundColor: '#F8FAFC',
-              border: '1px solid var(--border-subtle)',
+              backgroundColor: 'var(--bg-elevated)',
+              border: '1px solid var(--border-hairline)',
               borderRadius: 'var(--radius-sm)',
               padding: '12px',
               marginBottom: '14px',
@@ -380,11 +370,11 @@ export default function EmissionsPage() {
               onClick={handleCopyHash}
               title="Copy full cryptographic hash"
               style={{
-                border: '1px solid var(--border-color)',
-                backgroundColor: copied ? 'var(--color-emerald-light)' : '#FFFFFF',
-                color: copied ? 'var(--color-emerald)' : 'var(--text-secondary)',
+                border: '1px solid var(--border-hairline)',
+                backgroundColor: copied ? 'var(--climate-abatement-soft)' : 'var(--bg-elevated)',
+                color: copied ? 'var(--climate-abatement)' : 'var(--text-secondary)',
                 borderRadius: '4px',
-                padding: '3px 6px',
+                padding: '3px 7px',
                 fontSize: '10.5px',
                 cursor: 'pointer',
                 display: 'inline-flex',

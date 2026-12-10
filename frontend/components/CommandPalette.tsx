@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { useRouter } from 'next/navigation';
 import {
   OverviewIcon,
   ActivitiesIcon,
@@ -15,11 +14,15 @@ import {
   SearchIcon,
 } from './Icons';
 
+import { useRouter } from 'next/navigation';
+import { useUI } from '../lib/ui';
+
 interface CommandItem {
   id: string;
   title: string;
   category: string;
-  href: string;
+  href?: string;
+  action?: () => void;
   icon: React.ComponentType<{ className?: string }>;
 }
 
@@ -42,9 +45,31 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const router = useRouter();
+  const { theme, toggleTheme, demoMode, toggleDemoMode } = useUI();
   const itemRefs = useRef<Array<HTMLDivElement | null>>([]);
 
-  const filtered = commands.filter(
+  const allCommands: CommandItem[] = [
+    ...commands,
+    {
+      id: '13',
+      title: `Switch to ${theme === 'dark' ? 'Light' : 'Dark'} Theme`,
+      category: 'Workspace',
+      action: () => toggleTheme(),
+      icon: InsightsIcon,
+    },
+    {
+      id: '14',
+      title: demoMode ? 'Disable Offline Demo Snapshot' : 'Enable Offline Demo Snapshot',
+      category: 'Workspace',
+      action: () => {
+        toggleDemoMode();
+        window.location.reload();
+      },
+      icon: OverviewIcon,
+    },
+  ];
+
+  const filtered = allCommands.filter(
     (c) =>
       c.title.toLowerCase().includes(query.toLowerCase()) ||
       c.category.toLowerCase().includes(query.toLowerCase())
@@ -80,8 +105,10 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
         setSelectedIndex((prev) => (prev - 1 + filtered.length) % (filtered.length || 1));
       } else if (e.key === 'Enter') {
         e.preventDefault();
-        if (filtered[selectedIndex]) {
-          router.push(filtered[selectedIndex].href);
+        const chosen = filtered[selectedIndex];
+        if (chosen) {
+          if (chosen.action) chosen.action();
+          else if (chosen.href) router.push(chosen.href);
           onClose();
         }
       }
@@ -92,8 +119,9 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
 
   if (!isOpen) return null;
 
-  const handleSelect = (href: string) => {
-    router.push(href);
+  const handleSelect = (item: CommandItem) => {
+    if (item.action) item.action();
+    else if (item.href) router.push(item.href);
     onClose();
   };
 
@@ -134,7 +162,7 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
                     itemRefs.current[idx] = el;
                   }}
                   className={`command-palette-item ${isSelected ? 'selected' : ''}`}
-                  onClick={() => handleSelect(item.href)}
+                  onClick={() => handleSelect(item)}
                   onMouseEnter={() => setSelectedIndex(idx)}
                 >
                   <div className="item-icon-wrap">

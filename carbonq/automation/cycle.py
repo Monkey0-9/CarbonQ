@@ -221,12 +221,12 @@ def _mark_retrain(report: Dict[str, Any]) -> None:
         json.dump(state, fh, indent=2)
 
 
-def _retrain() -> Dict[str, Any]:
+def _retrain(use_live_data: bool = True) -> Dict[str, Any]:
     """Run the canonical training pipeline, then re-register the artifacts."""
     from carbonq.train import run_training_pipeline
 
     started = datetime.now(timezone.utc).isoformat()
-    run_training_pipeline()
+    run_training_pipeline(num_personas=250, num_days=180, use_live_data=use_live_data)
     registration = subprocess.run(
         [sys.executable, os.path.join("scripts", "register_model.py")],
         cwd=_REPO_ROOT,

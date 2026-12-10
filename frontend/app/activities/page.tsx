@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { Drawer } from '../../components/ui/Drawer';
 import {
   createActivity,
   deleteActivity,
@@ -396,31 +397,13 @@ export default function ActivitiesPage() {
         </div>
       )}
       {saveError && (
-        <div
-          style={{
-            backgroundColor: '#FEF2F2',
-            border: '1px solid #FECACA',
-            color: '#B91C1C',
-            padding: '12px 18px',
-            borderRadius: 'var(--radius-sm)',
-            marginBottom: '18px',
-            fontSize: '13px',
-            fontWeight: 600,
-          }}
-        >
-          {saveError}
+        <div role="alert" className="alert-banner">
+          <span>{saveError}</span>
         </div>
       )}
 
       {/* Top 2-Column Grid */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: '1.2fr 1fr',
-          gap: '20px',
-          marginBottom: '28px',
-        }}
-      >
+      <div className="grid-2" style={{ gap: '20px', marginBottom: '24px' }}>
         {/* Left Column: Form Entry */}
         <div className="card-box">
           <div className="card-eyebrow" style={{ marginBottom: '18px' }}>
@@ -585,10 +568,10 @@ export default function ActivitiesPage() {
             {/* Gray Inner Box */}
             <div
               style={{
-                backgroundColor: '#F8FAFC',
+                backgroundColor: 'var(--bg-elevated)',
                 borderRadius: 'var(--radius-sm)',
                 padding: '16px',
-                border: '1px solid var(--border-subtle)',
+                border: '1px solid var(--border-hairline)',
                 marginBottom: '18px',
               }}
             >
@@ -735,26 +718,29 @@ export default function ActivitiesPage() {
               Historical Ingested Activities
             </h2>
           </div>
-          <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-            <label style={{ fontSize: '12px', color: 'var(--text-secondary)', fontWeight: 500 }}>
-              Filter Category:
-            </label>
-            <select
-              className="form-select"
-              style={{ width: '160px', padding: '6px 10px', fontSize: '12px' }}
-              value={filterCategory}
-              onChange={(e) => setFilterCategory(e.target.value)}
-            >
-              <option value="all">All Categories</option>
+          <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className={`icon-action-btn ${filterCategory === 'all' ? 'active' : ''}`}
+                onClick={() => setFilterCategory('all')}
+              >
+                All
+              </button>
               {Object.entries(CATEGORY_LABELS).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
+                <button
+                  key={k}
+                  type="button"
+                  className={`icon-action-btn ${filterCategory === k ? 'active' : ''}`}
+                  onClick={() => setFilterCategory(k)}
+                >
+                  {v.split(' ')[0]}
+                </button>
               ))}
-            </select>
+            </div>
             <button
               className="btn-outline"
-              style={{ padding: '6px 12px', fontSize: '12px' }}
+              style={{ padding: '5px 11px', fontSize: '11.5px' }}
               onClick={loadActivitiesLedger}
               disabled={historyLoading}
             >
@@ -777,33 +763,18 @@ export default function ActivitiesPage() {
               : 'No activities recorded for this filter yet. Submit the form above to add verifiable entries.'}
           </div>
         ) : (
-          <div style={{ overflowX: 'auto' }}>
-            <table
-              style={{
-                width: '100%',
-                borderCollapse: 'collapse',
-                textAlign: 'left',
-                fontSize: '12.5px',
-              }}
-            >
+          <div className="carbon-table-wrap">
+            <table className="carbon-table">
               <thead>
-                <tr
-                  style={{
-                    borderBottom: '1px solid var(--border-color)',
-                    color: 'var(--text-tertiary)',
-                    fontFamily: 'var(--font-mono)',
-                    fontSize: '11px',
-                    letterSpacing: '0.04em',
-                  }}
-                >
-                  <th style={{ padding: '10px 12px' }}>DATE</th>
-                  <th style={{ padding: '10px 12px' }}>CATEGORY</th>
-                  <th style={{ padding: '10px 12px' }}>FACTOR / TYPE</th>
-                  <th style={{ padding: '10px 12px' }}>QUANTITY</th>
-                  <th style={{ padding: '10px 12px' }}>CO₂e (KG)</th>
-                  <th style={{ padding: '10px 12px' }}>UNCERTAINTY</th>
-                  <th style={{ padding: '10px 12px' }}>LOCATION</th>
-                  <th style={{ padding: '10px 12px', textAlign: 'right' }}>ACTIONS</th>
+                <tr>
+                  <th>DATE</th>
+                  <th>CATEGORY</th>
+                  <th>FACTOR / TYPE</th>
+                  <th>QUANTITY</th>
+                  <th>CO₂e (KG)</th>
+                  <th>UNCERTAINTY</th>
+                  <th>LOCATION</th>
+                  <th style={{ textAlign: 'right' }}>ACTIONS</th>
                 </tr>
               </thead>
               <tbody>
@@ -871,8 +842,8 @@ export default function ActivitiesPage() {
                           style={{
                             padding: '4px 8px',
                             fontSize: '11px',
-                            color: '#DC2626',
-                            borderColor: '#FECACA',
+                            color: 'var(--climate-ood-alert)',
+                            borderColor: 'var(--color-red-border)',
                           }}
                           onClick={() => handleDelete(act.id)}
                           title="Soft Delete (Archive)"
@@ -889,70 +860,26 @@ export default function ActivitiesPage() {
         )}
       </div>
 
-      {/* Audit Trail Modal */}
-      {auditModalItem && (
-        <div
-          style={{
-            position: 'fixed',
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            backgroundColor: 'rgba(15, 23, 42, 0.45)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 100,
-          }}
-          onClick={() => setAuditModalItem(null)}
-        >
-          <div
-            className="card-box"
-            style={{
-              width: '600px',
-              maxWidth: '92vw',
-              maxHeight: '85vh',
-              overflowY: 'auto',
-              backgroundColor: '#fff',
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                marginBottom: '16px',
-                borderBottom: '1px solid var(--border-color)',
-                paddingBottom: '12px',
-              }}
-            >
-              <div>
-                <div className="card-eyebrow">AUDIT LEDGER INSPECTION</div>
-                <h3 style={{ fontSize: '16px', fontWeight: 800 }}>
-                  Activity Trace #{auditModalItem.id.slice(0, 8)}
-                </h3>
-              </div>
-              <button
-                className="btn-outline"
-                style={{ padding: '4px 10px', fontSize: '12px' }}
-                onClick={() => setAuditModalItem(null)}
-              >
-                Close
-              </button>
-            </div>
-
-            <div style={{ marginBottom: '16px', fontSize: '12px', color: 'var(--text-secondary)' }}>
-              <div><strong>Factor:</strong> {auditModalItem.factor_id} (Engine: {auditModalItem.calculation_engine_version})</div>
-              <div><strong>Recorded Emission:</strong> {auditModalItem.co2e_kg} kg CO₂e ±{auditModalItem.uncertainty_pct}%</div>
+      {/* Slide-Over Audit Trail Drawer */}
+      <Drawer
+        open={Boolean(auditModalItem)}
+        onClose={() => setAuditModalItem(null)}
+        eyebrow="AUDIT LEDGER INSPECTION"
+        title={auditModalItem ? `Activity Trace #${auditModalItem.id.slice(0, 8)}` : 'Activity Trace'}
+      >
+        {auditModalItem && (
+          <>
+            <div style={{ marginBottom: '16px', fontSize: '12px', color: 'var(--text-secondary)', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              <div><strong>Factor:</strong> <span className="font-mono">{auditModalItem.factor_id}</span> (v{auditModalItem.calculation_engine_version})</div>
+              <div><strong>Recorded Emission:</strong> <span className="font-mono">{auditModalItem.co2e_kg} kg CO₂e</span> ±{auditModalItem.uncertainty_pct}%</div>
             </div>
 
             {auditLoading ? (
-              <div style={{ padding: '24px 0', textAlign: 'center', fontSize: '13px' }}>
+              <div style={{ padding: '24px 0', textAlign: 'center', fontSize: '13px', color: 'var(--text-muted)' }}>
                 Fetching audit log entries...
               </div>
             ) : auditLogs.length === 0 ? (
-              <div style={{ padding: '20px 0', textAlign: 'center', color: 'var(--text-tertiary)' }}>
+              <div style={{ padding: '20px 0', textAlign: 'center', color: 'var(--text-muted)' }}>
                 No separate audit records returned.
               </div>
             ) : (
@@ -962,78 +889,53 @@ export default function ActivitiesPage() {
                     key={log.id}
                     style={{
                       padding: '12px',
-                      backgroundColor: '#F8FAFC',
+                      backgroundColor: 'var(--bg-elevated)',
                       borderRadius: 'var(--radius-sm)',
-                      border: '1px solid var(--border-subtle)',
+                      border: '1px solid var(--border-hairline)',
                       fontSize: '12px',
                     }}
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
                       <span
-                        className="pill-badge"
-                        style={{
-                          backgroundColor:
-                            log.action === 'CREATED'
-                              ? 'var(--color-emerald-light)'
-                              : log.action === 'UPDATED'
-                              ? 'var(--color-blue-light)'
-                              : '#FEF2F2',
-                          color:
-                            log.action === 'CREATED'
-                              ? 'var(--color-emerald)'
-                              : log.action === 'UPDATED'
-                              ? 'var(--color-blue)'
-                              : '#DC2626',
-                          border: `1px solid ${
-                            log.action === 'CREATED'
-                              ? 'var(--color-emerald-border)'
-                              : log.action === 'UPDATED'
-                              ? 'var(--color-blue-border)'
-                              : '#FECACA'
-                          }`,
-                        }}
+                        className={`pill-badge ${
+                          log.action === 'CREATED'
+                            ? 'pill-badge-green'
+                            : log.action === 'UPDATED'
+                            ? 'pill-badge-blue'
+                            : 'pill-badge-red'
+                        }`}
                       >
                         {log.action}
                       </span>
-                      <span style={{ color: 'var(--text-tertiary)', fontFamily: 'var(--font-mono)' }}>
+                      <span className="font-mono" style={{ color: 'var(--text-muted)', fontSize: '10.5px' }}>
                         {new Date(log.created_at).toLocaleString()}
                       </span>
                     </div>
                     {log.old_values && (
-                      <div style={{ color: 'var(--text-secondary)', marginBottom: '4px' }}>
-                        <span style={{ color: 'var(--text-tertiary)' }}>Prior values: </span>
-                        <code>{JSON.stringify(log.old_values)}</code>
+                      <div style={{ color: 'var(--text-secondary)', marginBottom: '4px', wordBreak: 'break-word' }}>
+                        <span style={{ color: 'var(--text-muted)' }}>Prior: </span>
+                        <code className="font-mono">{JSON.stringify(log.old_values)}</code>
                       </div>
                     )}
                     {log.new_values && (
-                      <div style={{ color: 'var(--text-secondary)' }}>
-                        <span style={{ color: 'var(--text-tertiary)' }}>New values: </span>
-                        <code>{JSON.stringify(log.new_values)}</code>
+                      <div style={{ color: 'var(--text-secondary)', wordBreak: 'break-word' }}>
+                        <span style={{ color: 'var(--text-muted)' }}>New: </span>
+                        <code className="font-mono">{JSON.stringify(log.new_values)}</code>
                       </div>
                     )}
                   </div>
                 ))}
               </div>
             )}
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </Drawer>
 
       {/* Edit Activity Modal */}
       {editModalItem && (
         <div
-          style={{
-            position: 'fixed',
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            backgroundColor: 'rgba(15, 23, 42, 0.45)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 100,
-          }}
+          className="command-palette-backdrop"
+          style={{ paddingTop: '18vh' }}
           onClick={() => setEditModalItem(null)}
         >
           <div
@@ -1041,7 +943,8 @@ export default function ActivitiesPage() {
             style={{
               width: '440px',
               maxWidth: '92vw',
-              backgroundColor: '#fff',
+              backgroundColor: 'var(--bg-surface)',
+              boxShadow: 'var(--shadow-overlay)',
             }}
             onClick={(e) => e.stopPropagation()}
           >

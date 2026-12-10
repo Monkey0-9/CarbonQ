@@ -1,0 +1,36 @@
+{
+  "generated_at": "2026-12-10T03:50:17.435427+00:00",
+  "total_rows": 320,
+  "sources": {
+    "open_meteo_weather": {
+      "status": "cached",
+      "cities": [
+        "Delhi"
+      ]
+    },
+    "uk_neso_grid_intensity": {
+      "status": "cached",
+      "current_kg_per_kwh": 0.21,
+      "historical_days": 0
+    },
+    "world_bank_global": {
+      "status": "fallback",
+      "countries": []
+    },
+    "owid_ember_energy": {
+      "status": "cached",
+      "country_ef_kg_per_kwh": {
+        "IND": 0.716,
+        "CHN": 0.582,
+        "GBR": 0.207,
+        "USA": 0.369
+      }
+    },
+    "uk_desnz_2023": {
+      "rows": 20
+    },
+    "carbonq_live_db": {
+      "rows": 0
+    }
+  }
+}

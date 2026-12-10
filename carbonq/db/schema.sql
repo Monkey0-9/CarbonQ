@@ -57,8 +57,7 @@ CREATE TABLE IF NOT EXISTS calculations (
     ml_residual_bounded DOUBLE PRECISION NOT NULL DEFAULT 0.0,
     final_hybrid_co2e DOUBLE PRECISION NOT NULL,
     model_version VARCHAR(64) NOT NULL DEFAULT 'hybrid-lgb-cqr-v1.3',
-    created_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT uq_user_calc_date UNIQUE (user_id, calculation_date)
+    created_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE INDEX IF NOT EXISTS idx_calcs_user_date ON calculations(user_id, calculation_date);

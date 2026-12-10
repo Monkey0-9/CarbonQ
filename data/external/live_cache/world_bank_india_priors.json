@@ -1,0 +1,10 @@
+{
+  "fetched_at": "2026-12-10T03:42:29.039732+00:00",
+  "source": "World Bank Open Data API (IND)",
+  "indicators": {
+    "elec_kwh_per_capita": {
+      "year": "2024",
+      "value": 1222.83150709045
+    }
+  }
+}

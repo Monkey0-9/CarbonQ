@@ -62,3 +62,47 @@ def vectorize_pings(pings: List[Dict[str, Any]]) -> TripVector:
     return TripVector(
         km=total_km, avg_velocity_kmh=avg_velocity, idle_minutes=idle_minutes, ping_count=len(pings)
     )
+
+
+def extract_telematics_regime(pings: List[Dict[str, Any]]) -> Dict[str, float]:
+    """
+    Extracts lightweight CPU driving-regime features from GPS pings without
+    altering dead-reckoned distance.
+    """
+    if len(pings) < 2:
+        raise ValueError(f"Need at least 2 pings to extract regime (got {len(pings)}).")
+
+    speeds: List[float] = []
+    stop_go_s = 0.0
+    cruise_s = 0.0
+    idle_s = 0.0
+    total_s = 0.0
+
+    prev = pings[0]
+    for cur in pings[1:]:
+        dt_s = float(cur["t"]) - float(prev["t"])
+        if dt_s < 0:
+            raise ValueError("Ping timestamps must be non-decreasing.")
+        seg_km = haversine_km(
+            float(prev["lat"]), float(prev["lon"]), float(cur["lat"]), float(cur["lon"])
+        )
+        speed_kmh = (seg_km / dt_s * 3600.0) if dt_s > 0 else 0.0
+        speeds.append(speed_kmh)
+        total_s += dt_s
+        if speed_kmh < IDLE_SPEED_KMH:
+            idle_s += dt_s
+        elif speed_kmh < 15.0:
+            stop_go_s += dt_s
+        elif speed_kmh >= 40.0:
+            cruise_s += dt_s
+        prev = cur
+
+    denom = total_s if total_s > 0.0 else 1.0
+    mean_v = sum(speeds) / len(speeds)
+    var_v = sum((v - mean_v) ** 2 for v in speeds) / len(speeds)
+    return {
+        "stop_go_ratio": round(stop_go_s / denom, 4),
+        "cruise_ratio": round(cruise_s / denom, 4),
+        "idle_ratio": round(idle_s / denom, 4),
+        "speed_std_kmh": round(math.sqrt(var_v), 4),
+    }

@@ -21,6 +21,9 @@ from carbonq.core.config import get_settings
 
 ROLE_RANK = {"USER": 0, "RESEARCHER": 1, "ADMIN": 2}
 
+ACCESS_TOKEN_TYPE = "access"
+REFRESH_TOKEN_TYPE = "refresh"
+
 _bearer = HTTPBearer(auto_error=False)
 
 
@@ -45,16 +48,42 @@ def create_access_token(user_id: str, role: str) -> str:
     payload = {
         "sub": user_id,
         "role": role,
+        "typ": ACCESS_TOKEN_TYPE,
         "iat": int(now.timestamp()),
         "exp": int((now + timedelta(minutes=s.ACCESS_TOKEN_EXPIRE_MINUTES)).timestamp()),
     }
     return jwt.encode(payload, s.JWT_SECRET, algorithm=s.JWT_ALGORITHM)
 
 
-def decode_token(token: str) -> dict:
+def create_refresh_token(user_id: str, role: str) -> str:
+    """Mint a long-lived token accepted only by ``/auth/refresh``.
+
+    A 15-minute access token cannot be used to refresh itself: once a laptop
+    sleeps past expiry, ``/auth/refresh`` would see an expired bearer and the
+    session could never recover. The refresh token has its own, longer horizon.
+    """
+    s = get_settings()
+    now = datetime.now(timezone.utc)
+    payload = {
+        "sub": user_id,
+        "role": role,
+        "typ": REFRESH_TOKEN_TYPE,
+        "iat": int(now.timestamp()),
+        "exp": int((now + timedelta(days=s.REFRESH_TOKEN_EXPIRE_DAYS)).timestamp()),
+    }
+    return jwt.encode(payload, s.JWT_SECRET, algorithm=s.JWT_ALGORITHM)
+
+
+def decode_token(token: str, expected_type: Optional[str] = ACCESS_TOKEN_TYPE) -> dict:
+    """Decode and verify a token, optionally enforcing its token type.
+
+    Tokens issued before token typing existed carry no ``typ`` claim and are
+    treated as access tokens, so a legacy access token can never masquerade as
+    a refresh token.
+    """
     s = get_settings()
     try:
-        return jwt.decode(token, s.JWT_SECRET, algorithms=[s.JWT_ALGORITHM])
+        claims = jwt.decode(token, s.JWT_SECRET, algorithms=[s.JWT_ALGORITHM])
     except jwt.ExpiredSignatureError as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Token expired"
@@ -63,6 +92,15 @@ def decode_token(token: str) -> dict:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token"
         ) from exc
+
+    if expected_type is not None:
+        actual_type = claims.get("typ", ACCESS_TOKEN_TYPE)
+        if actual_type != expected_type:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail=f"Invalid token type: expected {expected_type}",
+            )
+    return claims
 
 
 def get_current_identity(

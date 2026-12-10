@@ -1,0 +1,19 @@
+{
+  "fetched_at": "2026-12-10T03:49:18.264270+00:00",
+  "source": "World Bank Open Data API (IND, CHN, USA, GBR)",
+  "countries": {
+    "CHN": {
+      "elec_kwh_per_capita": {
+        "year": "2024",
+        "value": 7037.7366525311
+      }
+    },
+    "GBR": {
+      "elec_kwh_per_capita": {
+        "year": "2025",
+        "value": 4207.69352540763
+      }
+    }
+  },
+  "indicators": {}
+}

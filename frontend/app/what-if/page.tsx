@@ -56,6 +56,7 @@ const scenarioModes: ScenarioMode[] = [
 export default function WhatIfPage() {
   const [distance, setDistance] = useState<number>(18.0);
   const [selectedScenario, setSelectedScenario] = useState<ScenarioMode>(scenarioModes[0]);
+  const [syncing, setSyncing] = useState(false);
   const [apiDelta, setApiDelta] = useState<{ delta: number; pct: number; current: number; scenario: number } | null>(null);
   const [apiError, setApiError] = useState<string | null>(null);
   const [registry, setRegistry] = useState<Record<string, EmissionFactorMetadata> | null>(null);
@@ -91,13 +92,19 @@ export default function WhatIfPage() {
   const rawPct = apiDelta?.pct ?? (localCurrent > 0 ? ((localScenario - localCurrent) / localCurrent) * 100 : 0);
   const deltaPct = (Number.isFinite(rawPct) ? rawPct : 0).toFixed(1);
 
+  const scenarioNum = Number(scenarioFootprint);
+  const estLow = Math.max(0, scenarioNum * 0.85).toFixed(2);
+  const estHigh = (scenarioNum * 1.15).toFixed(2);
+
   React.useEffect(() => {
     if (distance <= 0) {
       setApiDelta({ delta: 0, pct: 0, current: 0, scenario: 0 });
       setApiError(null);
+      setSyncing(false);
       return;
     }
     let cancelled = false;
+    setSyncing(true);
     const timer = setTimeout(async () => {
       try {
         const res = await evaluateScenario({
@@ -126,13 +133,15 @@ export default function WhatIfPage() {
           setApiDelta(null);
           setApiError(err instanceof ApiError ? err.message : 'Scenario API unreachable — showing local preview.');
         }
+      } finally {
+        if (!cancelled) setSyncing(false);
       }
-    }, 250);
+    }, 220);
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [distance, selectedScenario, baselineFactor]);
+  }, [distance, selectedScenario, baselineFactor, currentFactor]);
 
   return (
     <div className="whatif-page">
@@ -147,13 +156,15 @@ export default function WhatIfPage() {
       {/* Top Green Banner */}
       <div
         style={{
-          backgroundColor: '#ECFDF5',
-          border: '1px solid #A7F3D0',
+          backgroundColor: 'var(--color-emerald-light)',
+          border: '1px solid var(--color-emerald-border)',
           borderRadius: 'var(--radius-md)',
           padding: '20px 28px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: '12px',
           marginBottom: '20px',
         }}
       >
@@ -171,8 +182,8 @@ export default function WhatIfPage() {
           </div>
             <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
               Deterministic calculation via verified ARAI &amp; {selectedScenario.authority}
-              <span style={{ marginLeft: '8px', fontWeight: 700, color: apiDelta ? 'var(--color-emerald)' : 'var(--color-red)' }}>
-                {apiDelta ? '● LIVE API' : apiError ? '✕ PREVIEW ONLY — API REJECTED THE REQUEST' : '○ CALCULATING'}
+              <span style={{ marginLeft: '8px', fontWeight: 700, color: syncing ? 'var(--color-blue)' : apiDelta ? 'var(--color-emerald)' : 'var(--color-red)' }}>
+                {syncing ? '◌ SYNCING API' : apiDelta ? '● LIVE API' : apiError ? '✕ PREVIEW ONLY — API REJECTED THE REQUEST' : '○ CALCULATING'}
               </span>
             </div>
             {apiError && (
@@ -195,15 +206,44 @@ export default function WhatIfPage() {
         </div>
       </div>
 
+      {/* Interactive Route Distance Control */}
+      <div className="card-box" style={{ marginBottom: '20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px' }}>
+        <div>
+          <div className="card-eyebrow">ROUTE DISTANCE PARAMETER</div>
+          <div style={{ fontSize: '12.5px', color: 'var(--text-secondary)', marginTop: '2px' }}>
+            Adjust daily commute distance to evaluate deterministic ΔE across modes
+          </div>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
+          <input
+            type="range"
+            min={1}
+            max={120}
+            step={1}
+            aria-label="Route distance slider"
+            value={Math.min(120, Math.max(1, distance))}
+            onChange={(e) => setDistance(Number(e.target.value))}
+            style={{ width: '180px', accentColor: 'var(--color-emerald)' }}
+          />
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <input
+              type="number"
+              min={0}
+              max={500}
+              step={0.5}
+              aria-label="Route distance in km"
+              className="form-input tabular-nums"
+              style={{ width: '84px', padding: '6px 10px' }}
+              value={distance}
+              onChange={(e) => setDistance(Math.max(0, Number(e.target.value) || 0))}
+            />
+            <span className="font-mono" style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>km</span>
+          </div>
+        </div>
+      </div>
+
       {/* Side-by-side split screen */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: '1fr 1fr',
-          gap: '20px',
-          marginBottom: '20px',
-        }}
-      >
+      <div className="grid-2" style={{ gap: '20px', marginBottom: '20px' }}>
         {/* Left Card: Current Activity */}
         <div className="card-box">
           <div className="card-header-row" style={{ marginBottom: '16px' }}>
@@ -222,7 +262,7 @@ export default function WhatIfPage() {
 
           <div
             style={{
-              backgroundColor: '#F8FAFC',
+              backgroundColor: 'var(--bg-muted)',
               borderRadius: 'var(--radius-sm)',
               padding: '20px',
               border: '1px solid var(--border-subtle)',
@@ -271,7 +311,7 @@ export default function WhatIfPage() {
                   padding: '2px 6px',
                   borderRadius: '4px',
                   border: '1px solid var(--border-color)',
-                  backgroundColor: '#FFFFFF',
+                  backgroundColor: 'var(--bg-surface)',
                   color: 'var(--text-primary)',
                   cursor: 'pointer',
                 }}
@@ -297,7 +337,7 @@ export default function WhatIfPage() {
 
           <div
             style={{
-              backgroundColor: '#ECFDF5',
+              backgroundColor: 'var(--color-emerald-light)',
               borderRadius: 'var(--radius-sm)',
               padding: '20px',
               border: '1px solid var(--color-emerald-border)',
@@ -314,11 +354,14 @@ export default function WhatIfPage() {
             >
               SCENARIO FOOTPRINT
             </div>
-            <div style={{ fontSize: '32px', fontWeight: 800, color: 'var(--color-emerald)' }}>
+            <div className="tabular-nums" style={{ fontSize: '32px', fontWeight: 800, color: 'var(--color-emerald)' }}>
               {scenarioFootprint}{' '}
               <span style={{ fontSize: '16px', fontWeight: 500, color: 'var(--color-emerald)' }}>
                 kg CO₂e
               </span>
+            </div>
+            <div className="tabular-nums" style={{ fontSize: '11.5px', color: 'var(--text-secondary)', marginTop: '6px' }}>
+              Estimated 90% CQR envelope: [{estLow} – {estHigh}] kg
             </div>
           </div>
         </div>

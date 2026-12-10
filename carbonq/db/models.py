@@ -170,7 +170,10 @@ class Calculation(Base):
         "AuditLog", back_populates="calculation", cascade="all, delete-orphan"
     )
 
-    __table_args__ = (UniqueConstraint("user_id", "calculation_date", name="uq_user_calc_date"),)
+    # A calculation is an immutable audit receipt keyed by its computation_id.
+    # Several calculations may legitimately share a day, so the only index here
+    # is a lookup accelerator for per-user history, never a uniqueness rule.
+    __table_args__ = (Index("idx_user_calc_date", "user_id", "calculation_date"),)
 
 
 class ConformalInterval(Base):

@@ -83,16 +83,53 @@ async def _rate_limit_handler(request: Request, exc: RateLimitExceeded):
 @app.middleware("http")
 async def _body_size_guard(request: Request, call_next):
     if request.method in ("POST", "PUT", "PATCH"):
-        length = request.headers.get("content-length")
-        if length and int(length) > MAX_BODY_BYTES:
+        request_id = request.headers.get("X-Request-ID", "")
+        # A chunked body advertises no length, so this middleware cannot count
+        # it. Refuse it here (an ASGI-level length check is not possible in
+        # Starlette middleware) and require clients to declare a size; the
+        # reverse proxy enforces the same limit for streamed bodies.
+        transfer_encoding = request.headers.get("transfer-encoding", "")
+        if "chunked" in transfer_encoding.lower():
             return JSONResponse(
-                status_code=413,
+                status_code=411,
                 content={
-                    "code": 413,
-                    "message": "Request body too large",
-                    "request_id": request.headers.get("X-Request-ID", ""),
+                    "code": 411,
+                    "message": "Chunked request bodies are not accepted; send Content-Length.",
+                    "request_id": request_id,
                 },
             )
+
+        length = request.headers.get("content-length")
+        if length is not None:
+            try:
+                declared = int(length)
+            except ValueError:
+                return JSONResponse(
+                    status_code=400,
+                    content={
+                        "code": 400,
+                        "message": "Malformed Content-Length header",
+                        "request_id": request_id,
+                    },
+                )
+            if declared < 0:
+                return JSONResponse(
+                    status_code=400,
+                    content={
+                        "code": 400,
+                        "message": "Malformed Content-Length header",
+                        "request_id": request_id,
+                    },
+                )
+            if declared > MAX_BODY_BYTES:
+                return JSONResponse(
+                    status_code=413,
+                    content={
+                        "code": 413,
+                        "message": "Request body too large",
+                        "request_id": request_id,
+                    },
+                )
     return await call_next(request)
 
 

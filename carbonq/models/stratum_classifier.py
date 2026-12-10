@@ -34,6 +34,7 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
 MODEL_ID = "stratum-mlp:v1.0.0"
+MIN_STRATUM_CONFIDENCE = 0.55
 
 
 class StratumClassifier:
@@ -97,6 +98,27 @@ class StratumClassifier:
         except Exception:
             return None
         return np.asarray(pred).astype(int)
+
+    def predict_confident(
+        self, X: np.ndarray, min_confidence: float = MIN_STRATUM_CONFIDENCE
+    ) -> Optional[np.ndarray]:
+        """Returns integer strata only when predictive confidence >= min_confidence."""
+        pipeline = self.pipeline
+        if not self.is_fitted or pipeline is None:
+            return None
+        X = np.asarray(X, dtype=float)
+        if X.ndim == 1:
+            X = X.reshape(1, -1)
+        if X.ndim != 2 or len(X) == 0:
+            return None
+        if hasattr(pipeline, "predict_proba"):
+            try:
+                probs = np.asarray(pipeline.predict_proba(X), dtype=float)
+                if np.max(probs[0]) < min_confidence:
+                    return None
+            except Exception:
+                pass
+        return self.predict(X)
 
     def score(self, X: np.ndarray, y: np.ndarray) -> float:
         pred = self.predict(X)
@@ -176,7 +198,7 @@ def resolve_stratum(context: Optional[dict], features: np.ndarray) -> Optional[i
     classifier = get_stratum_classifier()
     if classifier is None:
         return None
-    predicted = classifier.predict(np.asarray(features, dtype=float))
+    predicted = classifier.predict_confident(np.asarray(features, dtype=float))
     if predicted is None or len(predicted) == 0:
         return None
     return int(predicted[0])

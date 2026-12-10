@@ -100,3 +100,39 @@ def test_circuit_breaker_deterministic_fallback(sample_contract):
         fallback_text, sample_contract.model_dump()
     )
     assert is_valid is True
+
+
+def test_guardrail_rejects_swapped_metric_bindings(sample_contract):
+    """Numbers present in the contract but bound to the wrong metric label must fail."""
+    contract_dict = sample_contract.model_dump()
+    swapped_output = (
+        "Your deterministic baseline is 9.74 kg CO2e, and your estimated footprint is 8.62 kg CO2e. "
+        "With 90% confidence, your emissions lie between 11.20 and 8.45 kg CO2e."
+    )
+    is_valid, violations, _ = verify_numerical_faithfulness(swapped_output, contract_dict)
+    assert is_valid is False
+    assert any("baseline" in v for v in violations)
+    assert any("final_hybrid_co2e" in v for v in violations)
+    assert any("lower_bound" in v for v in violations)
+    assert any("upper_bound" in v for v in violations)
+
+
+def test_circuit_breaker_ood_triage_stays_grounded(sample_contract):
+    """Non-IN_DISTRIBUTION contracts include OOD triage guidance and pass verification."""
+    ood_contract = sample_contract.model_copy(
+        update={
+            "ood_status": "FAR_OOD",
+            "ood_score": 9.42,
+            "conformal_uncertainty": ConformalUncertainty(
+                lower_bound=7.18, upper_bound=15.12, confidence_level=0.70, interval_width=7.94
+            ),
+        }
+    )
+    fallback_text = generate_fallback_explanation(ood_contract)
+    assert "FAR_OOD" in fallback_text
+    assert "9.42" in fallback_text
+    assert "70%" in fallback_text
+    is_valid, violations, _ = verify_numerical_faithfulness(
+        fallback_text, ood_contract.model_dump()
+    )
+    assert is_valid is True, f"Unexpected violations: {violations}"

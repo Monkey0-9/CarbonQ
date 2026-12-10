@@ -44,6 +44,13 @@ RESIDUAL_FEATURE_COLS = [
 ]
 
 
+EXTENDED_RESIDUAL_FEATURE_COLS = RESIDUAL_FEATURE_COLS + [
+    "ef_grid_marginal",
+    "avg_velocity_kmh",
+    "idle_minutes",
+]
+
+
 class HybridResidualEngine:
     """
     Hybrid Carbon Model:
@@ -60,6 +67,11 @@ class HybridResidualEngine:
         Trains LightGBM regressor directly on residuals R = E_true - E_base.
         Falls back to sklearn HistGradientBoosting when LightGBM is unavailable.
         """
+        X_arr = np.asarray(X, dtype=float)
+        if X_arr.ndim == 2 and X_arr.shape[1] == len(EXTENDED_RESIDUAL_FEATURE_COLS):
+            self.feature_names = list(EXTENDED_RESIDUAL_FEATURE_COLS)
+        else:
+            self.feature_names = list(RESIDUAL_FEATURE_COLS)
         if _LGBM_AVAILABLE:
             self.model = lgb.LGBMRegressor(  # type: ignore[attr-defined]
                 objective="regression_l1",  # Pinball MAE loss
@@ -79,14 +91,18 @@ class HybridResidualEngine:
                 max_iter=300,
                 random_state=42,
             )
-        self.model.fit(X, residuals)
+        self.model.fit(X_arr, residuals)
         return self
 
     def predict_residual(self, X: np.ndarray) -> np.ndarray:
-        """Predicts raw unconstrained residuals."""
+        """Predicts raw unconstrained residuals, slicing to model's trained feature width."""
         if self.model is None:
             raise RuntimeError("Model is not trained or loaded.")
-        return self.model.predict(X)
+        X_arr = np.asarray(X, dtype=float)
+        expected_n = getattr(self.model, "n_features_in_", X_arr.shape[1])
+        if X_arr.ndim == 2 and X_arr.shape[1] > expected_n:
+            X_arr = X_arr[:, :expected_n]
+        return self.model.predict(X_arr)
 
     def predict_hybrid(
         self, X: np.ndarray, e_base_vals: np.ndarray

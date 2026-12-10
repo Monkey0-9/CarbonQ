@@ -49,6 +49,9 @@ def get_research_artifacts() -> Dict[str, Any]:
                 detail=f"Corrupt research artifact '{filename}': {exc}",
             ) from exc
 
-    payload["available_artifacts"] = [_ARTIFACTS[k] for k in _ARTIFACTS if k not in missing]
+    # ``missing`` holds filenames, not registry keys: filter on the value.
+    payload["available_artifacts"] = [
+        filename for filename in _ARTIFACTS.values() if filename not in missing
+    ]
     payload["missing_artifacts"] = missing
     return payload

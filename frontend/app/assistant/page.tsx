@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { ApiError, fetchCalculationReceipts, fetchAuditProvenance, queryAssistant } from '../../lib/api';
 import type { CalculationReceipt } from '../../types/carbon';
 
@@ -12,6 +13,7 @@ interface ChatMessage {
 }
 
 interface Provenance {
+  cryptographic_merkle_hash?: string;
   metrics: { baseline_co2e: number; ml_residual_applied: number; final_hybrid_co2e: number };
   top_drivers: Array<{ feature: string; attribution_kg: number }>;
 }
@@ -21,11 +23,12 @@ export default function AssistantPage() {
     {
       id: 'welcome',
       sender: 'assistant',
-      text: 'Hello. I am your carbon metrology auditor. I explain the footprint and uncertainty envelope from the stored, hashed computation contract. Numbers outside that contract are blocked by the AST guardrail.',
+      text: 'Hello. I am your carbon metrology auditor. I explain the footprint and uncertainty envelope strictly from the pinned computation contract. Any ungrounded numeric claim is blocked by the AST/semantic verifier.',
     },
   ]);
   const [inputVal, setInputVal] = useState('');
   const [loading, setLoading] = useState(false);
+  const [showRawJson, setShowRawJson] = useState(false);
   const [receipt, setReceipt] = useState<CalculationReceipt | null>(null);
   const [provenance, setProvenance] = useState<Provenance | null>(null);
   const [contextError, setContextError] = useState<string | null>(null);
@@ -73,8 +76,8 @@ export default function AssistantPage() {
       const data = await queryAssistant({ user_message: text, calculation_id: receipt.calculation_id });
       const verification =
         data.guardrail_status === 'passed'
-          ? `✓ AST VERIFIED · ${data.verified_numbers_count} NUMBERS GROUNDED`
-          : `✓ DETERMINISTIC FALLBACK · ${data.guardrail_status.toUpperCase()}`;
+          ? `CONTRACT VERIFIED (±0.05) · ${data.verified_numbers_count} NUMBERS GROUNDED`
+          : `DETERMINISTIC FALLBACK · ${data.guardrail_status.toUpperCase()}`;
       setMessages((prev) => [
         ...prev,
         { id: `a-${Date.now()}`, sender: 'assistant', text: data.response_text, verificationLine: verification },
@@ -97,43 +100,109 @@ export default function AssistantPage() {
 
   const interval = receipt?.conformal_90_interval ?? null;
   const topDriver = provenance?.top_drivers?.[0] ?? null;
+  const merkleHash = provenance?.cryptographic_merkle_hash ?? receipt?.output_hash ?? '';
 
   return (
     <div className="assistant-page">
       <div className="page-header-block">
         <h1 className="page-main-title">Audit Intelligence Assistant</h1>
         <p className="page-subtitle">
-          Verified natural language audit engine strictly grounded in the stored computation contract
+          Split-pane contract-grounded auditor: every numeric token is verified (±0.05) against the signed ledger
         </p>
       </div>
 
       {contextError && (
-        <div
-          role="alert"
-          style={{
-            backgroundColor: '#FEF2F2',
-            border: '1px solid #FECACA',
-            color: '#B91C1C',
-            borderRadius: 'var(--radius-sm)',
-            padding: '12px 16px',
-            marginBottom: '16px',
-            fontSize: '13px',
-          }}
-        >
-          {contextError}
+        <div role="alert" className="alert-banner">
+          <span>{contextError}</span>
         </div>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 340px', gap: '20px', alignItems: 'start' }}>
+      <div className="assistant-grid">
+        {/* Left Pane: Pinned Calculation Contract JSON & Merkle Hash */}
+        <div className="card-box" style={{ position: 'sticky', top: '66px' }}>
+          <div className="card-header-row" style={{ marginBottom: '10px' }}>
+            <span className="card-eyebrow">PINNED CALCULATION CONTRACT</span>
+            <span className="pill-badge pill-badge-green">AST ±0.05</span>
+          </div>
+          <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)', marginBottom: '14px', lineHeight: 1.45 }}>
+            Numeric claims outside this contract are rejected server-side:
+          </div>
+
+          {!receipt ? (
+            <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>No contract loaded.</div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '9px', fontSize: '12px' }}>
+              {[
+                ['Calculation ID', `${receipt.calculation_id.slice(0, 18)}…`],
+                ['Merkle / Output Hash', merkleHash ? `${merkleHash.slice(0, 16)}…` : 'pending'],
+                ['Date', receipt.calculation_date],
+                ['Final estimate (Ê)', `${receipt.final_kgco2e.toFixed(2)} kg`],
+                ['Baseline (E_base)', `${receipt.baseline_kgco2e.toFixed(2)} kg`],
+                ['ML adjustment (R̂)', `${receipt.ml_residual_applied >= 0 ? '+' : ''}${receipt.ml_residual_applied.toFixed(2)} kg`],
+                ['90% CQR interval', interval ? `[${interval[0].toFixed(2)}, ${interval[1].toFixed(2)}] kg` : 'not stored'],
+                ['Top SHAP driver', topDriver ? `${topDriver.feature.replace(/_/g, ' ')} (${topDriver.attribution_kg >= 0 ? '+' : ''}${topDriver.attribution_kg.toFixed(2)} kg)` : 'not stored'],
+              ].map(([label, value]) => (
+                <div
+                  key={label}
+                  style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', paddingBottom: '6px', borderBottom: '1px solid var(--border-subtle)' }}
+                >
+                  <span style={{ color: 'var(--text-secondary)' }}>{label}</span>
+                  <span className="font-mono" style={{ fontWeight: 600, color: 'var(--text-primary)', textAlign: 'right' }}>
+                    {value}
+                  </span>
+                </div>
+              ))}
+
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '4px' }}>
+                <button
+                  type="button"
+                  className="icon-action-btn"
+                  onClick={() => setShowRawJson((v) => !v)}
+                >
+                  {showRawJson ? 'Hide Contract JSON' : 'Inspect Contract JSON'}
+                </button>
+                <div style={{ display: 'flex', gap: '10px' }}>
+                  <Link href="/emissions" style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--climate-baseline)', textDecoration: 'none' }}>
+                    Receipt →
+                  </Link>
+                  <Link href="/factors" style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--climate-baseline)', textDecoration: 'none' }}>
+                    Factors →
+                  </Link>
+                </div>
+              </div>
+
+              {showRawJson && (
+                <pre
+                  className="font-mono"
+                  style={{
+                    marginTop: '6px',
+                    padding: '10px',
+                    borderRadius: 'var(--radius-sm)',
+                    backgroundColor: 'var(--bg-canvas)',
+                    border: '1px solid var(--border-hairline)',
+                    fontSize: '10.5px',
+                    color: 'var(--text-secondary)',
+                    maxHeight: '220px',
+                    overflow: 'auto',
+                  }}
+                >
+                  {JSON.stringify({ receipt, provenance }, null, 2)}
+                </pre>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Right Pane: Grounded Auditor Chat */}
         <div className="card-box" style={{ display: 'flex', flexDirection: 'column', height: '620px' }}>
           <div
             style={{
               flex: 1,
               overflowY: 'auto',
-              padding: '12px 4px',
+              padding: '8px 4px',
               display: 'flex',
               flexDirection: 'column',
-              gap: '16px',
+              gap: '14px',
             }}
           >
             {messages.map((m) => {
@@ -145,20 +214,19 @@ export default function AssistantPage() {
                     display: 'flex',
                     flexDirection: 'column',
                     alignItems: isUser ? 'flex-end' : 'flex-start',
-                    maxWidth: '85%',
+                    maxWidth: '86%',
                     alignSelf: isUser ? 'flex-end' : 'flex-start',
                   }}
                 >
                   <div
                     style={{
-                      backgroundColor: isUser ? '#0F172A' : '#F8FAFC',
-                      color: isUser ? '#FFFFFF' : 'var(--text-primary)',
-                      border: isUser ? 'none' : '1px solid var(--border-subtle)',
-                      borderRadius: isUser ? '14px 14px 2px 14px' : '14px 14px 14px 2px',
-                      padding: '14px 18px',
+                      backgroundColor: isUser ? 'var(--climate-baseline-soft)' : 'var(--bg-elevated)',
+                      color: 'var(--text-primary)',
+                      border: isUser ? '1px solid var(--climate-baseline-border)' : '1px solid var(--border-hairline)',
+                      borderRadius: isUser ? '10px 10px 2px 10px' : '10px 10px 10px 2px',
+                      padding: '12px 16px',
                       fontSize: '13px',
-                      lineHeight: 1.5,
-                      boxShadow: 'var(--shadow-sm)',
+                      lineHeight: 1.55,
                       whiteSpace: 'pre-wrap',
                     }}
                   >
@@ -170,14 +238,32 @@ export default function AssistantPage() {
                           marginTop: '10px',
                           paddingTop: '8px',
                           borderTop: '1px solid var(--border-subtle)',
-                          fontSize: '10.5px',
-                          fontWeight: 700,
-                          color: m.verificationLine.startsWith('✕') ? 'var(--color-red)' : 'var(--color-emerald)',
-                          fontFamily: 'var(--font-mono)',
-                          letterSpacing: '0.04em',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: '8px',
+                          flexWrap: 'wrap',
                         }}
                       >
-                        {m.verificationLine}
+                        <span
+                          className={`pill-badge ${
+                            m.verificationLine.startsWith('✕')
+                              ? 'pill-badge-red'
+                              : m.verificationLine.startsWith('CONTRACT VERIFIED')
+                                ? 'pill-badge-green'
+                                : 'pill-badge-blue'
+                          }`}
+                        >
+                          {m.verificationLine}
+                        </span>
+                        {receipt && !m.verificationLine.startsWith('✕') && (
+                          <Link
+                            href="/emissions"
+                            style={{ fontSize: '11px', fontWeight: 600, color: 'var(--climate-baseline)', textDecoration: 'none' }}
+                          >
+                            View Receipt →
+                          </Link>
+                        )}
                       </div>
                     )}
                   </div>
@@ -187,17 +273,18 @@ export default function AssistantPage() {
 
             {loading && (
               <div
+                className="font-mono"
                 style={{
                   alignSelf: 'flex-start',
-                  backgroundColor: '#F8FAFC',
-                  padding: '10px 16px',
-                  borderRadius: '12px',
-                  fontSize: '12px',
-                  color: 'var(--text-tertiary)',
-                  fontFamily: 'var(--font-mono)',
+                  backgroundColor: 'var(--bg-elevated)',
+                  border: '1px solid var(--border-hairline)',
+                  padding: '9px 14px',
+                  borderRadius: '8px',
+                  fontSize: '11.5px',
+                  color: 'var(--text-muted)',
                 }}
               >
-                Verifying numeric tokens against the contract…
+                Verifying numeric tokens against the pinned contract…
               </div>
             )}
           </div>
@@ -216,15 +303,10 @@ export default function AssistantPage() {
               <button
                 key={q}
                 type="button"
+                className="icon-action-btn"
                 onClick={() => void handleSend(q)}
                 disabled={!receipt || loading}
                 style={{
-                  padding: '4px 10px',
-                  borderRadius: 'var(--radius-pill)',
-                  backgroundColor: '#FFFFFF',
-                  border: '1px solid var(--border-color)',
-                  color: 'var(--text-secondary)',
-                  fontSize: '11.5px',
                   cursor: receipt ? 'pointer' : 'not-allowed',
                   opacity: receipt ? 1 : 0.5,
                 }}
@@ -238,7 +320,7 @@ export default function AssistantPage() {
             <input
               type="text"
               className="form-input"
-              style={{ flex: 1, padding: '10px 14px', borderRadius: 'var(--radius-sm)' }}
+              style={{ flex: 1, padding: '10px 14px' }}
               placeholder={
                 receipt
                   ? 'Ask about emission drivers, uncertainty intervals, or factor citations…'
@@ -254,54 +336,13 @@ export default function AssistantPage() {
             <button
               type="button"
               className="btn-solid-dark"
-              style={{ padding: '0 22px', opacity: !receipt || loading ? 0.6 : 1 }}
+              style={{ padding: '0 20px', opacity: !receipt || loading ? 0.6 : 1 }}
               disabled={!receipt || loading}
               onClick={() => void handleSend(inputVal)}
             >
               Query
             </button>
           </div>
-        </div>
-
-        <div className="card-box" style={{ position: 'sticky', top: '76px' }}>
-          <div className="card-eyebrow" style={{ marginBottom: '8px' }}>STRUCTURED CARBON CONTEXT</div>
-          <div style={{ fontSize: '11px', color: 'var(--text-tertiary)', marginBottom: '16px', lineHeight: 1.4 }}>
-            The verifier may only cite values from this stored contract:
-          </div>
-
-          {!receipt ? (
-            <div style={{ fontSize: '12px', color: 'var(--text-tertiary)' }}>No contract loaded.</div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '12px' }}>
-              {[
-                ['Calculation ID', receipt.calculation_id.slice(0, 18) + '…'],
-                ['Date', receipt.calculation_date],
-                ['Final estimate', `${receipt.final_kgco2e.toFixed(2)} kg`],
-                ['Scientific baseline', `${receipt.baseline_kgco2e.toFixed(2)} kg`],
-                ['ML adjustment', `${receipt.ml_residual_applied >= 0 ? '+' : ''}${receipt.ml_residual_applied.toFixed(2)} kg`],
-                ['Uncertainty range', interval ? `[${interval[0].toFixed(2)} – ${interval[1].toFixed(2)}] kg` : 'not stored'],
-                ['Top driver', topDriver ? `${topDriver.feature.replace(/_/g, ' ')} (${topDriver.attribution_kg >= 0 ? '+' : ''}${topDriver.attribution_kg.toFixed(2)} kg)` : 'not stored'],
-                ['Engine', receipt.engine_version],
-              ].map(([label, value]) => (
-                <div
-                  key={label}
-                  style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', paddingBottom: '6px', borderBottom: '1px solid var(--border-subtle)' }}
-                >
-                  <span style={{ color: 'var(--text-secondary)' }}>{label}:</span>
-                  <span className="font-mono" style={{ fontWeight: 700, color: 'var(--text-primary)', textAlign: 'right' }}>
-                    {value}
-                  </span>
-                </div>
-              ))}
-
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: 'var(--text-secondary)' }}>AST guardrail:</span>
-                <span className="font-mono" style={{ fontWeight: 700, color: 'var(--color-emerald)' }}>
-                  ENFORCED SERVER-SIDE
-                </span>
-              </div>
-            </div>
-          )}
         </div>
       </div>
     </div>

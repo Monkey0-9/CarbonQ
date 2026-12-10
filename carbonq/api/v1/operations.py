@@ -169,8 +169,10 @@ def list_calculation_receipts(
     calc_ids = [c.id for c in calcs]
     audits_by_calc: dict[str, AuditLog] = {}
     if calc_ids:
-        for audit in db.query(AuditLog).filter(AuditLog.calculation_id.in_(calc_ids)).all():
-            audits_by_calc.setdefault(str(audit.calculation_id), audit)
+        for audit_row in (
+            db.query(AuditLog).filter(AuditLog.calculation_id.in_(calc_ids)).all()
+        ):
+            audits_by_calc.setdefault(str(audit_row.calculation_id), audit_row)
 
     results = []
     for c in calcs:

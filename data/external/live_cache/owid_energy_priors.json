@@ -1,0 +1,448 @@
+{
+  "fetched_at": "2026-12-10T03:49:18.998355+00:00",
+  "source": "Our World in Data / Ember Energy Dataset (IND, CHN, GBR, USA, WRL)",
+  "countries": {
+    "CHN": {
+      "iso_code": "CHN",
+      "country": "China",
+      "year": "2025",
+      "carbon_intensity_elec": 525.34,
+      "fossil_share_elec": 58.349,
+      "renewables_share_elec": 37.044,
+      "per_capita_electricity": 7473.617
+    },
+    "IND": {
+      "iso_code": "IND",
+      "country": "India",
+      "year": "2025",
+      "carbon_intensity_elec": 670.13,
+      "fossil_share_elec": 73.347,
+      "renewables_share_elec": 24.067,
+      "per_capita_electricity": 1421.989
+    },
+    "GBR": {
+      "iso_code": "GBR",
+      "country": "United Kingdom",
+      "year": "2025",
+      "carbon_intensity_elec": 217.41,
+      "fossil_share_elec": 35.582,
+      "renewables_share_elec": 51.972,
+      "per_capita_electricity": 4202.795
+    },
+    "USA": {
+      "iso_code": "USA",
+      "country": "United States",
+      "year": "2025",
+      "carbon_intensity_elec": 384.4,
+      "fossil_share_elec": 56.998,
+      "renewables_share_elec": 25.638,
+      "per_capita_electricity": 13014.986
+    }
+  },
+  "history": {
+    "CHN": [
+      {
+        "iso_code": "CHN",
+        "country": "China",
+        "year": "2015",
+        "carbon_intensity_elec": 667.85,
+        "fossil_share_elec": 73.084,
+        "renewables_share_elec": 23.968,
+        "per_capita_electricity": 4164.771
+      },
+      {
+        "iso_code": "CHN",
+        "country": "China",
+        "year": "2016",
+        "carbon_intensity_elec": 651.76,
+        "fossil_share_elec": 71.695,
+        "renewables_share_elec": 24.829,
+        "per_capita_electricity": 4368.184
+      },
+      {
+        "iso_code": "CHN",
+        "country": "China",
+        "year": "2017",
+        "carbon_intensity_elec": 644.21,
+        "fossil_share_elec": 71.002,
+        "renewables_share_elec": 25.242,
+        "per_capita_electricity": 4676.19
+      },
+      {
+        "iso_code": "CHN",
+        "country": "China",
+        "year": "2018",
+        "carbon_intensity_elec": 636.89,
+        "fossil_share_elec": 70.271,
+        "renewables_share_elec": 25.612,
+        "per_capita_electricity": 5050.102
+      },
+      {
+        "iso_code": "CHN",
+        "country": "China",
+        "year": "2019",
+        "carbon_intensity_elec": 619.63,
+        "fossil_share_elec": 68.503,
+        "renewables_share_elec": 26.85,
+        "per_capita_electricity": 5271.038
+      },
+      {
+        "iso_code": "CHN",
+        "country": "China",
+        "year": "2020",
+        "carbon_intensity_elec": 606.29,
+        "fossil_share_elec": 67.204,
+        "renewables_share_elec": 28.088,
+        "per_capita_electricity": 5454.762
+      },
+      {
+        "iso_code": "CHN",
+        "country": "China",
+        "year": "2021",
+        "carbon_intensity_elec": 599.05,
+        "fossil_share_elec": 66.531,
+        "renewables_share_elec": 28.694,
+        "per_capita_electricity": 5982.92
+      },
+      {
+        "iso_code": "CHN",
+        "country": "China",
+        "year": "2022",
+        "carbon_intensity_elec": 586.75,
+        "fossil_share_elec": 65.097,
+        "renewables_share_elec": 30.181,
+        "per_capita_electricity": 6208.839
+      },
+      {
+        "iso_code": "CHN",
+        "country": "China",
+        "year": "2023",
+        "carbon_intensity_elec": 583.04,
+        "fossil_share_elec": 64.797,
+        "renewables_share_elec": 30.606,
+        "per_capita_electricity": 6647.371
+      },
+      {
+        "iso_code": "CHN",
+        "country": "China",
+        "year": "2024",
+        "carbon_intensity_elec": 555.4,
+        "fossil_share_elec": 61.835,
+        "renewables_share_elec": 33.696,
+        "per_capita_electricity": 7106.833
+      },
+      {
+        "iso_code": "CHN",
+        "country": "China",
+        "year": "2025",
+        "carbon_intensity_elec": 525.34,
+        "fossil_share_elec": 58.349,
+        "renewables_share_elec": 37.044,
+        "per_capita_electricity": 7473.617
+      }
+    ],
+    "IND": [
+      {
+        "iso_code": "IND",
+        "country": "India",
+        "year": "2015",
+        "carbon_intensity_elec": 750.63,
+        "fossil_share_elec": 82.452,
+        "renewables_share_elec": 14.625,
+        "per_capita_electricity": 986.849
+      },
+      {
+        "iso_code": "IND",
+        "country": "India",
+        "year": "2016",
+        "carbon_intensity_elec": 751.87,
+        "fossil_share_elec": 82.845,
+        "renewables_share_elec": 14.438,
+        "per_capita_electricity": 1037.937
+      },
+      {
+        "iso_code": "IND",
+        "country": "India",
+        "year": "2017",
+        "carbon_intensity_elec": 743.09,
+        "fossil_share_elec": 81.99,
+        "renewables_share_elec": 15.451,
+        "per_capita_electricity": 1075.558
+      },
+      {
+        "iso_code": "IND",
+        "country": "India",
+        "year": "2018",
+        "carbon_intensity_elec": 737.72,
+        "fossil_share_elec": 81.222,
+        "renewables_share_elec": 16.294,
+        "per_capita_electricity": 1143.302
+      },
+      {
+        "iso_code": "IND",
+        "country": "India",
+        "year": "2019",
+        "carbon_intensity_elec": 722.66,
+        "fossil_share_elec": 79.563,
+        "renewables_share_elec": 17.617,
+        "per_capita_electricity": 1152.588
+      },
+      {
+        "iso_code": "IND",
+        "country": "India",
+        "year": "2020",
+        "carbon_intensity_elec": 709.06,
+        "fossil_share_elec": 78.14,
+        "renewables_share_elec": 19.007,
+        "per_capita_electricity": 1114.652
+      },
+      {
+        "iso_code": "IND",
+        "country": "India",
+        "year": "2021",
+        "carbon_intensity_elec": 715.34,
+        "fossil_share_elec": 78.593,
+        "renewables_share_elec": 18.791,
+        "per_capita_electricity": 1187.042
+      },
+      {
+        "iso_code": "IND",
+        "country": "India",
+        "year": "2022",
+        "carbon_intensity_elec": 705.75,
+        "fossil_share_elec": 77.25,
+        "renewables_share_elec": 20.19,
+        "per_capita_electricity": 1266.017
+      },
+      {
+        "iso_code": "IND",
+        "country": "India",
+        "year": "2023",
+        "carbon_intensity_elec": 713.36,
+        "fossil_share_elec": 78.201,
+        "renewables_share_elec": 19.287,
+        "per_capita_electricity": 1333.913
+      },
+      {
+        "iso_code": "IND",
+        "country": "India",
+        "year": "2024",
+        "carbon_intensity_elec": 705.4,
+        "fossil_share_elec": 77.506,
+        "renewables_share_elec": 19.808,
+        "per_capita_electricity": 1403.591
+      },
+      {
+        "iso_code": "IND",
+        "country": "India",
+        "year": "2025",
+        "carbon_intensity_elec": 670.13,
+        "fossil_share_elec": 73.347,
+        "renewables_share_elec": 24.067,
+        "per_capita_electricity": 1421.989
+      }
+    ],
+    "GBR": [
+      {
+        "iso_code": "GBR",
+        "country": "United Kingdom",
+        "year": "2015",
+        "carbon_intensity_elec": 397.79,
+        "fossil_share_elec": 54.643,
+        "renewables_share_elec": 24.599,
+        "per_capita_electricity": 5182.917
+      },
+      {
+        "iso_code": "GBR",
+        "country": "United Kingdom",
+        "year": "2016",
+        "carbon_intensity_elec": 333.45,
+        "fossil_share_elec": 54.378,
+        "renewables_share_elec": 24.474,
+        "per_capita_electricity": 5147.408
+      },
+      {
+        "iso_code": "GBR",
+        "country": "United Kingdom",
+        "year": "2017",
+        "carbon_intensity_elec": 302.2,
+        "fossil_share_elec": 49.965,
+        "renewables_share_elec": 29.238,
+        "per_capita_electricity": 5097.169
+      },
+      {
+        "iso_code": "GBR",
+        "country": "United Kingdom",
+        "year": "2018",
+        "carbon_intensity_elec": 285.65,
+        "fossil_share_elec": 47.507,
+        "renewables_share_elec": 33.0,
+        "per_capita_electricity": 4999.965
+      },
+      {
+        "iso_code": "GBR",
+        "country": "United Kingdom",
+        "year": "2019",
+        "carbon_intensity_elec": 268.41,
+        "fossil_share_elec": 46.233,
+        "renewables_share_elec": 36.596,
+        "per_capita_electricity": 4875.359
+      },
+      {
+        "iso_code": "GBR",
+        "country": "United Kingdom",
+        "year": "2020",
+        "carbon_intensity_elec": 242.54,
+        "fossil_share_elec": 40.744,
+        "renewables_share_elec": 43.065,
+        "per_capita_electricity": 4607.148
+      },
+      {
+        "iso_code": "GBR",
+        "country": "United Kingdom",
+        "year": "2021",
+        "carbon_intensity_elec": 267.1,
+        "fossil_share_elec": 45.245,
+        "renewables_share_elec": 39.782,
+        "per_capita_electricity": 4550.104
+      },
+      {
+        "iso_code": "GBR",
+        "country": "United Kingdom",
+        "year": "2022",
+        "carbon_intensity_elec": 254.98,
+        "fossil_share_elec": 43.786,
+        "renewables_share_elec": 41.611,
+        "per_capita_electricity": 4760.681
+      },
+      {
+        "iso_code": "GBR",
+        "country": "United Kingdom",
+        "year": "2023",
+        "carbon_intensity_elec": 235.63,
+        "fossil_share_elec": 39.743,
+        "renewables_share_elec": 46.378,
+        "per_capita_electricity": 4259.135
+      },
+      {
+        "iso_code": "GBR",
+        "country": "United Kingdom",
+        "year": "2024",
+        "carbon_intensity_elec": 216.5,
+        "fossil_share_elec": 35.068,
+        "renewables_share_elec": 50.648,
+        "per_capita_electricity": 4110.03
+      },
+      {
+        "iso_code": "GBR",
+        "country": "United Kingdom",
+        "year": "2025",
+        "carbon_intensity_elec": 217.41,
+        "fossil_share_elec": 35.582,
+        "renewables_share_elec": 51.972,
+        "per_capita_electricity": 4202.795
+      }
+    ],
+    "USA": [
+      {
+        "iso_code": "USA",
+        "country": "United States",
+        "year": "2015",
+        "carbon_intensity_elec": 504.9,
+        "fossil_share_elec": 66.854,
+        "renewables_share_elec": 13.626,
+        "per_capita_electricity": 12522.718
+      },
+      {
+        "iso_code": "USA",
+        "country": "United States",
+        "year": "2016",
+        "carbon_intensity_elec": 483.35,
+        "fossil_share_elec": 65.001,
+        "renewables_share_elec": 15.288,
+        "per_capita_electricity": 12417.423
+      },
+      {
+        "iso_code": "USA",
+        "country": "United States",
+        "year": "2017",
+        "carbon_intensity_elec": 469.02,
+        "fossil_share_elec": 62.684,
+        "renewables_share_elec": 17.452,
+        "per_capita_electricity": 12198.233
+      },
+      {
+        "iso_code": "USA",
+        "country": "United States",
+        "year": "2018",
+        "carbon_intensity_elec": 462.61,
+        "fossil_share_elec": 63.341,
+        "renewables_share_elec": 17.45,
+        "per_capita_electricity": 12539.825
+      },
+      {
+        "iso_code": "USA",
+        "country": "United States",
+        "year": "2019",
+        "carbon_intensity_elec": 439.45,
+        "fossil_share_elec": 62.241,
+        "renewables_share_elec": 18.295,
+        "per_capita_electricity": 12310.545
+      },
+      {
+        "iso_code": "USA",
+        "country": "United States",
+        "year": "2020",
+        "carbon_intensity_elec": 411.73,
+        "fossil_share_elec": 60.148,
+        "renewables_share_elec": 20.316,
+        "per_capita_electricity": 11911.459
+      },
+      {
+        "iso_code": "USA",
+        "country": "United States",
+        "year": "2021",
+        "carbon_intensity_elec": 423.78,
+        "fossil_share_elec": 60.487,
+        "renewables_share_elec": 20.743,
+        "per_capita_electricity": 12210.731
+      },
+      {
+        "iso_code": "USA",
+        "country": "United States",
+        "year": "2022",
+        "carbon_intensity_elec": 410.39,
+        "fossil_share_elec": 59.652,
+        "renewables_share_elec": 22.35,
+        "per_capita_electricity": 12551.868
+      },
+      {
+        "iso_code": "USA",
+        "country": "United States",
+        "year": "2023",
+        "carbon_intensity_elec": 392.89,
+        "fossil_share_elec": 59.106,
+        "renewables_share_elec": 22.679,
+        "per_capita_electricity": 12384.835
+      },
+      {
+        "iso_code": "USA",
+        "country": "United States",
+        "year": "2024",
+        "carbon_intensity_elec": 383.78,
+        "fossil_share_elec": 58.131,
+        "renewables_share_elec": 24.063,
+        "per_capita_electricity": 12711.877
+      },
+      {
+        "iso_code": "USA",
+        "country": "United States",
+        "year": "2025",
+        "carbon_intensity_elec": 384.4,
+        "fossil_share_elec": 56.998,
+        "renewables_share_elec": 25.638,
+        "per_capita_electricity": 13014.986
+      }
+    ]
+  }
+}

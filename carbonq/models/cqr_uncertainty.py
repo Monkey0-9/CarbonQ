@@ -237,8 +237,11 @@ class ConformalQuantileCalibrator:
         assert lower is not None and upper is not None, "Quantile models must be fitted first."
 
         X_test = np.asarray(X_test)
-        pred_lower_res = np.asarray(lower.predict(X_test), dtype=float)
-        pred_upper_res = np.asarray(upper.predict(X_test), dtype=float)
+        raw_lower_res = np.asarray(lower.predict(X_test), dtype=float)
+        raw_upper_res = np.asarray(upper.predict(X_test), dtype=float)
+        # Enforce non-crossing quantile ordering before conformal correction
+        pred_lower_res = np.minimum(raw_lower_res, raw_upper_res)
+        pred_upper_res = np.maximum(raw_lower_res, raw_upper_res)
         e_base_arr = np.asarray(e_base_vals, dtype=float)
         n_rows = X_test.shape[0]
 

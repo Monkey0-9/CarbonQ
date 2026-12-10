@@ -4,6 +4,7 @@ Includes single-item ingestion, batch telemetry, live formula previews,
 filtering/inspection, deterministic updates, soft deletion, and immutable audit logs.
 """
 
+import hashlib
 import math
 from datetime import datetime
 from typing import Any, Dict, List, Optional
@@ -30,6 +31,43 @@ from carbonq.schemas.contracts import (
 )
 
 router = APIRouter(prefix="/activities", tags=["Activities"])
+
+_IDEMPOTENCY_KEY_MAX_LEN = 64
+
+
+def _derive_idempotency_key(
+    base: Optional[str], scope: str, index: int, explicit: Optional[str] = None
+) -> Optional[str]:
+    """Return a deterministic per-item idempotency key.
+
+    A batch-level key identifies the *batch*, not every row inside it. Forwarding
+    it verbatim to each item makes them all collide on the database unique
+    constraint ``(user_id, idempotency_key)``, so every item after the first is
+    silently dropped. Scoping the key by position keeps a re-sent batch
+    idempotent while each item retains a distinct identity.
+    """
+    if explicit:
+        return explicit[:_IDEMPOTENCY_KEY_MAX_LEN]
+    if not base:
+        return None
+    key = f"{base}:{scope}:{index}"
+    if len(key) <= _IDEMPOTENCY_KEY_MAX_LEN:
+        return key
+    digest = hashlib.sha256(key.encode("utf-8")).hexdigest()
+    return f"{key[: _IDEMPOTENCY_KEY_MAX_LEN - 17]}:{digest[:16]}"
+
+
+def _parse_date(value: Optional[str], field_name: str):
+    """Parse an optional YYYY-MM-DD query parameter, failing as 422 not 500."""
+    if not value:
+        return None
+    try:
+        return datetime.strptime(value, "%Y-%m-%d").date()
+    except ValueError:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"Invalid {field_name} format. Expected YYYY-MM-DD.",
+        ) from None
 
 
 def _activity_to_dict(act: Activity) -> Dict[str, Any]:
@@ -258,8 +296,8 @@ def list_activities(
     resolved_id = resolve_user_id(claimed, identity)
     repo = CarbonRepository(db)
 
-    s_dt = datetime.strptime(start_date, "%Y-%m-%d").date() if start_date else None
-    e_dt = datetime.strptime(end_date, "%Y-%m-%d").date() if end_date else None
+    s_dt = _parse_date(start_date, "start_date")
+    e_dt = _parse_date(end_date, "end_date")
 
     records, total = repo.list_activities(
         resolved_id,
@@ -444,7 +482,7 @@ def batch_log_activities(
     normalized_records = []
     vectors_accepted = []
 
-    for vec in payload.trip_vectors or []:
+    for vec_idx, vec in enumerate(payload.trip_vectors or []):
         category, activity_type = TRIP_MODE_ACTIVITY[vec.mode]
         factor = registry.find_factor(category, activity_type)
         target_unit = factor["primary_unit"]
@@ -483,13 +521,17 @@ def batch_log_activities(
                 "factor_version": factor.get("version"),
                 "factor_source": factor.get("source_authority"),
                 "calculation_engine_version": "1.3.0",
-                "idempotency_key": payload.idempotency_key,
+                "idempotency_key": _derive_idempotency_key(
+                    payload.idempotency_key, "trip", vec_idx
+                ),
             }
         )
         vectors_accepted.append(
             {
                 "mode": vec.mode,
                 "km": vec.km,
+                "avg_velocity_kmh": vec.avg_velocity_kmh,
+                "idle_minutes": vec.idle_minutes,
                 "normalized_quantity": norm_qty,
                 "normalized_unit": canon_unit,
                 "factor_id": factor["id"],
@@ -503,7 +545,7 @@ def batch_log_activities(
             detail="Empty batch rejected: provide activities or trip_vectors.",
         )
 
-    for item in payload.activities:
+    for item_idx, item in enumerate(payload.activities):
         try:
             if item.factor_id:
                 factor = registry.get_factor(item.factor_id)
@@ -546,7 +588,9 @@ def batch_log_activities(
                 "factor_version": factor.get("version"),
                 "factor_source": factor.get("source_authority"),
                 "calculation_engine_version": "1.3.0",
-                "idempotency_key": item.idempotency_key or payload.idempotency_key,
+                "idempotency_key": _derive_idempotency_key(
+                    payload.idempotency_key, "item", item_idx, item.idempotency_key
+                ),
             }
         )
 

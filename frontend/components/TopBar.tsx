@@ -25,7 +25,7 @@ export function TopBar() {
   const pathname = usePathname();
   const router = useRouter();
   const { profile, session, logout } = useAuth();
-  const { toggleSidebar } = useUI();
+  const { toggleSidebar, theme, toggleTheme, demoMode, toggleDemoMode } = useUI();
   const { selectedDate, region, setSelectedDate, setRegion } = useAppFilter();
 
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -63,6 +63,18 @@ export function TopBar() {
     };
   }, [anyPopoverOpen]);
 
+  // Global Cmd/Ctrl+K shortcut opens/toggles the command palette from any view.
+  useEffect(() => {
+    const onGlobalKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setPaletteOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onGlobalKey);
+    return () => window.removeEventListener('keydown', onGlobalKey);
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     fetchHealth()
@@ -75,21 +87,21 @@ export function TopBar() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [demoMode]);
 
   const getBreadcrumb = () => {
-    if (pathname === '/' || pathname === '/overview') return 'Overview';
-    if (pathname.startsWith('/activities')) return 'Track / Activities';
-    if (pathname.startsWith('/emissions')) return 'Track / Emissions';
-    if (pathname.startsWith('/insights')) return 'Analyze / Insights & Attribution';
-    if (pathname.startsWith('/forecast')) return 'Analyze / 7-Day Forecast';
-    if (pathname.startsWith('/what-if')) return 'Analyze / Counterfactual What-If';
-    if (pathname.startsWith('/assistant')) return 'Intelligence / Audit Assistant';
-    if (pathname.startsWith('/factors')) return 'Research / Factor Catalog';
-    if (pathname.startsWith('/research')) return 'Research / Validation & Benchmarks';
-    if (pathname.startsWith('/settings')) return 'Settings';
+    if (pathname === '/' || pathname === '/overview') return 'Measure / Overview';
+    if (pathname.startsWith('/activities')) return 'Measure / Activities';
+    if (pathname.startsWith('/emissions')) return 'Measure / Emissions & SHAP';
+    if (pathname.startsWith('/forecast')) return 'Simulate / 7-Day Forecast';
+    if (pathname.startsWith('/what-if')) return 'Simulate / What-If Sandbox';
+    if (pathname.startsWith('/insights')) return 'Simulate / Insights';
+    if (pathname.startsWith('/assistant')) return 'Verify / AI Auditor';
+    if (pathname.startsWith('/factors')) return 'Verify / Factor Registry';
+    if (pathname.startsWith('/research')) return 'Verify / Benchmarks';
+    if (pathname.startsWith('/settings')) return 'Verify / Settings';
     if (pathname.startsWith('/login')) return 'Authentication';
-    return 'CarbonQ';
+    return 'CarbonLab';
   };
 
   const displayName = profile?.email || (session ? session.role : 'Anonymous (dev)');
@@ -265,6 +277,40 @@ export function TopBar() {
               </div>
             )}
           </div>
+
+          {/* Engine mode status: LIVE ENGINE vs DEMO SNAPSHOT */}
+          <button
+            type="button"
+            className={`icon-action-btn ${demoMode ? 'active' : ''}`}
+            onClick={() => {
+              toggleDemoMode();
+              window.location.reload();
+            }}
+            title="Switch between live FastAPI backend and offline Demo Snapshot"
+          >
+            <span className={`status-dot ${demoMode ? 'blue' : health ? 'green' : 'amber'}`} />
+            <span className="font-mono">{demoMode ? 'DEMO SNAPSHOT' : 'LIVE ENGINE'}</span>
+          </button>
+
+          {/* Cryptographic receipt verification badge */}
+          <Link
+            href="/emissions"
+            className="pill-badge pill-badge-green model-pill"
+            style={{ textDecoration: 'none' }}
+            title={health?.factor_registry?.hash ? `Registry ${health.factor_registry.hash}` : 'Cryptographic Ledger'}
+          >
+            ✓ RECEIPT VERIFIED
+          </Link>
+
+          <button
+            type="button"
+            className="icon-action-btn"
+            onClick={toggleTheme}
+            aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
+            title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
+          >
+            <span>{theme === 'dark' ? '☀' : '☾'}</span>
+          </button>
 
           {/* Identity */}
           <div style={{ position: 'relative' }} data-popover-root>

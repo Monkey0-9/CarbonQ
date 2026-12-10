@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field
 
 from carbonq.api.rate_limit import limiter
 from carbonq.core import aci_state
-from carbonq.core.security import require_identity
+from carbonq.core.security import require_identity, require_role
 
 router = APIRouter(prefix="/uncertainty", tags=["Uncertainty & Calibration"])
 
@@ -101,7 +101,7 @@ def get_adaptive_state(identity: Annotated[dict, Depends(require_identity)]):
 def submit_interval_feedback(
     request: Request,
     payload: FeedbackRequest,
-    identity: Annotated[dict, Depends(require_identity)],
+    identity: Annotated[dict, Depends(require_role("ADMIN", "RESEARCHER"))],
 ):
     """Ingest resolved interval outcomes and adapt per-stratum alpha.
 
@@ -109,6 +109,10 @@ def submit_interval_feedback(
     stratum contained the eventual value. That indicator is precisely the
     quantity ACI recurses on, so no re-scoring of the original feature vector
     is required.
+
+    Restricted to ADMIN/RESEARCHER: the Adapted Conformal Inference state is a
+    single global error budget, so an ordinary USER could otherwise move the
+    uncertainty intervals served to every tenant.
     """
     calibrator = _require_state()
     groups = [o.stratum for o in payload.observations]

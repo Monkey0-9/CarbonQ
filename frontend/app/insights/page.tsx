@@ -82,19 +82,8 @@ export default function InsightsPage() {
       </div>
 
       {error && (
-        <div
-          role="alert"
-          style={{
-            backgroundColor: '#FEF2F2',
-            border: '1px solid #FECACA',
-            color: '#B91C1C',
-            borderRadius: 'var(--radius-sm)',
-            padding: '12px 16px',
-            marginBottom: '16px',
-            fontSize: '13px',
-          }}
-        >
-          {error}
+        <div role="alert" className="alert-banner">
+          <span>{error}</span>
         </div>
       )}
 
@@ -122,15 +111,15 @@ export default function InsightsPage() {
 
             <div
               style={{
-                backgroundColor: '#F8FAFC',
+                backgroundColor: 'var(--bg-elevated)',
                 borderRadius: 'var(--radius-sm)',
-                border: '1px solid var(--border-subtle)',
+                border: '1px solid var(--border-hairline)',
                 padding: '24px',
                 display: 'grid',
                 gridTemplateColumns: '1fr auto 1fr auto 1fr',
                 alignItems: 'center',
                 textAlign: 'center',
-                marginBottom: '28px',
+                marginBottom: '24px',
               }}
             >
               <div>
@@ -170,9 +159,9 @@ export default function InsightsPage() {
 
             <div
               style={{
-                backgroundColor: '#F8FAFC',
+                backgroundColor: 'var(--bg-elevated)',
                 borderRadius: 'var(--radius-sm)',
-                border: '1px solid var(--border-subtle)',
+                border: '1px solid var(--border-hairline)',
                 padding: '20px 24px',
               }}
             >
@@ -185,7 +174,7 @@ export default function InsightsPage() {
 
               {interval && bracket !== null ? (
                 <div style={{ position: 'relative', margin: '24px 0 16px 0' }}>
-                  <div style={{ height: '3px', backgroundColor: '#CBD5E1', borderRadius: '2px', position: 'relative' }}>
+                  <div style={{ height: '4px', backgroundColor: 'var(--climate-conformal-fill)', border: '1px solid var(--climate-conformal-border)', borderRadius: '2px', position: 'relative' }}>
                     <div
                       style={{
                         position: 'absolute',
@@ -195,9 +184,8 @@ export default function InsightsPage() {
                         width: '14px',
                         height: '14px',
                         borderRadius: '50%',
-                        backgroundColor: '#FFFFFF',
-                        border: '3px solid #0F172A',
-                        boxShadow: '0 1px 3px rgba(0,0,0,0.15)',
+                        backgroundColor: 'var(--bg-surface)',
+                        border: '3px solid var(--climate-baseline)',
                       }}
                     />
                   </div>
@@ -225,7 +213,7 @@ export default function InsightsPage() {
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1.5fr 1fr', gap: '20px' }}>
+          <div className="grid-2" style={{ gap: '20px' }}>
             <div className="card-box">
               <div className="card-header-row" style={{ marginBottom: '16px' }}>
                 <span className="card-eyebrow">WHY DID THE RESIDUAL DEPART FROM BASELINE?</span>
@@ -246,9 +234,9 @@ export default function InsightsPage() {
                         alignItems: 'center',
                         justifyContent: 'space-between',
                         padding: '12px 16px',
-                        backgroundColor: '#F8FAFC',
+                        backgroundColor: 'var(--bg-elevated)',
                         borderRadius: 'var(--radius-sm)',
-                        border: '1px solid var(--border-subtle)',
+                        border: '1px solid var(--border-hairline)',
                       }}
                     >
                       <div>
@@ -293,14 +281,14 @@ export default function InsightsPage() {
                           {row.co2e.toFixed(2)} kg ({row.pct.toFixed(0)}%)
                         </span>
                       </div>
-                      <div style={{ height: '6px', backgroundColor: '#F1F5F9', borderRadius: '3px', overflow: 'hidden' }}>
+                      <div style={{ height: '6px', backgroundColor: 'var(--bg-elevated)', borderRadius: '3px', overflow: 'hidden' }}>
                         <div
                           style={{
                             width: `${Math.max(0, Math.min(100, row.pct))}%`,
                             height: '100%',
-                            backgroundColor: '#0F172A',
+                            backgroundColor: 'var(--climate-baseline)',
                           }}
-                        ></div>
+                        />
                       </div>
                     </div>
                   ))}

@@ -43,7 +43,7 @@ def generate_fallback_explanation(contract: ImmutableCarbonComputationContract) 
     ml_residual = contract.metrics.ml_residual_applied
     res_str = f"+{ml_residual:.2f}" if ml_residual >= 0 else f"{ml_residual:.2f}"
 
-    return FALLBACK_TEMPLATE.format(
+    summary = FALLBACK_TEMPLATE.format(
         calculation_date=contract.calculation_date,
         final_hybrid_co2e=f"{contract.metrics.final_hybrid_co2e:.2f}",
         baseline_co2e=f"{contract.metrics.baseline_co2e:.2f}",
@@ -53,3 +53,13 @@ def generate_fallback_explanation(contract: ImmutableCarbonComputationContract) 
         top_driver_name=top_driver_name,
         top_driver_pct=f"{top_driver_pct:.1f}",
     )
+
+    if contract.ood_status != "IN_DISTRIBUTION":
+        conf_pct = round(contract.conformal_uncertainty.confidence_level * 100.0)
+        summary += (
+            f" Anomaly triage: input profile is {contract.ood_status} "
+            f"(Mahalanobis score {contract.ood_score:.2f}); interval confidence is adjusted "
+            f"to {conf_pct}% and manual activity verification is recommended."
+        )
+
+    return summary

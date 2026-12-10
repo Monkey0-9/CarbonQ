@@ -1,0 +1,12 @@
+# Frontend image build context
+node_modules
+.next
+out
+test-results
+playwright-report
+*.tsbuildinfo
+.env
+.env.local
+.env.development
+.env.production
+!.env.example

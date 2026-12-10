@@ -143,19 +143,37 @@ export default function FactorsPage() {
   const [factors, setFactors] = useState<FactorRow[]>(factorsData);
   const [registryHash, setRegistryHash] = useState<string | null>(null);
   const [totalFactors, setTotalFactors] = useState<number>(factorsData.length);
+  const [liveGrid, setLiveGrid] = useState<{
+    factor_kg_per_kwh: number;
+    provenance: string;
+    region: string;
+    source: string;
+  } | null>(null);
+  const [globalGridMap, setGlobalGridMap] = useState<Record<string, number>>({
+    'IN-NAT': 0.716,
+    CN: 0.582,
+    US: 0.369,
+    GB: 0.207,
+    EU: 0.242,
+    JP: 0.462,
+    AU: 0.549,
+    BR: 0.104,
+    GLOBAL: 0.481,
+  });
   const [search, setSearch] = useState('');
-  const [regionFilter, setRegionFilter] = useState('India (All)');
+  const [regionFilter, setRegionFilter] = useState('IN-NAT');
   const [yearFilter, setYearFilter] = useState('2026');
 
   useEffect(() => {
     let cancelled = false;
-    fetchFactorRegistry()
+    fetchFactorRegistry(regionFilter)
       .then((res) => {
-        if (!cancelled && res.factors && res.factors.length > 0) {
+        if (cancelled) return;
+        if (res.factors && res.factors.length > 0) {
           const mapped: FactorRow[] = res.factors.map((f) => ({
             activity: f.category,
             factorId: f.id,
-            region: 'India',
+            region: regionFilter,
             year: 2026,
             unit: f.primary_unit,
             factorVal: String(f.co2e_factor),
@@ -167,12 +185,18 @@ export default function FactorsPage() {
           setRegistryHash(res.registry_hash);
           setTotalFactors(res.total_factors);
         }
+        if (res.live_marginal_grid_factor) {
+          setLiveGrid(res.live_marginal_grid_factor);
+        }
+        if (res.global_regional_grid_factors_kg_per_kwh) {
+          setGlobalGridMap(res.global_regional_grid_factors_kg_per_kwh);
+        }
       })
       .catch(() => {});
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [regionFilter]);
 
   const filtered = factors.filter((f) => {
     const q = search.toLowerCase();
@@ -199,6 +223,68 @@ export default function FactorsPage() {
         )}
       </div>
 
+      {/* Global Regional Grid Intensity Strip */}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))',
+          gap: '10px',
+          marginBottom: '18px',
+        }}
+      >
+        {Object.entries(globalGridMap).map(([reg, val]) => (
+          <button
+            key={reg}
+            type="button"
+            onClick={() => setRegionFilter(reg)}
+            style={{
+              textAlign: 'left',
+              padding: '10px 12px',
+              borderRadius: '8px',
+              border:
+                regionFilter === reg
+                  ? '1px solid var(--color-emerald)'
+                  : '1px solid var(--border-subtle)',
+              background:
+                regionFilter === reg ? 'rgba(16, 185, 129, 0.08)' : 'var(--bg-surface)',
+              cursor: 'pointer',
+            }}
+          >
+            <div style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 600 }}>
+              {reg}
+            </div>
+            <div className="font-mono" style={{ fontSize: '15px', fontWeight: 700 }}>
+              {val.toFixed(3)} <span style={{ fontSize: '11px', fontWeight: 400 }}>kg/kWh</span>
+            </div>
+          </button>
+        ))}
+      </div>
+
+      {liveGrid && (
+        <div
+          style={{
+            marginBottom: '16px',
+            padding: '10px 14px',
+            borderRadius: '8px',
+            border: '1px solid var(--border-subtle)',
+            background: 'var(--bg-surface)',
+            fontSize: '13px',
+            display: 'flex',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '8px',
+          }}
+        >
+          <span>
+            Active Grid Factor (<strong>{liveGrid.region}</strong>):{' '}
+            <strong className="font-mono">{liveGrid.factor_kg_per_kwh} kg CO₂e/kWh</strong>
+          </span>
+          <span style={{ color: 'var(--text-secondary)' }}>
+            Provenance: <strong>{liveGrid.provenance.toUpperCase()}</strong> · {liveGrid.source}
+          </span>
+        </div>
+      )}
+
       {/* Filter and Search Bar */}
       <div
         style={{
@@ -221,8 +307,15 @@ export default function FactorsPage() {
           value={regionFilter}
           onChange={(e) => setRegionFilter(e.target.value)}
         >
-          <option value="India (All)">Region: India (All)</option>
-          <option value="Global">Region: Global</option>
+          <option value="IN-NAT">Region: India (IN-NAT)</option>
+          <option value="CN">Region: China (CN)</option>
+          <option value="US">Region: United States (US)</option>
+          <option value="GB">Region: United Kingdom (GB)</option>
+          <option value="EU">Region: Europe (EU)</option>
+          <option value="JP">Region: Japan (JP)</option>
+          <option value="AU">Region: Australia (AU)</option>
+          <option value="BR">Region: Brazil (BR)</option>
+          <option value="GLOBAL">Region: Global Average</option>
         </select>
 
         <select
